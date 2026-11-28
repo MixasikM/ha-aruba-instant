@@ -4,11 +4,17 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import AsyncIterator, Iterable
+import contextlib
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from functools import lru_cache
 import ipaddress
+import logging
+import os
 import re
 import socket
+import ssl
 from typing import Any
 from urllib.parse import urlparse
 
@@ -30,8 +36,22 @@ from ..ports.cluster_client import (
     BaseArubaClusterClient,
 )
 
+_LOGGER = logging.getLogger(__name__)
+
 _INVALID_ARG_RE = re.compile(r"[\r\n\"']")
 _VC_VIP_RETRY_POLLS = 20
+
+_OP_LEGACY_SERVER_CONNECT = getattr(ssl, "OP_LEGACY_SERVER_CONNECT", 0x4)
+_LEGACY_TLS_ERROR_MARKERS = (
+    "unsafe_legacy_renegotiation_disabled",
+    "unsafe legacy renegotiation disabled",
+    "dh_key_too_small",
+    "dh key too small",
+    "ee_key_too_small",
+    "ee key too small",
+    "no_ciphers_available",
+    "no ciphers available",
+)
 
 _REST_DISABLED_MARKER = "rest api service is not enabled"
 _REST_NOT_MASTER_MARKERS = (
@@ -110,6 +130,65 @@ class _ArubaNotMasterError(ArubaConnectionError):
     """Internal marker raised when a 503 response came from a non-Master cluster member."""
 
 
+def _is_legacy_tls_error(err: BaseException) -> bool:
+    """Return True if an SSL error stems from legacy renegotiation or weak TLS ciphers."""
+    seen: set[int] = set()
+    queue: list[BaseException | None] = [err]
+    nodes: list[BaseException] = []
+    while queue:
+        item = queue.pop()
+        if item is None or id(item) in seen:
+            continue
+        seen.add(id(item))
+        if isinstance(item, (aiohttp.ClientConnectorCertificateError, ssl.SSLCertVerificationError)):
+            return False
+        nodes.append(item)
+        queue.append(getattr(item, "certificate_error", None))
+        queue.append(getattr(item, "os_error", None))
+        queue.append(item.__cause__)
+        if not item.__suppress_context__:
+            queue.append(item.__context__)
+
+    for item in nodes:
+        text = f"{item} {getattr(item, 'reason', '')}".lower()
+        if any(marker in text for marker in _LEGACY_TLS_ERROR_MARKERS):
+            return True
+    return False
+
+
+@lru_cache(maxsize=1)
+def _get_legacy_no_verify_ssl_context() -> ssl.SSLContext:
+    """Build a non-verifying legacy-TLS context without filesystem CA loading."""
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    ctx.options |= getattr(ssl, "OP_NO_COMPRESSION", 0)
+    ctx.options |= _OP_LEGACY_SERVER_CONNECT
+    with contextlib.suppress(ssl.SSLError):
+        ctx.set_ciphers("DEFAULT:@SECLEVEL=0")
+    return ctx
+
+
+@lru_cache(maxsize=4)
+def _build_legacy_verify_ssl_context(cafile: str | None) -> ssl.SSLContext:
+    """Build a verified legacy-TLS context (call off the event loop)."""
+    if cafile:
+        ctx = ssl.create_default_context(purpose=ssl.Purpose.SERVER_AUTH, cafile=cafile)
+    else:
+        ctx = ssl.create_default_context(purpose=ssl.Purpose.SERVER_AUTH)
+        try:
+            import certifi
+        except ImportError:
+            certifi = None  # type: ignore[assignment]
+        if certifi is not None:
+            with contextlib.suppress(OSError, ssl.SSLError):
+                ctx.load_verify_locations(cafile=certifi.where())
+    ctx.options |= _OP_LEGACY_SERVER_CONNECT
+    with contextlib.suppress(ssl.SSLError):
+        ctx.set_ciphers("DEFAULT:@SECLEVEL=0")
+    return ctx
+
+
 def _extract_command_text(payload: Any) -> str:
     """Extract CLI text string from Aruba `/rest/show-cmd` JSON or text payload."""
     if isinstance(payload, str):
@@ -164,7 +243,56 @@ class ArubaRestClient(BaseArubaClusterClient):
         self._unusable_vc_ips: set[str] = set()
         self._vc_vip_failures: dict[str, int] = {}
         self._vc_vip_cooldown: dict[str, int] = {}
+        self._legacy_ssl_context: ssl.SSLContext | None = None
         self._lock = asyncio.Lock()
+
+    async def _build_legacy_ssl_context(self) -> ssl.SSLContext:
+        """Build a legacy-TLS SSLContext without blocking the event loop or mutating state."""
+        if self.verify_ssl:
+            return await asyncio.to_thread(
+                _build_legacy_verify_ssl_context,
+                os.environ.get("REQUESTS_CA_BUNDLE"),
+            )
+        return _get_legacy_no_verify_ssl_context()
+
+    @asynccontextmanager
+    async def _request(self, method: str, url: str, **kwargs: Any) -> AsyncIterator[Any]:
+        """Issue an HTTP/HTTPS request, lazily enabling legacy TLS on renegotiation/cipher failure."""
+        req_fn = self._session.post if method == "post" else self._session.get
+        is_https = url.startswith("https://")
+        call_kwargs = dict(kwargs)
+        if is_https and self._legacy_ssl_context is not None:
+            call_kwargs["ssl"] = self._legacy_ssl_context
+
+        try:
+            cm = req_fn(url, **call_kwargs)
+            resp = await cm.__aenter__()
+        except (aiohttp.ClientSSLError, ssl.SSLError) as err:
+            if not is_https or self._legacy_ssl_context is not None or not _is_legacy_tls_error(err):
+                raise
+            parsed_host = urlparse(url).hostname or self._active_host or self.host
+            legacy_ctx = self._legacy_ssl_context or await self._build_legacy_ssl_context()
+            retry_kwargs = dict(kwargs)
+            retry_kwargs["ssl"] = legacy_ctx
+            cm = req_fn(url, **retry_kwargs)
+            resp = await cm.__aenter__()
+            if self._legacy_ssl_context is None:
+                self._legacy_ssl_context = legacy_ctx
+                _LOGGER.warning(
+                    "Aruba IAP at %s requires legacy TLS compatibility (verify_ssl=%s, error=%s); "
+                    "enabling legacy TLS context for subsequent REST calls",
+                    parsed_host,
+                    self.verify_ssl,
+                    _redact_sid(str(err)),
+                )
+
+        try:
+            yield resp
+        except BaseException as exc:
+            if not await cm.__aexit__(type(exc), exc, exc.__traceback__):
+                raise
+        else:
+            await cm.__aexit__(None, None, None)
 
     @property
     def active_host(self) -> str:
@@ -242,7 +370,8 @@ class ArubaRestClient(BaseArubaClusterClient):
         ref_host = self._resolved_ip or self.host
         for url in urls:
             try:
-                async with self._session.get(
+                async with self._request(
+                    "get",
                     url,
                     allow_redirects=False,
                     timeout=probe_timeout,
@@ -285,7 +414,8 @@ class ArubaRestClient(BaseArubaClusterClient):
         host_part = f"[{target_host}]" if ":" in target_host and not target_host.startswith("[") else target_host
         url = f"https://{host_part}:{self.port}/rest/logout"
         try:
-            async with self._session.post(
+            async with self._request(
+                "post",
                 url,
                 json={"sid": sid},
                 allow_redirects=False,
@@ -338,7 +468,8 @@ class ArubaRestClient(BaseArubaClusterClient):
         body_json = {"user": self.username, "passwd": self.password}
         req_timeout = aiohttp.ClientTimeout(total=timeout) if timeout is not None else self._timeout
         try:
-            async with self._session.post(
+            async with self._request(
+                "post",
                 url,
                 json=body_json,
                 allow_redirects=False,
@@ -475,7 +606,8 @@ class ArubaRestClient(BaseArubaClusterClient):
             "sid": self._sid or "",
         }
         try:
-            async with self._session.get(
+            async with self._request(
+                "get",
                 url,
                 params=params,
                 allow_redirects=False,
@@ -567,7 +699,8 @@ class ArubaRestClient(BaseArubaClusterClient):
         if not self._sid:
             return False
         try:
-            async with self._session.get(
+            async with self._request(
+                "get",
                 f"{self._base_url}/rest/aps",
                 params={"sid": self._sid},
                 allow_redirects=False,
@@ -671,7 +804,8 @@ class ArubaRestClient(BaseArubaClusterClient):
 
         url = f"{self._base_url}/rest/{endpoint.lstrip('/')}"
         try:
-            async with self._session.post(
+            async with self._request(
+                "post",
                 url,
                 params={"sid": self._sid or ""},
                 json=payload,
@@ -777,7 +911,8 @@ class ArubaRestClient(BaseArubaClusterClient):
         }
         headers = {"Cookie": f"sid={sid}; userType=Admin"}
         try:
-            async with self._session.get(
+            async with self._request(
+                "get",
                 url,
                 params=params,
                 headers=headers,

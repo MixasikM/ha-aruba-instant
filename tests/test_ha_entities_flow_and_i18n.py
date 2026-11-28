@@ -161,7 +161,7 @@ def test_manifest_hacs_brand_and_i18n_parity() -> None:
     assert keys[1] == "name"
     assert keys[2:] == sorted(keys[2:]), "manifest.json keys after name must be alphabetical"
     assert manifest["integration_type"] == "hub"
-    assert manifest["version"] == "0.3.1"
+    assert manifest["version"] == "0.3.2"
     assert manifest["categories"] == [
         "computers_network.routers_network",
         "presence_location.network_presence",

@@ -3,10 +3,22 @@
 """Unit tests for REST :4343, SSH asyncssh PTY, AutoTransport, and MultiApClusterClient."""
 from __future__ import annotations
 
+import asyncio
+from datetime import datetime, timedelta, timezone
+import ipaddress
 import json
+import logging
+from pathlib import Path
+import ssl
+from types import SimpleNamespace
 from typing import Any
 
+import aiohttp
 import asyncssh
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import dh, rsa
+from cryptography.x509.oid import NameOID
 import pytest
 
 from custom_components.aruba_instant.adapters.multi_ap_client import (
@@ -56,11 +68,13 @@ class _FakeResponse:
         self.status = status
         self._body = body
         self.headers = headers or {}
+        self.aexit_calls: list[tuple[Any, ...]] = []
 
     async def __aenter__(self) -> _FakeResponse:
         return self
 
     async def __aexit__(self, *args: Any) -> None:
+        self.aexit_calls.append(args)
         return None
 
     async def text(self) -> str:
@@ -590,3 +604,313 @@ async def test_rest_member_ap_discovery_and_master_failover() -> None:
     await vip_client.async_fetch_snapshot()
     assert vip_client.active_host == "192.0.2.10"
     assert vip_client.get_vc_vip_failure_count("192.0.2.10") == 0
+
+
+class _FailingEnterContext:
+    def __init__(self, exc: BaseException) -> None:
+        self._exc = exc
+
+    async def __aenter__(self) -> Any:
+        raise self._exc
+
+    async def __aexit__(self, *args: Any) -> None:
+        return None
+
+
+class _LegacyTlsFakeSession:
+    def __init__(
+        self,
+        *,
+        first_error: BaseException,
+        always_fail: bool = False,
+    ) -> None:
+        self._first_error = first_error
+        self._always_fail = always_fail
+        self.calls: list[tuple[str, str, bool, Any]] = []
+        self.responses: list[_FakeResponse] = []
+
+    def _record_and_dispatch(self, method: str, url: str, kwargs: dict[str, Any]) -> Any:
+        has_ssl_kwarg = "ssl" in kwargs
+        ssl_arg = kwargs.get("ssl")
+        self.calls.append((method, url, has_ssl_kwarg, ssl_arg))
+        if self._always_fail or not isinstance(ssl_arg, ssl.SSLContext):
+            return _FailingEnterContext(self._first_error)
+        resp: _FakeResponse
+        if url.endswith("/rest/login"):
+            resp = _FakeResponse(200, REST_LOGIN_SUCCESS_JSON)
+        elif url.endswith("/rest/logout"):
+            resp = _FakeResponse(200, {"Status": "Success"})
+        else:
+            cmd = str((kwargs.get("params") or {}).get("cmd", ""))
+            if cmd == "show summary":
+                resp = _FakeResponse(200, {"Command output": SHOW_SUMMARY_OUTPUT})
+            elif cmd == "show network":
+                resp = _FakeResponse(200, {"Command output": SHOW_NETWORK_OUTPUT})
+            elif cmd == "show aps":
+                resp = _FakeResponse(200, {"Command output": SHOW_APS_OUTPUT})
+            elif cmd == "show clients":
+                resp = _FakeResponse(200, {"Command output": SHOW_CLIENTS_OUTPUT})
+            else:
+                resp = _FakeResponse(404, "")
+        self.responses.append(resp)
+        return resp
+
+    def post(self, url: str, **kwargs: Any) -> Any:
+        return self._record_and_dispatch("post", url, kwargs)
+
+    def get(self, url: str, **kwargs: Any) -> Any:
+        return self._record_and_dispatch("get", url, kwargs)
+
+
+def _make_conn_key(*, verify_ssl: bool = False) -> Any:
+    return SimpleNamespace(
+        host="192.0.2.10",
+        port=4343,
+        is_ssl=True,
+        ssl=verify_ssl,
+        proxy=None,
+        proxy_auth=None,
+        proxy_headers_hash=None,
+    )
+
+
+def _make_ssl_err(message: str, *, verify_ssl: bool = False) -> aiohttp.ClientConnectorSSLError:
+    return aiohttp.ClientConnectorSSLError(_make_conn_key(verify_ssl=verify_ssl), ssl.SSLError(1, message))
+
+
+async def test_rest_client_legacy_tls_fallback_no_verify(caplog: pytest.LogCaptureFixture) -> None:
+    session = _LegacyTlsFakeSession(
+        first_error=_make_ssl_err(
+            "[SSL: UNSAFE_LEGACY_RENEGOTIATION_DISABLED] unsafe legacy renegotiation disabled"
+        )
+    )
+    client = ArubaRestClient(session, "192.0.2.10", "admin", "secret", verify_ssl=False)  # type: ignore[arg-type]
+
+    with caplog.at_level(logging.WARNING):
+        snap = await client.async_fetch_snapshot()
+        await client.async_close()
+
+    assert snap.summary.name == "MainCluster"
+    assert client._legacy_ssl_context is not None
+    ctx = client._legacy_ssl_context
+    assert ctx.verify_mode == ssl.CERT_NONE
+    assert ctx.check_hostname is False
+    assert bool(ctx.options & getattr(ssl, "OP_LEGACY_SERVER_CONNECT", 0x4))
+
+    # First call (/rest/login) omitted ssl; retry and every subsequent call reused the cached SSLContext
+    assert session.calls[0][1].endswith("/rest/login")
+    assert session.calls[0][2] is False
+    assert session.calls[1][1].endswith("/rest/login")
+    assert session.calls[1][3] is ctx
+    assert session.calls[-1][1].endswith("/rest/logout")
+    assert session.calls[-1][3] is ctx
+    assert all(resp.aexit_calls == [(None, None, None)] for resp in session.responses)
+    # Logged compatibility warning exactly once across login, commands, and logout
+    warnings = [rec for rec in caplog.records if "legacy TLS compatibility" in rec.message]
+    assert len(warnings) == 1
+
+
+async def test_rest_client_legacy_tls_fallback_verify_ssl_preserves_verification() -> None:
+    session = _LegacyTlsFakeSession(
+        first_error=_make_ssl_err(
+            "[SSL: UNSAFE_LEGACY_RENEGOTIATION_DISABLED] unsafe legacy renegotiation disabled",
+            verify_ssl=True,
+        )
+    )
+    client = ArubaRestClient(session, "192.0.2.10", "admin", "secret", verify_ssl=True)  # type: ignore[arg-type]
+
+    snap = await client.async_fetch_snapshot()
+
+    assert snap.summary.name == "MainCluster"
+    ctx = client._legacy_ssl_context
+    assert ctx is not None
+    assert ctx.verify_mode == ssl.CERT_REQUIRED
+    assert ctx.check_hostname is True
+    assert bool(ctx.options & getattr(ssl, "OP_LEGACY_SERVER_CONNECT", 0x4))
+
+
+async def test_rest_client_legacy_tls_fallback_dh_key_too_small() -> None:
+    session = _LegacyTlsFakeSession(
+        first_error=_make_ssl_err("[SSL: DH_KEY_TOO_SMALL] dh key too small")
+    )
+    client = ArubaRestClient(session, "192.0.2.10", "admin", "secret", verify_ssl=False)  # type: ignore[arg-type]
+
+    snap = await client.async_fetch_snapshot()
+
+    assert snap.summary.name == "MainCluster"
+    assert client._legacy_ssl_context is not None
+
+
+async def test_rest_client_certificate_error_does_not_trigger_legacy_fallback() -> None:
+    cert_err = aiohttp.ClientConnectorCertificateError(
+        _make_conn_key(verify_ssl=True),
+        ssl.SSLCertVerificationError("certificate verify failed: self-signed certificate"),
+    )
+    session = _LegacyTlsFakeSession(first_error=cert_err, always_fail=True)
+    client = ArubaRestClient(session, "192.0.2.10", "admin", "secret", verify_ssl=True)  # type: ignore[arg-type]
+
+    with pytest.raises(ArubaConnectionError):
+        await client.async_fetch_snapshot()
+
+    assert client._legacy_ssl_context is None
+    assert len(session.calls) == 1
+    assert session.calls[0][2] is False
+
+
+async def test_rest_client_http_probe_omits_ssl_kwarg_in_legacy_mode() -> None:
+    class _RedirectProbeSession:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, bool, Any]] = []
+
+        def get(self, url: str, **kwargs: Any) -> Any:
+            self.calls.append((url, "ssl" in kwargs, kwargs.get("ssl")))
+            if url.startswith("https://"):
+                return _FailingEnterContext(aiohttp.ClientError("tls closed"))
+            return _FakeResponse(302, "", headers={"Location": "https://192.0.2.11/"})
+
+        def post(self, url: str, **kwargs: Any) -> Any:
+            return _FakeResponse(200, REST_LOGIN_SUCCESS_JSON)
+
+    session = _RedirectProbeSession()
+    client = ArubaRestClient(session, "192.0.2.10", "admin", "secret", verify_ssl=False)  # type: ignore[arg-type]
+    legacy_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    legacy_ctx.check_hostname = False
+    legacy_ctx.verify_mode = ssl.CERT_NONE
+    client._legacy_ssl_context = legacy_ctx
+
+    master = await client._probe_redirect_master_ip("192.0.2.12")
+
+    assert master == "192.0.2.11"
+    https_calls = [c for c in session.calls if c[0].startswith("https://")]
+    http_calls = [c for c in session.calls if c[0].startswith("http://")]
+    assert https_calls and all(c[1] and c[2] is legacy_ctx for c in https_calls)
+    assert http_calls and all(not c[1] for c in http_calls)
+
+
+async def test_rest_client_legacy_tls_failed_retry_does_not_cache_context(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    session = _LegacyTlsFakeSession(
+        first_error=_make_ssl_err(
+            "[SSL: UNSAFE_LEGACY_RENEGOTIATION_DISABLED] unsafe legacy renegotiation disabled"
+        ),
+        always_fail=True,
+    )
+    client = ArubaRestClient(session, "192.0.2.10", "admin", "secret", verify_ssl=False)  # type: ignore[arg-type]
+
+    with caplog.at_level(logging.WARNING), pytest.raises(ArubaConnectionError):
+        await client.async_fetch_snapshot()
+
+    assert client._legacy_ssl_context is None
+    assert len(session.calls) == 2
+    assert session.calls[0][2] is False
+    assert isinstance(session.calls[1][3], ssl.SSLContext)
+    assert not [rec for rec in caplog.records if "legacy TLS compatibility" in rec.message]
+
+
+async def test_rest_client_non_legacy_ssl_error_does_not_fallback() -> None:
+    session = _LegacyTlsFakeSession(
+        first_error=_make_ssl_err("[SSL: TLSV1_ALERT_PROTOCOL_VERSION] tlsv1 alert protocol version"),
+        always_fail=True,
+    )
+    client = ArubaRestClient(session, "192.0.2.10", "admin", "secret", verify_ssl=False)  # type: ignore[arg-type]
+
+    with pytest.raises(ArubaConnectionError):
+        await client.async_fetch_snapshot()
+
+    assert client._legacy_ssl_context is None
+    assert len(session.calls) == 1
+    assert session.calls[0][2] is False
+
+
+async def test_rest_client_real_aiohttp_dhe1024_fallback_and_requests_ca_bundle(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exercise a real aiohttp.ClientSession against a local 1024-bit DHE TLS 1.2 server."""
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "127.0.0.1")])
+    now = datetime.now(timezone.utc)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=1))
+        .add_extension(
+            x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]),
+            critical=False,
+        )
+        .sign(key, hashes.SHA256())
+    )
+    cert_file = tmp_path / "server-cert.pem"
+    key_file = tmp_path / "server-key.pem"
+    dh_file = tmp_path / "dh1024.pem"
+    cert_file.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    key_file.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.TraditionalOpenSSL,
+            serialization.NoEncryption(),
+        )
+    )
+    rfc2409_p = int(
+        "FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD1"
+        "29024E088A67CC74020BBEA63B139B22514A08798E3404DD"
+        "EF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245"
+        "E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7ED"
+        "EE386BFB5A899FA5AE9F24117C4B1FE649286651ECE65381"
+        "FFFFFFFFFFFFFFFF",
+        16,
+    )
+    dh_params = dh.DHParameterNumbers(rfc2409_p, 2).parameters()
+    dh_file.write_bytes(
+        dh_params.parameter_bytes(serialization.Encoding.PEM, serialization.ParameterFormat.PKCS3)
+    )
+
+    srv_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    srv_ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+    srv_ctx.set_ciphers("DHE-RSA-AES128-GCM-SHA256:@SECLEVEL=0")
+    srv_ctx.load_cert_chain(str(cert_file), str(key_file))
+    srv_ctx.load_dh_params(str(dh_file))
+
+    async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            await reader.read(4096)
+            body = b'{"Status":"Success","Status-code":0,"sid":"real-tls-sid"}'
+            writer.write(
+                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                + str(len(body)).encode()
+                + b"\r\n\r\n"
+                + body
+            )
+            await writer.drain()
+        finally:
+            writer.close()
+
+    server = await asyncio.start_server(handle, "127.0.0.1", 0, ssl=srv_ctx)
+    port = server.sockets[0].getsockname()[1]
+    try:
+        async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=False)) as sess_noverify:
+            client1 = ArubaRestClient(
+                sess_noverify, "127.0.0.1", "admin", "pw", port=port, verify_ssl=False
+            )
+            assert await client1._login_once("127.0.0.1") == "real-tls-sid"
+            assert client1._legacy_ssl_context is not None
+            assert client1._legacy_ssl_context.verify_mode == ssl.CERT_NONE
+
+        monkeypatch.setenv("REQUESTS_CA_BUNDLE", str(cert_file))
+        default_ctx = ssl.create_default_context(purpose=ssl.Purpose.SERVER_AUTH, cafile=str(cert_file))
+        async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=default_ctx)) as sess_verify:
+            client2 = ArubaRestClient(
+                sess_verify, "127.0.0.1", "admin", "pw", port=port, verify_ssl=True
+            )
+            assert await client2._login_once("127.0.0.1") == "real-tls-sid"
+            assert client2._legacy_ssl_context is not None
+            assert client2._legacy_ssl_context.verify_mode == ssl.CERT_REQUIRED
+            assert client2._legacy_ssl_context.check_hostname is True
+    finally:
+        server.close()
+        await server.wait_closed()

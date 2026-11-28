@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.2] - 2026-11-28
+
+### Fixed
+- **Automatic legacy TLS compatibility for older Aruba Instant AP firmware (HTTPS `:4343`):** Lazily detects OpenSSL 3 handshake errors (`UNSAFE_LEGACY_RENEGOTIATION_DISABLED`, `DH_KEY_TOO_SMALL`, `EE_KEY_TOO_SMALL`, `NO_CIPHERS_AVAILABLE`) on first HTTPS connection and retries with a per-client compatible `SSLContext` without mutating Home Assistant's shared session, without blocking the event loop, and while strictly preserving certificate verification whenever `verify_ssl=True` is enabled.
+
 ## [0.3.1] - 2026-11-26
 
 ### Added
