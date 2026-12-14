@@ -82,14 +82,31 @@ def _install_ha_stubs() -> None:
         UPDATE = "update"
         BUTTON = "button"
         SWITCH = "switch"
+        IMAGE = "image"
 
     class EntityCategory(str, Enum):
         CONFIG = "config"
         DIAGNOSTIC = "diagnostic"
 
+    class UnitOfDataRate(str, Enum):
+        BITS_PER_SECOND = "bit/s"
+        KILOBITS_PER_SECOND = "kbit/s"
+        MEGABITS_PER_SECOND = "Mbit/s"
+        GIGABITS_PER_SECOND = "Gbit/s"
+
+    class UnitOfInformation(str, Enum):
+        BYTES = "B"
+        KILOBYTES = "kB"
+        MEGABYTES = "MB"
+        GIGABYTES = "GB"
+
     const_mod.Platform = Platform  # type: ignore[attr-defined]
     const_mod.EntityCategory = EntityCategory  # type: ignore[attr-defined]
+    const_mod.UnitOfDataRate = UnitOfDataRate  # type: ignore[attr-defined]
+    const_mod.UnitOfInformation = UnitOfInformation  # type: ignore[attr-defined]
     const_mod.PERCENTAGE = "%"  # type: ignore[attr-defined]
+    const_mod.SIGNAL_STRENGTH_DECIBELS = "dB"  # type: ignore[attr-defined]
+    const_mod.SIGNAL_STRENGTH_DECIBELS_MILLIWATT = "dBm"  # type: ignore[attr-defined]
     const_mod.CONF_HOST = "host"  # type: ignore[attr-defined]
     const_mod.CONF_USERNAME = "username"  # type: ignore[attr-defined]
     const_mod.CONF_PASSWORD = "password"  # type: ignore[attr-defined]
@@ -156,10 +173,22 @@ def _install_ha_stubs() -> None:
                 return list(self._states.values())
             return [s for s in self._states.values() if s.domain == domain_filter]
 
+    class _FakeHttp:
+        def __init__(self) -> None:
+            self.static_paths: list[Any] = []
+
+        async def async_register_static_paths(self, configs: list[Any]) -> None:
+            for cfg in configs:
+                if any(existing.url_path == cfg.url_path for existing in self.static_paths):
+                    raise RuntimeError(f"Duplicate static route: {cfg.url_path}")
+                self.static_paths.append(cfg)
+
     class HomeAssistant:
         def __init__(self) -> None:
-            self.data: dict[str, Any] = {}
+            self.data: dict[str, Any] = {"frontend_extra_module_url": set()}
             self._test_session: Any = None
+            self.http = _FakeHttp()
+            self.config = types.SimpleNamespace(components={"http", "frontend"})
             self.services = _FakeServices()
             self.states = _FakeStates()
             self.config_entries = types.SimpleNamespace(
@@ -715,6 +744,9 @@ def _install_ha_stubs() -> None:
         def unique_id(self) -> str | None:
             return self._attr_unique_id
 
+        def async_write_ha_state(self) -> None:
+            return None
+
     class CoordinatorEntity(_BaseEntity):
         __class_getitem__ = classmethod(lambda cls, item: cls)
 
@@ -724,6 +756,9 @@ def _install_ha_stubs() -> None:
 
         def async_on_remove(self, func: Callable[[], None]) -> None:
             self._on_remove.append(func)
+
+        def _handle_coordinator_update(self) -> None:
+            self.async_write_ha_state()
 
         @property
         def available(self) -> bool:
@@ -765,10 +800,15 @@ def _install_ha_stubs() -> None:
     sensor_comp = types.ModuleType("homeassistant.components.sensor")
 
     class SensorDeviceClass(str, Enum):
+        DATA_RATE = "data_rate"
+        DATA_SIZE = "data_size"
+        SIGNAL_STRENGTH = "signal_strength"
         TIMESTAMP = "timestamp"
 
     class SensorStateClass(str, Enum):
         MEASUREMENT = "measurement"
+        TOTAL = "total"
+        TOTAL_INCREASING = "total_increasing"
 
     class SensorEntity(_BaseEntity):
         pass
@@ -845,6 +885,43 @@ def _install_ha_stubs() -> None:
 
     switch_comp.DOMAIN = "switch"  # type: ignore[attr-defined]
     switch_comp.SwitchEntity = SwitchEntity  # type: ignore[attr-defined]
+
+    image_comp = types.ModuleType("homeassistant.components.image")
+
+    class ImageEntity(_BaseEntity):
+        _entity_component_unrecorded_attributes = frozenset({"access_token", "entity_picture"})
+        _attr_content_type: str = "image/jpeg"
+        _attr_image_last_updated: datetime | None = None
+
+        def __init__(self, hass: HomeAssistant, verify_ssl: bool = False) -> None:
+            self.hass = hass
+            self.access_tokens: list[str] = ["test_token_0"]
+
+        @property
+        def content_type(self) -> str:
+            return self._attr_content_type
+
+        @property
+        def image_last_updated(self) -> datetime | None:
+            return self._attr_image_last_updated
+
+        @property
+        def state(self) -> str | None:
+            if self.image_last_updated is None:
+                return None
+            return self.image_last_updated.isoformat()
+
+        def async_update_token(self) -> None:
+            self.access_tokens.append(f"test_token_{len(self.access_tokens)}")
+
+        def image(self) -> bytes | None:
+            raise NotImplementedError
+
+        async def async_image(self) -> bytes | None:
+            return self.image()
+
+    image_comp.DOMAIN = "image"  # type: ignore[attr-defined]
+    image_comp.ImageEntity = ImageEntity  # type: ignore[attr-defined]
 
     cv_mod = types.ModuleType("homeassistant.helpers.config_validation")
     cv_mod.config_entry_only_config_schema = lambda domain: (lambda cfg: cfg)  # type: ignore[attr-defined]
@@ -928,6 +1005,25 @@ def _install_ha_stubs() -> None:
     diag_comp.REDACTED = REDACTED  # type: ignore[attr-defined]
     diag_comp.async_redact_data = async_redact_data  # type: ignore[attr-defined]
 
+    http_comp = types.ModuleType("homeassistant.components.http")
+
+    @dataclass
+    class StaticPathConfig:
+        url_path: str
+        path: str
+        cache_headers: bool = True
+
+    http_comp.StaticPathConfig = StaticPathConfig  # type: ignore[attr-defined]
+
+    fe_comp = types.ModuleType("homeassistant.components.frontend")
+    DATA_EXTRA_MODULE_URL = "frontend_extra_module_url"
+
+    def add_extra_js_url(hass: HomeAssistant, url: str, es5: bool = False) -> None:
+        hass.data[DATA_EXTRA_MODULE_URL].add(url)
+
+    fe_comp.DATA_EXTRA_MODULE_URL = DATA_EXTRA_MODULE_URL  # type: ignore[attr-defined]
+    fe_comp.add_extra_js_url = add_extra_js_url  # type: ignore[attr-defined]
+
     sys.modules.update(
         {
             "homeassistant": ha,
@@ -956,7 +1052,10 @@ def _install_ha_stubs() -> None:
             "homeassistant.components.update": update_comp,
             "homeassistant.components.button": button_comp,
             "homeassistant.components.switch": switch_comp,
+            "homeassistant.components.image": image_comp,
             "homeassistant.components.diagnostics": diag_comp,
+            "homeassistant.components.http": http_comp,
+            "homeassistant.components.frontend": fe_comp,
         }
     )
 

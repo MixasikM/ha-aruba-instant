@@ -8,15 +8,21 @@
   </picture>
 </p>
 
-A modern, UI-configured replacement for the removed legacy built-in Home Assistant `aruba` integration — built for HPE Aruba Instant (`200 / 300 / 500 / 600 Series`, e.g. `IAP-205`, `IAP-315`, `IAP-325`, `AP-505`, `AP-515`, `AP-635`) clusters and `AOS 10` access points, delivering fast local Wi-Fi presence detection and real-time AP telemetry.
+A modern, UI-configured replacement for the removed legacy built-in Home Assistant `aruba` integration — built for HPE Aruba Instant (`200 / 300 / 500 / 600 / 700 Series`, e.g. `IAP-205`, `IAP-315`, `IAP-325`, `AP-505`, `AP-515`, `AP-635`, `AP-735`) clusters and `AOS 10` access points, delivering fast local Wi-Fi presence detection, RF & Ethernet telemetry, and Guest Wi-Fi QR sharing.
 
+<!-- ha-marketplace:exclude-start -->
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MixasikM&repository=ha-aruba-instant&category=integration)
 
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.11.0%2B-18BCF2.svg)](https://www.home-assistant.io/)
-[![Release](https://img.shields.io/badge/Version-0.3.1-blue.svg)](https://github.com/MixasikM/ha-aruba-instant/releases)
+[![Release](https://img.shields.io/badge/Version-0.4.0-blue.svg)](https://github.com/MixasikM/ha-aruba-instant/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+<!-- ha-marketplace:exclude-end -->
 
 > **Disclaimer:** This is an independent, unofficial community integration and is not affiliated with, endorsed by, or sponsored by Hewlett Packard Enterprise (HPE) or Aruba Networking. *Aruba*, *Aruba Instant*, *ArubaOS*, and related product names are trademarks of Hewlett Packard Enterprise Development LP. Use at your own risk.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/cards-cluster-ap.png" alt="Aruba Cluster Card and Read-Only Access Point RF/Uplink Card in Home Assistant" width="860" />
+</p>
 
 ---
 
@@ -27,7 +33,9 @@ A modern, UI-configured replacement for the removed legacy built-in Home Assista
 - **Flexible deployment topologies & automatic controller failover:** Supports **Virtual Controller clusters**, **single standalone APs**, and **Multi-AP `AOS 8` / `AOS 10` pools**. Even if you enter the IP address of an ordinary member AP instead of a shared cluster IP, Home Assistant discovers the whole cluster, uses the shared cluster IP when reachable (or follows whichever AP is currently leading the cluster if the shared IP is unreachable), and switches over seamlessly if leadership moves to another AP.
 - **Offline Access Point awareness:** Unplugged APs still present in your cluster's allowed AP list stay cleanly visible as **Offline** (`off`) with their last known IP address—even across Home Assistant restarts—while APs you permanently remove from the cluster allowlist are cleaned up automatically.
 - **Smart client & SSID filtering:** Pre-fills **Tracked SSIDs** from your APs and filters by **Minimum SNR**, **Require assigned IPv4 address**, **Excluded MAC addresses**, unnamed clients, and **Include wired AP downlink clients** so IoT clutter never floods `device_tracker`.
-- **Cluster, SSID & per-AP telemetry:** Exposes cluster-wide client counts, active Conductor / Master AP (both hub and per-AP `binary_sensor.aruba_<ap>_conductor`), per-SSID client counts, AP connectivity and hardware identity, per-AP client counts, `2.4 / 5 / 6 GHz` channel utilization and recorded radio channel history (`sensor.aruba_<ap>_*_channel`), AP boot timestamp (`Last restart`) with reboot cause, plus low-cadence firmware, backup partition, DRT, and native `UpdateEntity` diagnostics.
+- **Cluster, SSID, RF & Ethernet uplink telemetry:** Exposes cluster-wide client counts and inbound/outbound throughput (`Mbit/s`), active Conductor / Master AP (both hub and per-AP `binary_sensor.aruba_<ap>_conductor`), per-SSID client counts, AP connectivity and hardware identity, per-AP CPU `%`, free memory (`MB`), wireless throughput, Ethernet uplink link speed (`Mbit/s` with automatic **Repairs** warnings if a cable drops to `100 Mbit/s` or half duplex), lifetime received/transmitted Ethernet traffic (`GB`), `2.4 / 5 / 6 GHz` channel utilization, radio channels, TX power (`dBm`), noise floor (`dBm` with `2 dB` deadband filtering), neighboring/rogue AP counts, AP boot timestamp (`Last restart`), and native `UpdateEntity` firmware diagnostics.
+- **Guest Wi-Fi QR Code & 1-click password rotation:** Automatically creates a dynamic `image.aruba_<site>_ssid_<guest>_qr_code` PNG entity for Guest WLANs (plus any extra SSIDs opted in via **Configure**), hiding the QR code whenever the SSID is disabled, with an optional privacy-first **Show plaintext Guest Wi-Fi password on QR code** setting (`false` by default, unrecorded in SQLite history) and opt-in password rotation (`button.aruba_*_regenerate_password` and `aruba_instant.set_ssid_password`).
+- **4 auto-registered Lovelace dashboard cards (`EN` / `DE` / `RU`):** Appears automatically in Home Assistant's **`+ Add Card`** visual picker with zero manual resource setup — **Aruba Cluster Card**, **Aruba Access Point Card** (strictly read-only RF & Ethernet uplink card), **Aruba Guest Wi-Fi QR Card** (100% inert hallway-tablet kiosk card with zero toggles or popups), and **Aruba Guest Wi-Fi Control Card** (admin toggle, guest count, and password rotation).
 - **Recorder-friendly live roaming attributes & safe cleanup:** Publishes `essid`, `access_point`, `band`, `channel`, `phy_type`, `signal`, `speed_mbps`, `os`, `role`, and `ipv6` while keeping `signal` and `speed_mbps` live in the UI and excluded from Recorder history (`_unrecorded_attributes`), plus opt-in per-client roaming sensors and `person.*`-safe stale client cleanup (`aruba_instant.purge_stale_clients`).
 - **Isolated `aruba_*` entity namespace & opt-in write controls:** Assigns deterministic `aruba_*` entity IDs (`device_tracker.aruba_*`, `sensor.aruba_*`, `binary_sensor.aruba_*`, `update.aruba_*`, plus opt-in `button.aruba_*` AP reboot, `switch.aruba_*` SSID toggle, and `aruba_instant.upgrade_firmware`) to prevent entity ID collisions across your Home Assistant setup.
 - **Read-only polling & redacted diagnostics:** Runs strictly read-only local polling without modifying your AP configuration, and includes one-click anonymized **Download diagnostics** with credentials, session tokens, MACs, IPs, AP names, and SSIDs automatically redacted.
@@ -50,6 +58,7 @@ A modern, UI-configured replacement for the removed legacy built-in Home Assista
 
 ---
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### Option 1: Home Assistant Marketplace / HACS (Recommended)
@@ -72,6 +81,7 @@ Or install it from the default catalog in the Home Assistant UI:
 3. Restart Home Assistant (`2026.11.0+`).
 
 ---
+<!-- ha-marketplace:exclude-end -->
 
 ## Setup & Configuration
 
@@ -92,7 +102,9 @@ Or install it from the default catalog in the Home Assistant UI:
    - **Minimum SNR signal threshold** — default `0` (disabled; range `0–99`)
    - **Excluded MAC addresses** — comma-separated MAC list
    - **Create per-client roaming sensors (AP & SSID)** — default `false`
-   - **Enable AP & SSID write controls** — default `false` (keep off for strictly read-only polling; opt-in enables SSID toggle switches, AP reboot buttons, and firmware upgrade actions)
+   - **Enable AP & SSID write controls** — default `false` (keep off for strictly read-only polling; opt-in enables SSID toggle switches, AP reboot buttons, Guest Wi-Fi password rotation, and firmware upgrade actions)
+   - **Show plaintext Guest Wi-Fi password on QR code** — default `false` (when enabled, renders SSID & cleartext password below the QR image and exposes a live unrecorded `password` attribute while the SSID is active)
+   - **Additional SSIDs for Wi-Fi QR codes** — optional extra SSIDs that should expose a QR code entity even if configured under Aruba network type `employee`
    - **Polling interval (seconds)** — default `15s` (range `5–300s`)
    - **Consider home duration (seconds)** — default `180s` (range `0–1800s`)
 
@@ -100,33 +112,41 @@ Or install it from the default catalog in the Home Assistant UI:
 
 ## Entities & Attributes
 
-All entities use a deterministic **`aruba_`** entity ID prefix (`device_tracker.aruba_*`, `sensor.aruba_*`, `binary_sensor.aruba_*`, `update.aruba_*`, `button.aruba_*`, `switch.aruba_*`) so they never collide with other trackers or area-prefixed entities.
+All entities use a deterministic **`aruba_`** entity ID prefix (`device_tracker.aruba_*`, `sensor.aruba_*`, `binary_sensor.aruba_*`, `image.aruba_*`, `update.aruba_*`, `button.aruba_*`, `switch.aruba_*`) so they never collide with other trackers or area-prefixed entities.
 
 ### Cluster / Site Hub (`Aruba <Cluster / Site>`)
 - `sensor.aruba_<cluster>_total_clients` — Total active clients across the cluster/site
+- `sensor.aruba_<cluster>_throughput_in` / `sensor.aruba_<cluster>_throughput_out` — Aggregate inbound/outbound wireless throughput (`Mbit/s`, with live unrecorded `throughput_bps` and `frames_fps` attributes)
 - `sensor.aruba_<cluster>_master_ap` — Current Conductor / Master AP name *(Virtual Controller / Cluster mode only)*
 - `sensor.aruba_<cluster>_firmware` — Active primary firmware build with `backup_firmware`, `image_classes`, `model_version`, `last_reboot_cause`, `upgrade_in_progress`, and `drt_version` attributes *(Virtual Controller / Cluster mode only)*
 - `update.aruba_<cluster>_firmware` — Native HA update entity for cluster firmware (`on`, `off`, or `unknown` when offline / check unavailable) with live upgrade `in_progress` tracking, single-line `release_summary`, on-click `RELEASE_NOTES` firmware summary & upgrade guidance, and automatic InstantOS `8.6` / `8.10+` release-train `release_url` links *(Virtual Controller / Cluster mode only)*
 - `sensor.aruba_<cluster>_ssid_<ssid>_clients` — Active client count per discovered SSID
+- `image.aruba_<cluster>_ssid_<guest>_qr_code` — Dynamic Wi-Fi QR code PNG for Guest (and opted-in) SSIDs; reports `unavailable` while the SSID is disabled
 - `switch.aruba_<cluster>_ssid_<ssid>_enabled` — Opt-in SSID broadcast toggle *(created only when **Enable AP & SSID write controls** is enabled)*
+- `button.aruba_<cluster>_ssid_<guest>_regenerate_password` — Opt-in 1-click Guest Wi-Fi random `xxxx-xxxx-xxxx` password rotation *(created for Guest SSIDs when **Enable AP & SSID write controls** is enabled)*
 
 ### Access Point Devices (`Aruba <AP>`)
 - `binary_sensor.aruba_<ap>_online` — Reachability / online status in the cluster or Multi-AP pool (`ip_address`, `mac_address`, `serial_number`, `model`, `ap_class`, `is_conductor` attributes)
 - `binary_sensor.aruba_<ap>_conductor` — Diagnostic indicator showing whether this AP currently holds the Conductor / Master role
 - `sensor.aruba_<ap>_ip_address` — AP management IPv4/IPv6 address *(diagnostic; retained when an AP temporarily goes offline)*
 - `sensor.aruba_<ap>_clients` — Connected clients on this AP
-- `sensor.aruba_<ap>_5ghz_utilization` — 5 GHz channel utilization (`%`)
-- `sensor.aruba_<ap>_2_4ghz_utilization` — 2.4 GHz channel utilization (`%`)
-- `sensor.aruba_<ap>_6ghz_utilization` — 6 GHz channel utilization (`%`, created when a 6 GHz radio is reported)
-- `sensor.aruba_<ap>_5ghz_channel` — Active 5 GHz radio channel *(diagnostic, recorded for channel history)*
-- `sensor.aruba_<ap>_2_4ghz_channel` — Active 2.4 GHz radio channel *(diagnostic, recorded for channel history)*
-- `sensor.aruba_<ap>_6ghz_channel` — Active 6 GHz radio channel *(diagnostic, recorded when a 6 GHz radio is reported)*
+- `sensor.aruba_<ap>_cpu_utilization` — AP CPU utilization (`%`)
+- `sensor.aruba_<ap>_memory_free` — AP free RAM (`MB`)
+- `sensor.aruba_<ap>_throughput_in` / `sensor.aruba_<ap>_throughput_out` — Per-AP wireless throughput (`Mbit/s`)
+- `sensor.aruba_<ap>_uplink_speed` — Negotiated Ethernet uplink speed (`Mbit/s`, with live unrecorded `uplink_port`, `duplex`, and `rx_crc_errors` attributes; raises an automatic **Repairs** warning if an online AP drops below `1000 Mbit/s` or negotiates `half` duplex)
+- `sensor.aruba_<ap>_rx_total` / `sensor.aruba_<ap>_tx_total` — Lifetime Ethernet uplink received/transmitted traffic (`GB`, `total_increasing`)
+- `sensor.aruba_<ap>_5ghz_utilization` / `sensor.aruba_<ap>_2_4ghz_utilization` / `sensor.aruba_<ap>_6ghz_utilization` — Radio channel utilization (`%`, 6 GHz created only when present)
+- `sensor.aruba_<ap>_5ghz_channel` / `sensor.aruba_<ap>_2_4ghz_channel` / `sensor.aruba_<ap>_6ghz_channel` — Active radio channels *(diagnostic, recorded for ARM channel history)*
+- `sensor.aruba_<ap>_5ghz_tx_power` / `sensor.aruba_<ap>_2_4ghz_tx_power` / `sensor.aruba_<ap>_6ghz_tx_power` — Radio transmit power (`dBm`, state-change recorded)
+- `sensor.aruba_<ap>_5ghz_noise_floor` / `sensor.aruba_<ap>_2_4ghz_noise_floor` / `sensor.aruba_<ap>_6ghz_noise_floor` — Radio noise floor (`dBm`, `2 dB` deadband filtered)
+- `sensor.aruba_<ap>_interfering_aps` — Neighboring interfering AP count detected by ARM (`rogue_aps` attribute)
 - `sensor.aruba_<ap>_firmware` — Active AP firmware build (`backup_firmware`, `ap_class`, `upgrade_status`, `upgrade_error`, `serial_number`, `mac_address` attributes)
 - `sensor.aruba_<ap>_uptime` — AP last boot timestamp (`timestamp`, diagnostic; suppresses up to `120s` drift, includes `last_reboot_cause` attribute)
 - `button.aruba_<ap>_reboot` — Opt-in AP restart button *(created only when **Enable AP & SSID write controls** is enabled)*
 
 ### Services / Actions
 - `aruba_instant.purge_stale_clients` — Inspect (`dry_run: true` default) or clean up stale `device_tracker.aruba_*` entries older than `stale_days` (optionally filtered by `ssid`). Uses persistent `last_seen` storage and protects trackers bound to `person.*` entities (`skip_person_bound: true` default).
+- `aruba_instant.set_ssid_password` — Set a custom 8–63 character WPA passphrase (or omit `password` to generate a random `xxxx-xxxx-xxxx` passphrase) on a Guest SSID and refresh its QR code immediately *(requires **Enable AP & SSID write controls** enabled; protects non-guest SSIDs unless `allow_non_guest: true` is set)*.
 - `aruba_instant.upgrade_firmware` — Trigger an InstantOS upgrade from a self-hosted HTTP/HTTPS firmware URL *(requires **Enable AP & SSID write controls** enabled)*.
 
 ### Client Devices (`device_tracker.aruba_<client>`)
@@ -139,6 +159,55 @@ All entities use a deterministic **`aruba_`** entity ID prefix (`device_tracker.
 > **Two-stage departure timing (Aruba WLAN aging + HA `consider_home`):** When a Wi-Fi client leaves without sending an explicit 802.11 deauth frame, departure detection runs in two stages: (1) Aruba InstantOS retains the association in its active client table until the WLAN SSID profile's station inactivity timer expires (`inactivity-timeout` under `wlan ssid-profile`, `1000s` factory default in InstantOS), and (2) Home Assistant's **Consider home duration** (`180s` default in **Configure**) adds a sleep-hysteresis buffer after the client leaves the AP client table. Both stages can be tuned independently depending on how quickly you want `not_home` transitions.
 >
 > **iOS / Android MAC Randomization Tip:** Modern phones often generate a different **Private / Randomized Wi-Fi MAC** per SSID (or rotate MACs). Disable private MAC randomization (**Use Device / Phone MAC**) for your home SSID(s) so `device_tracker.aruba_*` stays bound cleanly to your `person.*` entity.
+
+---
+
+## Built-in Dashboard Cards (Lovelace)
+
+Once the integration is loaded, four native cards are registered automatically in Home Assistant's **`+ Add Card`** picker (localized in **English**, **Deutsch**, and **Русский**, with visual configuration editors and automatic entity discovery):
+
+1. **Aruba Cluster Card** (`custom:aruba-cluster-card`) — Cluster/site overview showing active Conductor / Master AP, firmware & update badge, live inbound/outbound throughput (`Mbit/s`), per-SSID client chips, and an Access Point health list (`1G` / `2.5G` vs degraded `100M` uplink indicator, CPU `%`, radio channels, and client counts).
+2. **Aruba Access Point Card** (`custom:aruba-ap-card`) — Strictly read-only physical AP telemetry card (no dangerous toggles or reboot buttons): online/role status, uptime, degraded Ethernet cable alert banner, Clients, CPU `%`, Free RAM (`MB`), Uplink speed (`port`, `duplex`, `CRC`), and a `2.4 / 5 / 6 GHz` RF table (`Channel`, `Channel utilization %`, `TX dBm`, `Noise dBm`, `Neighboring / Rogue APs`).
+3. **Aruba Guest Wi-Fi QR Card** (`custom:aruba-guest-qr-card`) — **100% wall-tablet / hallway kiosk safe**: renders a high-contrast Guest Wi-Fi QR code with zero switches, zero buttons, and zero `more-info` popups. Automatically hides the QR image when Guest Wi-Fi is turned off, and displays the password badge only if **Show plaintext Guest Wi-Fi password on QR code** is enabled in Integration Options.
+4. **Aruba Guest Wi-Fi Control Card** (`custom:aruba-guest-control-card`) — Admin dashboard card providing an On/Off Guest Wi-Fi toggle, connected guest counter, compact QR preview with 1-click password copy, 2-step confirmed random `xxxx-xxxx-xxxx` password rotation, and a custom WPA password form.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/cards-guest-wifi.png" alt="Aruba Guest Wi-Fi QR Kiosk Card and Guest Wi-Fi Control Card in Home Assistant" width="840" />
+</p>
+
+```yaml
+# 1. Cluster / Site Overview Card
+type: custom:aruba-cluster-card
+hub_device_id: ""        # optional; auto-detects first Aruba Hub when omitted
+title: ""                # optional custom title
+show_ssids: true         # default: true
+show_aps: true           # default: true
+allow_more_info: true    # default: true
+
+# 2. Read-Only Access Point Card
+type: custom:aruba-ap-card
+ap_name: AP-Lobby        # optional (or ap_device_id / ap_entity); auto-detects first AP
+title: ""                # optional custom title
+compact: false           # default: false
+allow_more_info: true    # default: true
+
+# 3. Wall-Tablet / Kiosk Guest Wi-Fi QR Card (100% inert: zero switches/buttons/popups)
+type: custom:aruba-guest-qr-card
+entity: image.aruba_maincluster_ssid_guest_wifi_qr_code  # optional; auto-detects first Guest QR
+title: ""                # optional custom title
+subtitle: ""             # optional custom subtitle
+show_clients: false      # default: false
+show_password_chip: true # default: true (shown only when enabled in Integration Options)
+
+# 4. Admin Guest Wi-Fi Control Card
+type: custom:aruba-guest-control-card
+qr_entity: image.aruba_maincluster_ssid_guest_wifi_qr_code  # optional (alias: entity or ssid)
+switch_entity: ""        # optional override for switch.aruba_*_enabled
+clients_entity: ""       # optional override for sensor.aruba_*_clients
+title: ""                # optional custom title
+show_qr_preview: true    # default: true
+allow_non_guest: false   # default: false (set true if Guest Wi-Fi uses Aruba type 'employee')
+```
 
 ---
 

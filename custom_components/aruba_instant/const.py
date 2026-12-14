@@ -16,6 +16,7 @@ PLATFORMS: list[Platform] = [
     Platform.UPDATE,
     Platform.BUTTON,
     Platform.SWITCH,
+    Platform.IMAGE,
 ]
 
 # Topology & transport modes
@@ -68,6 +69,8 @@ CONF_MIN_SIGNAL = "min_signal"
 CONF_EXCLUDE_MACS = "exclude_macs"
 CONF_ENABLE_ROAMING_SENSORS = "enable_roaming_sensors"
 CONF_ENABLE_WRITE_CONTROLS = "enable_write_controls"
+CONF_SHOW_GUEST_PASSWORD = "show_guest_password"
+CONF_QR_SSIDS = "qr_ssids"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_CONSIDER_HOME = "consider_home"
 
@@ -75,9 +78,16 @@ UNSELECTED_SSID_IGNORE = "ignore"
 UNSELECTED_SSID_DISABLE = "disable"
 
 UPTIME_BOOT_DRIFT_TOLERANCE_SECONDS = 120
+NOISE_FLOOR_DRIFT_TOLERANCE_DB: Final = 2
+DEGRADED_UPLINK_THRESHOLD_MBPS: Final = 1000
 MAX_TRANSIENT_POLL_FAILURES: Final = 2
+DEFAULT_TELEMETRY_REFRESH_SECONDS: Final = 60
+DEFAULT_INTERFACE_REFRESH_SECONDS: Final = 300
 DEFAULT_FIRMWARE_REFRESH_SECONDS: Final = 1800
 ACTIVE_UPGRADE_FIRMWARE_REFRESH_SECONDS: Final = 30
 
 SERVICE_PURGE_STALE_CLIENTS: Final = "purge_stale_clients"
 SERVICE_UPGRADE_FIRMWARE: Final = "upgrade_firmware"
+SERVICE_SET_SSID_PASSWORD: Final = "set_ssid_password"
+
+FRONTEND_CARDS_URL_PATH: Final = "/aruba_instant_static/aruba-cards.js"

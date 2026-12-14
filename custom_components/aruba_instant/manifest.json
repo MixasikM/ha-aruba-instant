@@ -1,17 +1,19 @@
 {
   "domain": "aruba_instant",
   "name": "Aruba Instant / AOS Wi-Fi",
+  "after_dependencies": ["frontend", "http"],
   "categories": [
     "computers_network.routers_network",
     "presence_location.network_presence"
   ],
   "codeowners": ["@MixasikM"],
   "config_flow": true,
+  "connectivity": ["network"],
   "documentation": "https://github.com/MixasikM/ha-aruba-instant",
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/MixasikM/ha-aruba-instant/issues",
   "loggers": ["asyncssh"],
-  "requirements": ["asyncssh>=2.14.2"],
-  "version": "0.3.2"
+  "requirements": ["Pillow>=10.0.0", "PyQRCode>=1.2.1", "asyncssh>=2.14.2"],
+  "version": "0.4.0"
 }

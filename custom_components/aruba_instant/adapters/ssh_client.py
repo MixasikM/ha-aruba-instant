@@ -12,17 +12,34 @@ from typing import Any
 
 import asyncssh
 
-from ..engine.models import ClusterSnapshot, FirmwareCheckResult, FirmwareImageInfo
-from ..engine.parsers import build_firmware_info, build_snapshot
+from ..engine.models import (
+    ApHardwareStats,
+    ClusterSnapshot,
+    ClusterTrafficStats,
+    FirmwareCheckResult,
+    FirmwareImageInfo,
+    SsidSecurityConfig,
+)
+from ..engine.parsers import (
+    build_firmware_info,
+    build_snapshot,
+    parse_ap_stats,
+    parse_cpu_memory,
+    parse_global_stats,
+    parse_interface_counters,
+    parse_ssid_security_configs,
+)
+from ..engine.qr import validate_wpa_passphrase
 from ..ports.cluster_client import (
     ArubaAuthError,
+    ArubaClientError,
     ArubaConnectionError,
     ArubaReadOnlyCliError,
     BaseArubaClusterClient,
 )
 
-# Line-anchored prompt matching typical Aruba CLI prompts (e.g., "MainCluster# ", "AP(config)# ", "AP> ")
-_PROMPT_RE = re.compile(r"(?:^|[\r\n])[^\s#>][^\r\n#>]{0,63}(?:\([a-zA-Z0-9_-]+\))?\s*[#>]\s*$")
+# Line-anchored prompt matching typical Aruba CLI prompts (including long `(SSID Profile "...") # ` sub-modes)
+_PROMPT_RE = re.compile(r"(?:^|[\r\n])[^\s#>][^\r\n#>]{0,127}(?:\([a-zA-Z0-9_-]+\))?\s*[#>]\s*$")
 _CONFIRM_YN_RE = re.compile(r"\(y/n\)\s*:?\s*$", re.IGNORECASE)
 _INVALID_CLI_ARG_RE = re.compile(r"[\r\n\"';|]")
 _VC_VIP_RETRY_POLLS = 20
@@ -431,6 +448,34 @@ class ArubaSshClient(BaseArubaClusterClient):
         finally:
             await _safe_close_ssh(conn, process)
 
+    async def _run_pty_commands_on_host(
+        self,
+        target_host: str,
+        commands: list[str],
+    ) -> dict[str, str]:
+        """Run read-only PTY commands directly on a specific cluster member IP."""
+        conn = await self._connect_single(target_host)
+        process: Any = None
+        outputs: dict[str, str] = {}
+        try:
+            process = await asyncio.wait_for(
+                conn.create_process(
+                    term_type="vt100",
+                    term_size=(512, 1000),
+                ),
+                timeout=self.timeout,
+            )
+            await _read_until_prompt(process, self.timeout, target_host)
+            process.stdin.write("no paging\n")
+            await _read_until_prompt(process, self.timeout, target_host)
+            for cmd in commands:
+                process.stdin.write(f"{cmd}\n")
+                outputs[cmd] = await _read_until_prompt(process, self.timeout, target_host)
+            process.stdin.write("exit\n")
+            return outputs
+        finally:
+            await _safe_close_ssh(conn, process)
+
     async def async_fetch_firmware_details(
         self,
     ) -> tuple[FirmwareImageInfo | None, FirmwareCheckResult | None]:
@@ -449,6 +494,119 @@ class ArubaSshClient(BaseArubaClusterClient):
                 None,
             )
 
+    async def async_fetch_telemetry_stats(
+        self,
+        ap_ips: Iterable[str],
+    ) -> tuple[ClusterTrafficStats | None, dict[str, ApHardwareStats]]:
+        """Fetch 60s cluster traffic and per-AP CPU/memory/interference stats over SSH."""
+        clean_ips: list[str] = []
+        for raw_ip in ap_ips:
+            cand = str(raw_ip or "").rstrip("*").strip()
+            if cand and _is_usable_ip(cand) and cand not in clean_ips:
+                clean_ips.append(cand)
+
+        async with self._lock:
+            cmds = ["show stats global", *(f"show stats ap {ip}" for ip in clean_ips)]
+            if len(clean_ips) <= 1:
+                cmds.extend(["show cpu", "show memory"])
+            outputs = await self._run_pty_commands(cmds)
+            cluster_stats = parse_global_stats(outputs.get("show stats global", ""))
+
+            ap_stats_by_ip: dict[str, ApHardwareStats] = {}
+            local_ip = (
+                self._local_ap_ip
+                or (self._active_host if _is_usable_ip(self._active_host) else None)
+                or (clean_ips[0] if len(clean_ips) == 1 else None)
+            )
+            for ip_addr in clean_ips:
+                parsed = parse_ap_stats(
+                    outputs.get(f"show stats ap {ip_addr}", ""),
+                    ip_address=ip_addr,
+                )
+                if parsed is None:
+                    if ip_addr == local_ip:
+                        if "show cpu" not in outputs:
+                            outputs.update(
+                                await self._run_pty_commands(["show cpu", "show memory"])
+                            )
+                        cpu_pct, mem_mb = parse_cpu_memory(
+                            outputs.get("show cpu", ""),
+                            outputs.get("show memory", ""),
+                        )
+                    else:
+                        try:
+                            member_out = await self._run_pty_commands_on_host(
+                                ip_addr, ["show cpu", "show memory"]
+                            )
+                            cpu_pct, mem_mb = parse_cpu_memory(
+                                member_out.get("show cpu", ""),
+                                member_out.get("show memory", ""),
+                            )
+                        except ArubaClientError:
+                            cpu_pct, mem_mb = None, None
+                    if cpu_pct is not None or mem_mb is not None:
+                        parsed = ApHardwareStats(
+                            ip_address=ip_addr,
+                            cpu_utilization=cpu_pct,
+                            memory_free_mb=mem_mb,
+                        )
+                if parsed is not None:
+                    ap_stats_by_ip[ip_addr] = parsed
+
+            return cluster_stats, ap_stats_by_ip
+
+    async def async_fetch_interface_and_wlan_details(
+        self,
+        ap_ips: Iterable[str],
+        preferred_ports: dict[str, str] | None = None,
+    ) -> tuple[dict[str, dict[str, Any]], tuple[SsidSecurityConfig, ...]]:
+        """Fetch 300s per-AP Ethernet uplink counters and WLAN SSID configs over SSH."""
+        clean_ips: list[str] = []
+        for raw_ip in ap_ips:
+            cand = str(raw_ip or "").rstrip("*").strip()
+            if cand and _is_usable_ip(cand) and cand not in clean_ips:
+                clean_ips.append(cand)
+        ports_map = preferred_ports or {}
+
+        async with self._lock:
+            outputs = await self._run_pty_commands(
+                ["show interface counters", "show running-config no-encrypt"]
+            )
+            ssid_configs = parse_ssid_security_configs(
+                outputs.get("show running-config no-encrypt", "")
+            )
+            iface_by_ip: dict[str, dict[str, Any]] = {}
+            local_ip = (
+                self._local_ap_ip
+                or (self._active_host if _is_usable_ip(self._active_host) else None)
+                or (clean_ips[0] if len(clean_ips) == 1 else None)
+            )
+            if local_ip and (not clean_ips or local_ip in clean_ips):
+                parsed_local = parse_interface_counters(
+                    outputs.get("show interface counters", ""),
+                    preferred_port=ports_map.get(local_ip),
+                )
+                if parsed_local:
+                    iface_by_ip[local_ip] = parsed_local
+
+            for ip_addr in clean_ips:
+                if ip_addr == local_ip or ip_addr in iface_by_ip:
+                    continue
+                try:
+                    member_out = await self._run_pty_commands_on_host(
+                        ip_addr, ["show interface counters"]
+                    )
+                except ArubaClientError:
+                    continue
+                parsed_member = parse_interface_counters(
+                    member_out.get("show interface counters", ""),
+                    preferred_port=ports_map.get(ip_addr),
+                )
+                if parsed_member:
+                    iface_by_ip[ip_addr] = parsed_member
+
+            return iface_by_ip, ssid_configs
+
     async def async_set_ssid_enabled(self, profile_name: str, enabled: bool) -> None:
         """Enable or disable a WLAN SSID profile via privileged SSH CLI."""
         profile = profile_name.strip()
@@ -461,6 +619,28 @@ class ArubaSshClient(BaseArubaClusterClient):
                     "configure terminal",
                     f'wlan ssid-profile "{profile}"',
                     action_cmd,
+                    "end",
+                    "commit apply",
+                    "write memory",
+                ]
+            )
+
+    async def async_set_ssid_password(self, profile_name: str, passphrase: str) -> None:
+        """Update a WLAN SSID profile WPA passphrase via privileged SSH CLI."""
+        profile = profile_name.strip()
+        if not profile or _INVALID_CLI_ARG_RE.search(profile):
+            raise ArubaConnectionError(f"Invalid SSID profile name: {profile_name!r}", host=self.host)
+        try:
+            clean_pw = validate_wpa_passphrase(passphrase)
+        except ValueError as exc:
+            raise ArubaConnectionError(str(exc), host=self.host) from exc
+
+        async with self._lock:
+            await self._run_privileged_commands(
+                [
+                    "configure terminal",
+                    f'wlan ssid-profile "{profile}"',
+                    f'wpa-passphrase "{clean_pw}"',
                     "end",
                     "commit apply",
                     "write memory",

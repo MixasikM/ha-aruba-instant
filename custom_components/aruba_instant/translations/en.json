@@ -125,6 +125,8 @@
           "exclude_macs": "Excluded MAC addresses",
           "enable_roaming_sensors": "Create per-client roaming sensors (AP & SSID)",
           "enable_write_controls": "Enable AP & SSID write controls",
+          "show_guest_password": "Show plaintext Guest Wi-Fi password on QR code",
+          "qr_ssids": "Additional SSIDs for Wi-Fi QR codes",
           "scan_interval": "Polling interval (seconds)",
           "consider_home": "Consider home duration (seconds)"
         },
@@ -138,7 +140,9 @@
           "min_signal": "Ignore weak neighbor associations below this SNR value (0 disables).",
           "exclude_macs": "Comma-separated list of MAC addresses to exclude completely.",
           "enable_roaming_sensors": "Adds diagnostic Access Point and SSID sensors per client (disabled by default to reduce entity count).",
-          "enable_write_controls": "Opt-in control switches, AP restart buttons, and firmware upgrade actions. Keep off for 100% read-only operation (unsupported on Central-managed read-only AOS 10).",
+          "enable_write_controls": "Opt-in control switches, AP restart buttons, Guest Wi-Fi password rotation, and firmware upgrade actions. Keep off for 100% read-only operation (unsupported on Central-managed read-only AOS 10).",
+          "show_guest_password": "Off by default for privacy. Enable to print the SSID and cleartext password under the Wi-Fi QR image and expose it as a live unrecorded attribute while active.",
+          "qr_ssids": "Networks with Aruba type 'guest' automatically create a Wi-Fi QR code entity. Select extra SSIDs here if your guest network was configured under type 'employee'.",
           "scan_interval": "How often to poll Aruba for AP and client updates (5–300 s).",
           "consider_home": "Grace period before marking a sleeping smartphone away (prevents Wi-Fi power-save flapping)."
         }
@@ -303,6 +307,8 @@
           "exclude_macs": "Excluded MAC addresses",
           "enable_roaming_sensors": "Create per-client roaming sensors (AP & SSID)",
           "enable_write_controls": "Enable AP & SSID write controls",
+          "show_guest_password": "Show plaintext Guest Wi-Fi password on QR code",
+          "qr_ssids": "Additional SSIDs for Wi-Fi QR codes",
           "scan_interval": "Polling interval (seconds)",
           "consider_home": "Consider home duration (seconds)"
         },
@@ -316,7 +322,9 @@
           "min_signal": "Ignore weak neighbor associations below this SNR value (0 disables).",
           "exclude_macs": "Comma-separated list of MAC addresses to exclude completely.",
           "enable_roaming_sensors": "Adds diagnostic Access Point and SSID sensors per client.",
-          "enable_write_controls": "Opt-in control switches, AP restart buttons, and firmware upgrade actions. Keep off for 100% read-only operation (unsupported on Central-managed read-only AOS 10).",
+          "enable_write_controls": "Opt-in control switches, AP restart buttons, Guest Wi-Fi password rotation, and firmware upgrade actions. Keep off for 100% read-only operation (unsupported on Central-managed read-only AOS 10).",
+          "show_guest_password": "Off by default for privacy. Enable to print the SSID and cleartext password under the Wi-Fi QR image and expose it as a live unrecorded attribute while active.",
+          "qr_ssids": "Networks with Aruba type 'guest' automatically create a Wi-Fi QR code entity. Select extra SSIDs here if your guest network was configured under type 'employee'.",
           "scan_interval": "How often to poll Aruba for AP and client updates (5–300 s).",
           "consider_home": "Grace period before marking a sleeping smartphone away (prevents Wi-Fi power-save flapping)."
         }
@@ -348,6 +356,28 @@
     "sensor": {
       "total_clients": {
         "name": "Total clients"
+      },
+      "cluster_throughput_in": {
+        "name": "Throughput in",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Throughput (bit/s)"
+          },
+          "frames_fps": {
+            "name": "Frame rate (fps)"
+          }
+        }
+      },
+      "cluster_throughput_out": {
+        "name": "Throughput out",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Throughput (bit/s)"
+          },
+          "frames_fps": {
+            "name": "Frame rate (fps)"
+          }
+        }
       },
       "master_ap": {
         "name": "Master AP"
@@ -404,6 +434,74 @@
       },
       "channel_6ghz": {
         "name": "6 GHz channel"
+      },
+      "tx_power_5ghz": {
+        "name": "5 GHz TX power"
+      },
+      "tx_power_2_4ghz": {
+        "name": "2.4 GHz TX power"
+      },
+      "tx_power_6ghz": {
+        "name": "6 GHz TX power"
+      },
+      "noise_floor_5ghz": {
+        "name": "5 GHz noise floor"
+      },
+      "noise_floor_2_4ghz": {
+        "name": "2.4 GHz noise floor"
+      },
+      "noise_floor_6ghz": {
+        "name": "6 GHz noise floor"
+      },
+      "ap_cpu_utilization": {
+        "name": "CPU utilization"
+      },
+      "ap_memory_free": {
+        "name": "Memory free"
+      },
+      "ap_throughput_in": {
+        "name": "Throughput in",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Throughput (bit/s)"
+          }
+        }
+      },
+      "ap_throughput_out": {
+        "name": "Throughput out",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Throughput (bit/s)"
+          }
+        }
+      },
+      "ap_uplink_speed": {
+        "name": "Uplink speed",
+        "state_attributes": {
+          "uplink_port": {
+            "name": "Uplink port"
+          },
+          "duplex": {
+            "name": "Duplex mode"
+          },
+          "rx_crc_errors": {
+            "name": "Receive CRC errors"
+          }
+        }
+      },
+      "ap_rx_total": {
+        "name": "Ethernet received"
+      },
+      "ap_tx_total": {
+        "name": "Ethernet transmitted"
+      },
+      "ap_interfering_aps": {
+        "name": "Neighboring APs",
+        "state_attributes": {
+          "rogue_aps": {
+            "name": "Rogue APs"
+          }
+        }
       },
       "ap_ip_address": {
         "name": "IP address"
@@ -499,6 +597,37 @@
     "button": {
       "ap_reboot": {
         "name": "Restart Access Point"
+      },
+      "regenerate_guest_password": {
+        "name": "Regenerate {ssid} password"
+      }
+    },
+    "image": {
+      "guest_wifi_qr": {
+        "name": "{ssid} Wi-Fi QR code",
+        "state_attributes": {
+          "essid": {
+            "name": "ESSID"
+          },
+          "profile_name": {
+            "name": "Profile name"
+          },
+          "network_type": {
+            "name": "Network type"
+          },
+          "auth_type": {
+            "name": "Authentication type"
+          },
+          "hidden": {
+            "name": "Hidden SSID"
+          },
+          "vlan": {
+            "name": "VLAN"
+          },
+          "password": {
+            "name": "Wi-Fi password"
+          }
+        }
       }
     },
     "switch": {
@@ -603,6 +732,28 @@
           "description": "Automatically reboot APs once the firmware image is flashed."
         }
       }
+    },
+    "set_ssid_password": {
+      "name": "Set or rotate SSID password",
+      "description": "Set a new WPA2/WPA3 passphrase on a Guest Wi-Fi SSID (or generate a random xxxx-xxxx-xxxx passphrase when omitted) and refresh its QR code immediately.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Integration entry",
+          "description": "Aruba Instant hub entry to update (required when multiple hubs are configured)."
+        },
+        "ssid": {
+          "name": "SSID or profile name",
+          "description": "Target WLAN ESSID or Aruba SSID profile name."
+        },
+        "password": {
+          "name": "New WPA passphrase",
+          "description": "Optional 8–63 character ASCII passphrase; leave empty to generate a random passphrase automatically."
+        },
+        "allow_non_guest": {
+          "name": "Allow non-guest SSID",
+          "description": "Safety override allowing password changes on employee/IoT SSIDs (disabled by default)."
+        }
+      }
     }
   },
   "exceptions": {
@@ -623,12 +774,25 @@
     },
     "config_entry_required": {
       "message": "Multiple Aruba Instant entries are configured; specify config_entry_id."
+    },
+    "ssid_not_found": {
+      "message": "SSID or WLAN profile '{ssid}' was not found on this Aruba entry."
+    },
+    "guest_only_password_rotation": {
+      "message": "Refusing to rotate password on non-guest SSID '{ssid}' without allow_non_guest enabled."
+    },
+    "invalid_wpa_password": {
+      "message": "Invalid WPA passphrase: {error}"
     }
   },
   "issues": {
     "vc_vip_unreachable": {
       "title": "Dedicated cluster IP {vc_ip} is unreachable ({site_name})",
       "description": "Aruba cluster {site_name} advertises a dedicated Virtual Controller IP ({vc_ip}), but Home Assistant cannot reach it (for example due to VLAN, subnet, or firewall settings). Polling continues normally through the active Master access point ({conductor_ip}), and Home Assistant will periodically re-check {vc_ip} in the background."
+    },
+    "ap_uplink_degraded": {
+      "title": "Degraded Ethernet uplink on {ap_name}: {speed} ({site_name})",
+      "description": "Access Point {ap_name} in {site_name} negotiated {speed} ({duplex} duplex) on uplink port {port} instead of Gigabit Ethernet (1000 Mbit/s+ full duplex). Check the Ethernet patch cable, RJ45 termination, PoE injector, or switch port. This warning clears automatically once Gigabit full-duplex link speed is restored."
     }
   }
 }

@@ -20,7 +20,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.data_entry_flow import section
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
@@ -53,10 +53,12 @@ from .const import (
     CONF_MIN_SIGNAL,
     CONF_NETWORK_NAME,
     CONF_NODES,
+    CONF_QR_SSIDS,
     CONF_REQUIRE_IP,
     CONF_REST_PORT,
     CONF_SCAN_INTERVAL,
     CONF_SEPARATE_CREDENTIALS,
+    CONF_SHOW_GUEST_PASSWORD,
     CONF_SITE_NAME,
     CONF_SSH_PORT,
     CONF_TARGET_HOST,
@@ -236,6 +238,10 @@ def _extract_filter_options(user_input: Mapping[str, Any]) -> dict[str, Any]:
         CONF_ENABLE_WRITE_CONTROLS: bool(
             user_input.get(CONF_ENABLE_WRITE_CONTROLS, False)
         ),
+        CONF_SHOW_GUEST_PASSWORD: bool(
+            user_input.get(CONF_SHOW_GUEST_PASSWORD, False)
+        ),
+        CONF_QR_SSIDS: [str(s) for s in user_input.get(CONF_QR_SSIDS, []) if str(s)],
         CONF_SCAN_INTERVAL: int(
             user_input.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
         ),
@@ -284,7 +290,9 @@ def _build_filter_schema(
     """Build shared SSID and client filter schema for initial Setup & OptionsFlow."""
     opts = current_options or {}
     saved_ssids = [str(s) for s in opts.get(CONF_TRACKED_SSIDS, []) if str(s)]
+    saved_qr_ssids = [str(s) for s in opts.get(CONF_QR_SSIDS, []) if str(s)]
     all_ssid_choices = sorted(set(discovered_ssids) | set(saved_ssids))
+    qr_ssid_choices = sorted(set(all_ssid_choices) | set(saved_qr_ssids))
     default_ssids = list(discovered_ssids) if is_initial else saved_ssids
 
     return vol.Schema(
@@ -341,6 +349,21 @@ def _build_filter_schema(
                 CONF_ENABLE_WRITE_CONTROLS,
                 default=bool(opts.get(CONF_ENABLE_WRITE_CONTROLS, False)),
             ): BooleanSelector(),
+            vol.Required(
+                CONF_SHOW_GUEST_PASSWORD,
+                default=bool(opts.get(CONF_SHOW_GUEST_PASSWORD, False)),
+            ): BooleanSelector(),
+            vol.Optional(
+                CONF_QR_SSIDS,
+                default=saved_qr_ssids,
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=qr_ssid_choices,
+                    multiple=True,
+                    custom_value=True,
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            ),
             vol.Required(
                 CONF_SCAN_INTERVAL,
                 default=int(opts.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)),
@@ -1210,6 +1233,9 @@ class ArubaInstantConfigFlow(ConfigFlow, domain=DOMAIN):
 
             if removed is not None:
                 ap_id = str(removed.get(CONF_AP_ID) or removed[CONF_HOST])
+                ir.async_delete_issue(
+                    self.hass, DOMAIN, f"ap_uplink_degraded_{entry.entry_id}_{ap_id}"
+                )
                 dev_reg = dr.async_get(self.hass)
                 ap_device = dev_reg.async_get_device_by_identifier(
                     (DOMAIN, f"ap_{entry.entry_id}_{ap_id}"), entry.entry_id

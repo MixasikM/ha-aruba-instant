@@ -52,3 +52,27 @@ upgrade_firmware:
       default: true
       selector:
         boolean:
+
+set_ssid_password:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: aruba_instant
+    ssid:
+      required: true
+      example: "Guest WiFi"
+      selector:
+        text:
+    password:
+      required: false
+      example: "abcd-efgh-ijkl"
+      selector:
+        text:
+          type: password
+    allow_non_guest:
+      required: false
+      default: false
+      selector:
+        boolean:

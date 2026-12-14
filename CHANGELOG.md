@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0] - 2026-12-14
+
+### Added
+- **4 auto-registered built-in Lovelace dashboard cards (`EN` / `DE` / `RU`):** Automatically served via `StaticPathConfig` + `add_extra_js_url` (with SHA-256 cache-busting and visual editors in Home Assistant's **`+ Add Card`** picker) — **Aruba Cluster Card** (`custom:aruba-cluster-card`), strictly read-only **Aruba Access Point Card** (`custom:aruba-ap-card`), 100% inert hallway-kiosk **Aruba Guest Wi-Fi QR Card** (`custom:aruba-guest-qr-card`), and admin **Aruba Guest Wi-Fi Control Card** (`custom:aruba-guest-control-card`).
+- **RF, Cluster & Ethernet Uplink Telemetry (3-tier Recorder storage):**
+  - Cluster and per-AP live inbound/outbound throughput (`Mbit/s`), AP CPU `%`, Free RAM (`MB`), `2.4 / 5 / 6 GHz` TX power (`dBm`), noise floor (`dBm` with `2 dB` deadband filtering to prevent 15s Recorder churn), and neighboring / rogue AP counts.
+  - Per-AP Ethernet uplink speed (`Mbit/s`, port, duplex, RX CRC errors) with automatic **Repairs** warnings (`ap_uplink_degraded_*`) whenever a link negotiates below `1000 Mbit/s` or half duplex, plus lifetime Ethernet RX/TX counters (`GB`, `TOTAL_INCREASING`).
+- **Guest Wi-Fi QR Code (`image.aruba_*_qr_code`) & Password Rotation:**
+  - Dynamic Pillow-rendered Wi-Fi QR PNG entity for Guest WLANs (plus extra SSIDs opted in via `qr_ssids` in Options), hiding the QR image automatically when the SSID is disabled, with opt-in `show_guest_password` (`false` default, unrecorded in Recorder history).
+  - 1-click random `xxxx-xxxx-xxxx` rotation button (`button.aruba_*_regenerate_password`, requires write controls enabled) and `aruba_instant.set_ssid_password` service supporting both random generation and validated 8–63 ASCII custom passphrases.
+
+### Changed
+- Declared `"connectivity": ["network"]` and `"after_dependencies": ["frontend", "http"]` in `manifest.json` alongside `Pillow>=10.0.0` and `PyQRCode>=1.2.1`.
+- Embedded showcase screenshots of all 4 Lovelace cards in `README.md`.
+
 ## [0.3.2] - 2026-11-28
 
 ### Fixed

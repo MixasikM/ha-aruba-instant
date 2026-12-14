@@ -265,4 +265,136 @@ IMAGE_CHECK_UPDATE_XML = (
     "</re>"
 )
 
+# ---------------------------------------------------------------------------
+# v0.4.0 Telemetry, Ethernet Uplink Counters & WLAN Security Config fixtures
+# ---------------------------------------------------------------------------
+
+SHOW_STATS_GLOBAL_OUTPUT = """cli output: 
+
+COMMAND=show stats global
+
+Swarm Global Stats
+------------------
+Timestamp  Clients  Frames [Out] (fps)  Frames [In] (fps)  Throughput [Out] (bps)  Throughput [In] (bps)
+---------  -------  ------------------  -----------------  ----------------------  ---------------------
+16:50:09   7        420                 115                12500000                3400000
+16:49:37   7        310                 90                 5100000                 1200000
+"""
+
+SHOW_STATS_AP_OUTPUT = """cli output: 
+
+COMMAND=show stats ap 192.0.2.11
+
+Util Level:good
+Noise Level:good
+Error Level:good
+Radio 2 Channel:37w
+Radio 1 Channel:1
+Radio 0 Channel:36E
+Usage
+-----
+Timestamp  CPU Utilization (%)  Memory Free (MB)  Neighboring APs [Valid]  Neighboring APs [Interfering]  Neighboring APs [Rogue]  Neighboring Clients [Valid]  Neighboring Clients [Interfering]  Clients  Throughput [Out] (bps)  Throughput [In] (bps)
+---------  -------------------  ----------------  -----------------------  -----------------------------  -----------------------  ---------------------------  ---------------------------------  -------  ----------------------  ---------------------
+16:50:34   14                   248               12                       4                              1                        5                            2                                  3        8200000                 2100000
+16:50:03   9                    250               12                       3                              0                        5                            2                                  3        4100000                 1050000
+"""
+
+SHOW_CPU_OUTPUT = """cli output: 
+
+COMMAND=show cpu
+ total: user   3% nice   1% system   2% idle  92% io   0% irq   0% softirq   2%
+  cpu0: user   2% nice   1% system   2% idle  93% io   0% irq   0% softirq   2%
+"""
+
+SHOW_MEMORY_OUTPUT = """cli output: 
+
+COMMAND=show memory
+MemTotal:         512000 kB
+MemFree:          184320 kB
+Buffers:               0 kB
+Cached:            84516 kB
+"""
+
+SHOW_INTERFACE_COUNTERS_GIGABIT_OUTPUT = """cli output: 
+
+COMMAND=show interface counters
+eth0 is up, line protocol is up
+Hardware is Gigabit Ethernet, address is 02:00:00:10:00:01
+Speed 1000Mb/s, duplex full
+Received packets                 37151475
+Received bytes                   7410302188
+Receive dropped                  0
+Receive errors                   0
+Receive CRC errors               0
+Transmitted packets              3698699
+Transmitted bytes                1726617680
+Transmitted dropped              0
+eth1 is up, line protocol is down
+Hardware is Gigabit Ethernet, address is 02:00:00:10:00:01
+"""
+
+SHOW_INTERFACE_COUNTERS_DEGRADED_OUTPUT = """cli output: 
+
+COMMAND=show interface counters
+eth0 is up, line protocol is up
+Hardware is Gigabit Ethernet, address is 02:00:00:10:00:02
+Speed 100Mb/s, duplex half
+Received packets                 120400
+Received bytes                   250000000
+Receive CRC errors               17
+Transmitted packets              98200
+Transmitted bytes                125000000
+"""
+
+SHOW_INTERFACE_COUNTERS_25G_OUTPUT = """show interface counters\r
+bond0 is up, line protocol is up\r
+Hardware is SmartRate Ethernet, address is 02:00:00:10:00:03\r
+Speed 2.5Gb/s, duplex full\r
+Received bytes                   15000000000\r
+Receive CRC errors               0\r
+Transmitted bytes                4500000000\r
+AP-Lobby# """
+
+SHOW_RUNNING_CONFIG_NO_ENCRYPT_OUTPUT = """cli output: 
+
+COMMAND=show running-config no-encrypt
+version 8.10.0.2
+virtual-controller-country DE
+virtual-controller-ip 192.0.2.10
+
+wlan ssid-profile CorpWiFi
+ enable
+ index 0
+ type employee
+ essid CorpWiFi
+ opmode wpa2-psk-aes
+ wpa-passphrase corp-top-secret-psk
+
+wlan ssid-profile "Guest WiFi"
+ enable
+ index 1
+ type guest
+ essid "Guest WiFi"
+ opmode wpa2-psk-aes
+ wpa-passphrase guest-demo-2026
+ vlan 20
+
+wlan ssid-profile IoTWiFi
+ enable
+ index 2
+ type employee
+ essid IoTWiFi
+ opmode wpa2-psk-aes
+ wpa-passphrase iot- hidden-secret
+ hide-ssid
+
+wlan ssid-profile OpenLobby
+ enable
+ index 3
+ type guest
+ essid OpenLobby
+ opmode opensystem
+"""
+
+
 

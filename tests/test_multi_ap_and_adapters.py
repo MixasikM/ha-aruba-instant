@@ -49,8 +49,15 @@ from tests.fixtures.aruba_8_10_samples import (
     SHOW_APS_SINGLE_SSH_RAW,
     SHOW_CLIENTS_OUTPUT,
     SHOW_CLIENTS_SSH_RAW,
+    SHOW_CPU_OUTPUT,
     SHOW_IMAGE_VERSION_OUTPUT,
+    SHOW_INTERFACE_COUNTERS_DEGRADED_OUTPUT,
+    SHOW_INTERFACE_COUNTERS_GIGABIT_OUTPUT,
+    SHOW_MEMORY_OUTPUT,
     SHOW_NETWORK_OUTPUT,
+    SHOW_RUNNING_CONFIG_NO_ENCRYPT_OUTPUT,
+    SHOW_STATS_AP_OUTPUT,
+    SHOW_STATS_GLOBAL_OUTPUT,
     SHOW_SUMMARY_OUTPUT,
     SHOW_SUMMARY_STANDALONE_AOS10,
     SHOW_UPGRADE_INFO_OUTPUT,
@@ -914,3 +921,269 @@ async def test_rest_client_real_aiohttp_dhe1024_fallback_and_requests_ca_bundle(
     finally:
         server.close()
         await server.wait_closed()
+
+
+async def test_rest_ssh_and_multi_ap_telemetry_and_set_ssid_password(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify REST, SSH, AutoTransport, and Multi-AP telemetry polling and SSID password updates."""
+    rest_gets: list[tuple[str, str]] = []
+    rest_posts: list[tuple[str, dict[str, Any]]] = []
+
+    class _TelemetryRestSession:
+        def post(self, url: str, **kwargs: Any) -> _FakeResponse:
+            if url.endswith("/rest/login"):
+                return _FakeResponse(200, REST_LOGIN_SUCCESS_JSON)
+            rest_posts.append((url, dict(kwargs.get("json") or {})))
+            return _FakeResponse(200, {"Status": "Success", "Status-code": 0})
+
+        def get(self, url: str, **kwargs: Any) -> _FakeResponse:
+            params = kwargs.get("params") or {}
+            iap_ip = str(params.get("iap_ip_addr", ""))
+            cmd = str(params.get("cmd", ""))
+            rest_gets.append((iap_ip, cmd))
+            if cmd == "show stats global":
+                return _FakeResponse(200, {"Command output": SHOW_STATS_GLOBAL_OUTPUT})
+            if cmd == "show stats ap 192.0.2.11":
+                return _FakeResponse(200, {"Command output": SHOW_STATS_AP_OUTPUT})
+            if cmd == "show stats ap 192.0.2.12":
+                # Simulate firmware returning incomplete command so show cpu/memory fallback triggers
+                return _FakeResponse(200, {"Command output": "% Incomplete command.\n"})
+            if cmd == "show cpu":
+                return _FakeResponse(200, {"Command output": SHOW_CPU_OUTPUT})
+            if cmd == "show memory":
+                return _FakeResponse(200, {"Command output": SHOW_MEMORY_OUTPUT})
+            if cmd == "show interface counters":
+                out = (
+                    SHOW_INTERFACE_COUNTERS_DEGRADED_OUTPUT
+                    if iap_ip == "192.0.2.12"
+                    else SHOW_INTERFACE_COUNTERS_GIGABIT_OUTPUT
+                )
+                return _FakeResponse(200, {"Command output": out})
+            if cmd == "show running-config no-encrypt":
+                return _FakeResponse(200, {"Command output": SHOW_RUNNING_CONFIG_NO_ENCRYPT_OUTPUT})
+            return _FakeResponse(404, "")
+
+    rest = ArubaRestClient(_TelemetryRestSession(), "192.0.2.11", "admin", "pw")  # type: ignore[arg-type]
+    c_stats, ap_stats = await rest.async_fetch_telemetry_stats(["192.0.2.11", "192.0.2.12"])
+    assert c_stats is not None and c_stats.throughput_out_bps == 12_500_000
+    assert ap_stats["192.0.2.11"].cpu_utilization == 14
+    assert ap_stats["192.0.2.12"].cpu_utilization == 8
+    assert ap_stats["192.0.2.12"].memory_free_mb == 180
+    assert ("192.0.2.12", "show cpu") in rest_gets
+    assert ("192.0.2.12", "show memory") in rest_gets
+
+    if_map, ssid_cfgs = await rest.async_fetch_interface_and_wlan_details(
+        ["192.0.2.11", "192.0.2.12"],
+        preferred_ports={"192.0.2.11": "eth0", "192.0.2.12": "eth0"},
+    )
+    assert if_map["192.0.2.11"]["uplink_speed_mbps"] == 1000
+    assert if_map["192.0.2.12"]["uplink_speed_mbps"] == 100
+    assert if_map["192.0.2.12"]["uplink_duplex"] == "half"
+    assert any(cfg.profile_name == "Guest WiFi" and cfg.passphrase == "guest-demo-2026" for cfg in ssid_cfgs)
+
+    await rest.async_set_ssid_password("Guest WiFi", "newp-assw-2026")
+    assert rest_posts[-1][0].endswith("/rest/ssid")
+    assert rest_posts[-1][1]["ssid-profile"] == {
+        "action": "create",
+        "ssid-profile": "Guest WiFi",
+        "wpa-passphrase": "newp-assw-2026",
+    }
+    with pytest.raises(ArubaConnectionError):
+        await rest.async_set_ssid_password("Guest WiFi", "short")
+    with pytest.raises(ArubaConnectionError):
+        await rest.async_set_ssid_password("Guest WiFi", "Welcome?2026")
+
+    # Read-only REST account lacking running-config privilege keeps Ethernet counters intact
+    class _ReadOnlyCfgSession(_TelemetryRestSession):
+        def get(self, url: str, **kwargs: Any) -> _FakeResponse:
+            cmd = str((kwargs.get("params") or {}).get("cmd", ""))
+            if cmd == "show running-config no-encrypt":
+                return _FakeResponse(
+                    200,
+                    {"Status": "Failed", "Status-code": 1, "message": "Insufficient privilege"},
+                )
+            return super().get(url, **kwargs)
+
+    ro_rest = ArubaRestClient(_ReadOnlyCfgSession(), "192.0.2.11", "readonly", "pw")  # type: ignore[arg-type]
+    ro_if_map, ro_ssids = await ro_rest.async_fetch_interface_and_wlan_details(["192.0.2.11", "192.0.2.12"])
+    assert ro_if_map["192.0.2.11"]["uplink_speed_mbps"] == 1000
+    assert ro_if_map["192.0.2.12"]["uplink_speed_mbps"] == 100
+    assert ro_ssids == ()
+
+    # Hostname-configured REST client resolves IPv4 for POST /rest/ssid after session clear
+    dns_rest = ArubaRestClient(_TelemetryRestSession(), "aruba-vc.example.test", "admin", "pw")  # type: ignore[arg-type]
+
+    async def _fake_resolve() -> str:
+        return "192.0.2.11"
+
+    monkeypatch.setattr(dns_rest, "_resolve_iap_ip", _fake_resolve)
+    rest_posts.clear()
+    await dns_rest.async_set_ssid_password("Guest WiFi", "dns-pass-2026")
+    assert rest_posts[-1][1]["iap_ip_addr"] == "192.0.2.11"
+
+    # SSH telemetry, per-member interface counters, and CLI password rotation (with >64-char sub-mode prompt)
+    ssh_cmds_by_host: dict[str, list[str]] = {}
+    long_ssid_prompt = 'Aruba-Building-A-Controller (SSID Profile "Building-A-Visitor-WiFi") # '
+
+    class _SshTelemetryProc:
+        def __init__(self, host: str) -> None:
+            self.host = host
+            self.queue: asyncio.Queue[str] = asyncio.Queue()
+            self.queue.put_nowait("MainCluster# ")
+
+            class _In:
+                def write(self_in, data: str) -> None:
+                    cmd = data.strip()
+                    ssh_cmds_by_host.setdefault(host, []).append(cmd)
+                    if cmd.startswith("wlan ssid-profile "):
+                        self.queue.put_nowait(long_ssid_prompt)
+                    elif cmd in ("no paging", "configure terminal", "end", "commit apply", "write memory") or cmd.startswith(
+                        "wpa-passphrase "
+                    ):
+                        self.queue.put_nowait("MainCluster# ")
+                    elif cmd == "show stats global":
+                        self.queue.put_nowait(f"{SHOW_STATS_GLOBAL_OUTPUT}\nMainCluster# ")
+                    elif cmd == "show stats ap 192.0.2.11":
+                        self.queue.put_nowait(f"{SHOW_STATS_AP_OUTPUT}\nMainCluster# ")
+                    elif cmd == "show stats ap 192.0.2.12":
+                        self.queue.put_nowait("% Incomplete command.\nMainCluster# ")
+                    elif cmd == "show cpu":
+                        self.queue.put_nowait(f"{SHOW_CPU_OUTPUT}\nMainCluster# ")
+                    elif cmd == "show memory":
+                        self.queue.put_nowait(f"{SHOW_MEMORY_OUTPUT}\nMainCluster# ")
+                    elif cmd == "show interface counters":
+                        body = (
+                            SHOW_INTERFACE_COUNTERS_DEGRADED_OUTPUT
+                            if host == "192.0.2.12"
+                            else SHOW_INTERFACE_COUNTERS_GIGABIT_OUTPUT
+                        )
+                        self.queue.put_nowait(f"{body}\nMainCluster# ")
+                    elif cmd == "show running-config no-encrypt":
+                        self.queue.put_nowait(f"{SHOW_RUNNING_CONFIG_NO_ENCRYPT_OUTPUT}\nMainCluster# ")
+                    elif cmd == "exit":
+                        self.queue.put_nowait("")
+
+            self.stdin = _In()
+            self.stdout = type("_Out", (), {"read": self._read})()
+
+        async def _read(self, _n: int) -> str:
+            return await self.queue.get()
+
+        def close(self) -> None:
+            return None
+
+    class _SshTelemetryConn:
+        def __init__(self, host: str) -> None:
+            self.host = host
+
+        async def create_process(self, **_kw: Any) -> _SshTelemetryProc:
+            return _SshTelemetryProc(self.host)
+
+        def close(self) -> None:
+            return None
+
+        async def wait_closed(self) -> None:
+            return None
+
+    async def fake_ssh_connect(**kwargs: Any) -> _SshTelemetryConn:
+        return _SshTelemetryConn(str(kwargs["host"]))
+
+    monkeypatch.setattr(asyncssh, "connect", fake_ssh_connect)
+    ssh = ArubaSshClient("192.0.2.11", "admin", "pw")
+    ssh._local_ap_ip = "192.0.2.11"
+    s_cstats, s_apstats = await ssh.async_fetch_telemetry_stats(["192.0.2.11", "192.0.2.12"])
+    assert s_cstats is not None and s_cstats.throughput_in_bps == 3_400_000
+    assert s_apstats["192.0.2.11"].cpu_utilization == 14
+    assert s_apstats["192.0.2.12"].cpu_utilization == 8
+
+    s_ifaces, s_ssids = await ssh.async_fetch_interface_and_wlan_details(["192.0.2.11", "192.0.2.12"])
+    assert s_ifaces["192.0.2.11"]["uplink_speed_mbps"] == 1000
+    assert s_ifaces["192.0.2.12"]["uplink_speed_mbps"] == 100
+    assert any(c.profile_name == "Guest WiFi" for c in s_ssids)
+
+    ssh_cmds_by_host.clear()
+    await ssh.async_set_ssid_password("Guest WiFi", "ssh-pass-2026")
+    assert ssh_cmds_by_host["192.0.2.11"] == [
+        "configure terminal",
+        'wlan ssid-profile "Guest WiFi"',
+        'wpa-passphrase "ssh-pass-2026"',
+        "end",
+        "commit apply",
+        "write memory",
+        "exit",
+    ]
+
+    # AutoTransport fallback to SSH when REST is disabled + Multi-AP password broadcast
+    class _DisabledRestSession:
+        def post(self, url: str, **kwargs: Any) -> _FakeResponse:
+            return _FakeResponse(503, REST_503_DISABLED_BODY)
+
+        def get(self, url: str, **kwargs: Any) -> _FakeResponse:
+            return _FakeResponse(503, REST_503_DISABLED_BODY)
+
+    auto_n1 = AutoTransportClient(
+        ArubaRestClient(_DisabledRestSession(), "192.0.2.11", "admin", "pw"),  # type: ignore[arg-type]
+        ArubaSshClient("192.0.2.11", "admin", "pw"),
+    )
+    auto_n2 = ArubaSshClient("192.0.2.12", "admin", "pw")
+    multi = MultiApClusterClient(
+        session=None,  # type: ignore[arg-type]
+        nodes=[{"host": "192.0.2.11"}, {"host": "192.0.2.12"}],
+        site_name="Campus",
+        node_clients=[auto_n1, auto_n2],
+    )
+    m_cstats, m_apstats = await multi.async_fetch_telemetry_stats(["192.0.2.11", "192.0.2.12"])
+    assert m_cstats is not None and m_cstats.throughput_in_bps == 6_800_000
+    assert "192.0.2.11" in m_apstats and "192.0.2.12" in m_apstats
+    m_if, m_ssids = await multi.async_fetch_interface_and_wlan_details(["192.0.2.11", "192.0.2.12"])
+    assert m_if["192.0.2.11"]["uplink_speed_mbps"] == 1000
+    assert m_if["192.0.2.12"]["uplink_speed_mbps"] == 100
+    assert any(c.profile_name == "Guest WiFi" for c in m_ssids)
+
+    ssh_cmds_by_host.clear()
+    await multi.async_set_ssid_password("Guest WiFi", "pool-pass-2026")
+    assert 'wpa-passphrase "pool-pass-2026"' in ssh_cmds_by_host["192.0.2.11"]
+    assert 'wpa-passphrase "pool-pass-2026"' in ssh_cmds_by_host["192.0.2.12"]
+
+    # Partial outage in MultiApClusterClient: offline node must not be re-polled during auxiliary refreshes
+    aux_calls: list[str] = []
+
+    class _PartialNode(BaseArubaClusterClient):
+        def __init__(self, host_ip: str, alive: bool) -> None:
+            self.host_ip = host_ip
+            self.alive = alive
+
+        async def async_fetch_snapshot(self) -> ClusterSnapshot:
+            if not self.alive:
+                raise ArubaConnectionError(f"{self.host_ip} offline", host=self.host_ip)
+            return ClusterSnapshot(summary=parse_summary(SHOW_SUMMARY_STANDALONE_AOS10))
+
+        async def async_fetch_firmware_details(self) -> tuple[Any, Any]:
+            aux_calls.append(f"fw:{self.host_ip}")
+            return (None, None)
+
+        async def async_fetch_telemetry_stats(self, ap_ips: Any) -> tuple[Any, dict[str, Any]]:
+            aux_calls.append(f"tel:{self.host_ip}")
+            return (None, {})
+
+        async def async_fetch_interface_and_wlan_details(
+            self, ap_ips: Any, preferred_ports: Any = None
+        ) -> tuple[dict[str, Any], tuple[Any, ...]]:
+            aux_calls.append(f"if:{self.host_ip}")
+            return ({}, ())
+
+        async def async_close(self) -> None:
+            return None
+
+    partial_pool = MultiApClusterClient(
+        session=None,  # type: ignore[arg-type]
+        nodes=[{"host": "198.51.100.31"}, {"host": "198.51.100.32"}],
+        site_name="PartialSite",
+        node_clients=[_PartialNode("198.51.100.31", True), _PartialNode("198.51.100.32", False)],
+    )
+    await partial_pool.async_fetch_snapshot()
+    await partial_pool.async_fetch_firmware_details()
+    await partial_pool.async_fetch_telemetry_stats(["198.51.100.31"])
+    await partial_pool.async_fetch_interface_and_wlan_details(["198.51.100.31"])
+    assert aux_calls == ["fw:198.51.100.31", "tel:198.51.100.31", "if:198.51.100.31"]

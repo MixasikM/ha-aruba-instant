@@ -43,6 +43,70 @@ class WirelessNetwork:
     band: str = ""
     status: str = "Enabled"
     active: bool = True
+    key_management: str = ""
+    vlan: str = ""
+
+    @property
+    def is_guest(self) -> bool:
+        """Return True when Aruba classifies this WLAN profile as a guest network."""
+        return self.network_type.strip().lower() == "guest"
+
+
+@dataclass(frozen=True)
+class ClusterTrafficStats:
+    """Cluster-wide frame and throughput rates parsed from `show stats global`."""
+
+    throughput_in_bps: int | None = None
+    throughput_out_bps: int | None = None
+    frames_in_fps: int | None = None
+    frames_out_fps: int | None = None
+
+
+@dataclass(frozen=True)
+class ApHardwareStats:
+    """Per-AP CPU, memory, throughput, RF neighbor, and Ethernet uplink counters."""
+
+    ip_address: str
+    cpu_utilization: int | None = None
+    memory_free_mb: int | None = None
+    throughput_in_bps: int | None = None
+    throughput_out_bps: int | None = None
+    interfering_aps: int | None = None
+    rogue_aps: int | None = None
+    uplink_port: str | None = None
+    uplink_speed_mbps: int | None = None
+    uplink_duplex: str | None = None
+    uplink_line_up: bool | None = None
+    rx_bytes: int | None = None
+    tx_bytes: int | None = None
+    rx_crc_errors: int | None = None
+
+
+@dataclass(frozen=True)
+class SsidSecurityConfig:
+    """WLAN SSID security & cleartext PSK configuration from `show running-config no-encrypt`."""
+
+    profile_name: str
+    essid: str
+    network_type: str = "employee"
+    opmode: str = ""
+    passphrase: str | None = None
+    hidden: bool = False
+
+    @property
+    def is_open(self) -> bool:
+        """Return True if the WLAN uses open / OWE authentication without a PSK."""
+        mode = self.opmode.strip().lower()
+        return mode in ("opensystem", "open", "enhanced-open", "owe")
+
+    @property
+    def qr_auth_type(self) -> str:
+        """Return ZXing Wi-Fi QR authentication token (`WPA`, `WEP`, or `nopass`)."""
+        if self.is_open:
+            return "nopass"
+        if "wep" in self.opmode.strip().lower():
+            return "WEP"
+        return "WPA"
 
 
 @dataclass(frozen=True)
@@ -103,10 +167,16 @@ class AccessPoint:
     uptime_seconds: int | None = None
     radio_5ghz_channel: str | None = None
     radio_5ghz_utilization: int | None = None
+    radio_5ghz_power_dbm: int | None = None
+    radio_5ghz_noise_dbm: int | None = None
     radio_2_4ghz_channel: str | None = None
     radio_2_4ghz_utilization: int | None = None
+    radio_2_4ghz_power_dbm: int | None = None
+    radio_2_4ghz_noise_dbm: int | None = None
     radio_6ghz_channel: str | None = None
     radio_6ghz_utilization: int | None = None
+    radio_6ghz_power_dbm: int | None = None
+    radio_6ghz_noise_dbm: int | None = None
     sw_version: str | None = None
     mac: str | None = None
     ap_class: str | None = None
@@ -115,6 +185,19 @@ class AccessPoint:
     upgrade_status: str | None = None
     upgrade_error: str | None = None
     last_reboot_cause: str | None = None
+    uplink_port: str | None = None
+    cpu_utilization: int | None = None
+    memory_free_mb: int | None = None
+    throughput_in_bps: int | None = None
+    throughput_out_bps: int | None = None
+    interfering_aps: int | None = None
+    rogue_aps: int | None = None
+    uplink_speed_mbps: int | None = None
+    uplink_duplex: str | None = None
+    uplink_line_up: bool | None = None
+    rx_bytes: int | None = None
+    tx_bytes: int | None = None
+    rx_crc_errors: int | None = None
 
     @property
     def stable_id(self) -> str:
@@ -156,6 +239,8 @@ class ClusterSnapshot:
     master_ap_name: str | None = None
     firmware_info: FirmwareImageInfo | None = None
     firmware_check: FirmwareCheckResult | None = None
+    cluster_stats: ClusterTrafficStats | None = None
+    ssid_configs: tuple[SsidSecurityConfig, ...] = ()
 
     @property
     def all_ssids(self) -> list[str]:
@@ -188,6 +273,8 @@ def merge_snapshots(
     merged_clients: dict[str, WirelessClient] = {}
     fw_infos: list[FirmwareImageInfo] = []
     first_fw_check: FirmwareCheckResult | None = None
+    node_cluster_stats: list[ClusterTrafficStats] = []
+    merged_ssid_configs: dict[str, SsidSecurityConfig] = {}
 
     for node, snap in node_results:
         host = str(node.get("host", "")).strip()
@@ -215,6 +302,12 @@ def merge_snapshots(
             fw_infos.append(snap.firmware_info)
         if first_fw_check is None and snap.firmware_check is not None:
             first_fw_check = snap.firmware_check
+        if snap.cluster_stats is not None:
+            node_cluster_stats.append(snap.cluster_stats)
+        for scfg in snap.ssid_configs:
+            prev_cfg = merged_ssid_configs.get(scfg.profile_name)
+            if prev_cfg is None or (not prev_cfg.passphrase and scfg.passphrase):
+                merged_ssid_configs[scfg.profile_name] = scfg
 
         if snap.access_points:
             for ap in snap.access_points:
@@ -263,6 +356,8 @@ def merge_snapshots(
                 band=net.band,
                 status=net.status,
                 active=net.active,
+                key_management=net.key_management,
+                vlan=net.vlan,
             )
         )
     for essid, count in sorted(ssid_counts.items()):
@@ -302,6 +397,19 @@ def merge_snapshots(
             ap_statuses=tuple(all_statuses),
         )
 
+    merged_stats: ClusterTrafficStats | None = None
+    if node_cluster_stats:
+        in_vals = [s.throughput_in_bps for s in node_cluster_stats if s.throughput_in_bps is not None]
+        out_vals = [s.throughput_out_bps for s in node_cluster_stats if s.throughput_out_bps is not None]
+        fin_vals = [s.frames_in_fps for s in node_cluster_stats if s.frames_in_fps is not None]
+        fout_vals = [s.frames_out_fps for s in node_cluster_stats if s.frames_out_fps is not None]
+        merged_stats = ClusterTrafficStats(
+            throughput_in_bps=sum(in_vals) if in_vals else None,
+            throughput_out_bps=sum(out_vals) if out_vals else None,
+            frames_in_fps=sum(fin_vals) if fin_vals else None,
+            frames_out_fps=sum(fout_vals) if fout_vals else None,
+        )
+
     return ClusterSnapshot(
         summary=summary,
         networks=final_networks,
@@ -311,4 +419,6 @@ def merge_snapshots(
         master_ap_name=None,
         firmware_info=merged_fw_info,
         firmware_check=first_fw_check,
+        cluster_stats=merged_stats,
+        ssid_configs=tuple(merged_ssid_configs.values()),
     )

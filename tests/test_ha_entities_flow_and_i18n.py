@@ -27,7 +27,12 @@ from custom_components.aruba_instant.binary_sensor import (
 )
 from custom_components.aruba_instant.button import (
     ArubaApRebootButton,
+    ArubaGuestPasswordRegenerateButton,
     async_setup_entry as async_setup_button,
+)
+from custom_components.aruba_instant.image import (
+    ArubaGuestWifiQrImage,
+    async_setup_entry as async_setup_image,
 )
 from custom_components.aruba_instant.config_flow import (
     ArubaInstantConfigFlow,
@@ -44,7 +49,9 @@ from custom_components.aruba_instant.const import (
     CONF_HOSTS,
     CONF_NETWORK_NAME,
     CONF_NODES,
+    CONF_QR_SSIDS,
     CONF_SEPARATE_CREDENTIALS,
+    CONF_SHOW_GUEST_PASSWORD,
     CONF_SITE_NAME,
     CONF_TARGET_HOST,
     CONF_TOPOLOGY_MODE,
@@ -55,6 +62,7 @@ from custom_components.aruba_instant.const import (
     CONFIRM_USE_SSH_READONLY,
     DOMAIN,
     SERVICE_PURGE_STALE_CLIENTS,
+    SERVICE_SET_SSID_PASSWORD,
     TOPOLOGY_CLUSTER,
     TOPOLOGY_MULTI_AP,
     TRANSPORT_AUTO,
@@ -161,7 +169,14 @@ def test_manifest_hacs_brand_and_i18n_parity() -> None:
     assert keys[1] == "name"
     assert keys[2:] == sorted(keys[2:]), "manifest.json keys after name must be alphabetical"
     assert manifest["integration_type"] == "hub"
-    assert manifest["version"] == "0.3.2"
+    assert manifest["version"] == "0.4.0"
+    assert manifest["after_dependencies"] == ["frontend", "http"]
+    assert manifest["connectivity"] == ["network"]
+    assert manifest["requirements"] == [
+        "Pillow>=10.0.0",
+        "PyQRCode>=1.2.1",
+        "asyncssh>=2.14.2",
+    ]
     assert manifest["categories"] == [
         "computers_network.routers_network",
         "presence_location.network_presence",
@@ -196,6 +211,14 @@ def test_manifest_hacs_brand_and_i18n_parity() -> None:
             assert im.size == expected_size
             assert im.mode == "RGBA"
             assert not im.info
+
+    for img_name in ("cards-cluster-ap.png", "cards-guest-wifi.png"):
+        img_path = REPO_ROOT / "images" / img_name
+        assert img_path.is_file(), f"Missing README screenshot: {img_path}"
+        with Image.open(img_path) as im:
+            assert im.format == "PNG"
+            assert im.size[0] >= 1200 and im.size[1] >= 400
+            assert not im.info, f"PNG metadata must be stripped from {img_path}"
 
     strings_raw = (INTEGRATION_DIR / "strings.json").read_text(encoding="utf-8")
     en_raw = (INTEGRATION_DIR / "translations" / "en.json").read_text(encoding="utf-8")
@@ -237,6 +260,7 @@ def test_public_release_files_zero_private_leaks() -> None:
         REPO_ROOT / "pyproject.toml",
         REPO_ROOT / ".gitignore",
         *INTEGRATION_DIR.rglob("*.py"),
+        *INTEGRATION_DIR.rglob("*.js"),
         *INTEGRATION_DIR.rglob("*.json"),
         *INTEGRATION_DIR.rglob("*.yaml"),
         *(REPO_ROOT / "tests").rglob("*.py"),
@@ -1378,3 +1402,757 @@ async def test_v020_firmware_channels_write_controls_and_purge_service() -> None
     vip_client.vip_failures = 0
     await vip_coord.async_refresh()
     assert issue_key not in hass.data.get("_issues", {})
+
+
+async def test_v040_telemetry_tiers_guest_qr_password_rotation_and_uplink_repairs() -> None:
+    """Verify v0.4.0 3-tier Recorder telemetry, Guest Wi-Fi QR image, password rotation, and cable Repairs."""
+    from dataclasses import replace
+    from io import BytesIO
+    from homeassistant.components.sensor import SensorStateClass
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.core import HomeAssistant
+    from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+    from custom_components.aruba_instant.coordinator import ArubaRuntimeData
+    from custom_components.aruba_instant.engine.parsers import (
+        build_snapshot,
+        parse_ap_stats,
+        parse_global_stats,
+        parse_interface_counters,
+        parse_ssid_security_configs,
+    )
+    from tests.fixtures.aruba_8_10_samples import (
+        SHOW_APS_OUTPUT,
+        SHOW_CLIENTS_OUTPUT,
+        SHOW_INTERFACE_COUNTERS_DEGRADED_OUTPUT,
+        SHOW_INTERFACE_COUNTERS_GIGABIT_OUTPUT,
+        SHOW_NETWORK_OUTPUT,
+        SHOW_RUNNING_CONFIG_NO_ENCRYPT_OUTPUT,
+        SHOW_STATS_AP_OUTPUT,
+        SHOW_STATS_GLOBAL_OUTPUT,
+        SHOW_SUMMARY_OUTPUT,
+    )
+
+    hass = HomeAssistant()
+    await async_setup(hass, {})
+    now = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
+
+    class _V040Client:
+        def __init__(self) -> None:
+            self.guest_pw = "guest-demo-2026"
+            self.guest_active = True
+            self.lab_degraded = True
+            self.lobby_noise_5g = -92
+            self.set_pw_calls: list[tuple[str, str]] = []
+
+        async def async_fetch_snapshot(self) -> Any:
+            base = build_snapshot(
+                SHOW_SUMMARY_OUTPUT,
+                SHOW_NETWORK_OUTPUT,
+                SHOW_APS_OUTPUT,
+                SHOW_CLIENTS_OUTPUT,
+                fetched_at=now,
+            )
+            nets = [
+                replace(n, active=self.guest_active, status="Enabled" if self.guest_active else "Disabled")
+                if n.profile_name == "Guest WiFi"
+                else n
+                for n in base.networks
+            ]
+            aps = [
+                replace(a, radio_5ghz_noise_dbm=self.lobby_noise_5g)
+                if a.ip_address == "192.0.2.11"
+                else a
+                for a in base.access_points
+            ]
+            return replace(base, networks=nets, access_points=aps)
+
+        async def async_fetch_telemetry_stats(self, ap_ips: Any) -> tuple[Any, dict[str, Any]]:
+            c_stats = parse_global_stats(SHOW_STATS_GLOBAL_OUTPUT)
+            st11 = parse_ap_stats(SHOW_STATS_AP_OUTPUT, ip_address="192.0.2.11")
+            assert st11 is not None
+            return (c_stats, {"192.0.2.11": st11})
+
+        async def async_fetch_interface_and_wlan_details(
+            self, ap_ips: Any, preferred_ports: Any = None
+        ) -> tuple[dict[str, Any], tuple[Any, ...]]:
+            if_gig = parse_interface_counters(SHOW_INTERFACE_COUNTERS_GIGABIT_OUTPUT)
+            if_lab = parse_interface_counters(
+                SHOW_INTERFACE_COUNTERS_DEGRADED_OUTPUT
+                if self.lab_degraded
+                else SHOW_INTERFACE_COUNTERS_GIGABIT_OUTPUT
+            )
+            cfg_raw = SHOW_RUNNING_CONFIG_NO_ENCRYPT_OUTPUT.replace(
+                "guest-demo-2026", self.guest_pw
+            )
+            return (
+                {"192.0.2.11": if_gig, "192.0.2.12": if_lab},
+                parse_ssid_security_configs(cfg_raw),
+            )
+
+        async def async_set_ssid_password(self, profile_name: str, passphrase: str) -> None:
+            self.set_pw_calls.append((profile_name, passphrase))
+            if profile_name == "Guest WiFi":
+                self.guest_pw = passphrase
+
+        async def async_close(self) -> None:
+            return None
+
+    client = _V040Client()
+    entry = ConfigEntry(
+        entry_id="v040_entry",
+        unique_id="cluster_192.0.2.10",
+        title="Aruba MainCluster",
+        data={CONF_TOPOLOGY_MODE: TOPOLOGY_CLUSTER, CONF_SITE_NAME: "MainCluster", CONF_NODES: []},
+        options={
+            CONF_TRACKED_SSIDS: ["CorpWiFi"],
+            CONF_ENABLE_WRITE_CONTROLS: True,
+            CONF_SHOW_GUEST_PASSWORD: False,
+            CONF_QR_SSIDS: [],
+        },
+    )
+    hass.config_entries._entries.append(entry)
+    dev_reg = dr.async_get(hass)
+    hub_dev = dev_reg.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, f"hub_{entry.entry_id}")},
+        name="Aruba MainCluster",
+    )
+    coord = ArubaDataUpdateCoordinator(
+        hass=hass,
+        config_entry=entry,
+        client=client,  # type: ignore[arg-type]
+        site_name="MainCluster",
+        topology_mode=TOPOLOGY_CLUSTER,
+    )
+    await coord.async_config_entry_first_refresh()
+    entry.runtime_data = ArubaRuntimeData(
+        coordinator=coord,
+        client=client,  # type: ignore[arg-type]
+        cluster_device_id=hub_dev.id,
+        site_name="MainCluster",
+        topology_mode=TOPOLOGY_CLUSTER,
+    )
+
+    # 1. Degraded Ethernet Uplink Repairs warning created ONLY for 100 Mbit/s half-duplex AP-Lab Desk
+    issues = hass.data.get("_issues", {})
+    lab_issue_key = (DOMAIN, f"ap_uplink_degraded_{entry.entry_id}_SN00000002")
+    lobby_issue_key = (DOMAIN, f"ap_uplink_degraded_{entry.entry_id}_SN00000001")
+    assert lab_issue_key in issues
+    assert lobby_issue_key not in issues
+    assert issues[lab_issue_key]["translation_key"] == "ap_uplink_degraded"
+    assert issues[lab_issue_key]["translation_placeholders"]["speed"] == "100 Mbit/s"
+    assert issues[lab_issue_key]["translation_placeholders"]["duplex"] == "half"
+
+    # 2. Set up sensors, images, and buttons; verify aruba_* entity IDs and 3-tier Recorder rules
+    sensors: list[Any] = []
+    images: list[Any] = []
+    buttons: list[Any] = []
+    await async_setup_sensor(hass, entry, sensors.extend)
+    await async_setup_image(hass, entry, images.extend)
+    await async_setup_button(hass, entry, buttons.extend)
+
+    for ent in (*sensors, *images, *buttons):
+        assert ent.entity_id is not None and ent.entity_id.split(".", 1)[1].startswith("aruba_")
+
+    s_by_id = {s.entity_id: s for s in sensors}
+    # Tier 1 statistics sensors
+    tp_out = s_by_id["sensor.aruba_maincluster_throughput_out"]
+    assert tp_out.native_value == 12.5
+    assert getattr(tp_out, "_attr_state_class", None) == SensorStateClass.MEASUREMENT
+    assert {"throughput_bps", "frames_fps"} <= tp_out._Entity__combined_unrecorded_attributes
+    assert tp_out.extra_state_attributes == {"throughput_bps": 12_500_000, "frames_fps": 420}
+
+    assert s_by_id["sensor.aruba_ap_lobby_cpu_utilization"].native_value == 14
+    assert s_by_id["sensor.aruba_ap_lobby_memory_free"].native_value == 248
+    rx_tot = s_by_id["sensor.aruba_ap_lobby_rx_total"]
+    assert rx_tot.native_value == 7.41
+    assert getattr(rx_tot, "_attr_state_class", None) == SensorStateClass.TOTAL_INCREASING
+
+    # Tier 2 state-change sensors & Tier 3 unrecorded live attributes
+    up_lab = s_by_id["sensor.aruba_ap_lab_desk_uplink_speed"]
+    assert up_lab.native_value == 100
+    assert getattr(up_lab, "_attr_state_class", None) is None
+    assert {"uplink_port", "duplex", "rx_crc_errors"} <= up_lab._Entity__combined_unrecorded_attributes
+    assert up_lab.extra_state_attributes == {
+        "uplink_port": "eth0",
+        "duplex": "half",
+        "rx_crc_errors": 17,
+    }
+    assert s_by_id["sensor.aruba_ap_lobby_5ghz_tx_power"].native_value == 18
+    assert s_by_id["sensor.aruba_ap_lobby_6ghz_tx_power"].native_value == 15
+    assert "sensor.aruba_ap_lab_desk_6ghz_tx_power" not in s_by_id
+    assert s_by_id["sensor.aruba_ap_lobby_interfering_aps"].native_value == 4
+    assert s_by_id["sensor.aruba_ap_lobby_interfering_aps"].extra_state_attributes == {"rogue_aps": 1}
+
+    # Noise floor 2 dB deadband suppression (-92 -> -91 suppressed, -92 -> -94 updates)
+    nf_5g = s_by_id["sensor.aruba_ap_lobby_5ghz_noise_floor"]
+    assert nf_5g.native_value == -92
+    client.lobby_noise_5g = -91
+    await coord.async_refresh()
+    assert nf_5g.native_value == -92
+    client.lobby_noise_5g = -94
+    await coord.async_refresh()
+    assert nf_5g.native_value == -94
+
+    # 3. Guest Wi-Fi QR ImageEntity: only Guest WiFi created by default, password hidden when show_guest_password=False
+    assert [img.entity_id for img in images] == ["image.aruba_maincluster_ssid_guest_wifi_qr_code"]
+    qr_ent = images[0]
+    assert isinstance(qr_ent, ArubaGuestWifiQrImage)
+    assert "password" in qr_ent._Entity__combined_unrecorded_attributes
+    assert qr_ent.available is True
+    assert "password" not in qr_ent.extra_state_attributes
+    png_no_pw = await qr_ent.async_image()
+    assert png_no_pw is not None
+    ts_before = qr_ent.image_last_updated
+    assert ts_before is not None
+
+    # Turn on show_guest_password=True -> password attribute appears & captioned PNG height grows
+    entry.options[CONF_SHOW_GUEST_PASSWORD] = True
+    qr_ent._handle_coordinator_update()
+    assert qr_ent.extra_state_attributes["password"] == "guest-demo-2026"
+    png_with_pw = await qr_ent.async_image()
+    assert png_with_pw is not None
+    with Image.open(BytesIO(png_no_pw)) as im1, Image.open(BytesIO(png_with_pw)) as im2:
+        assert im2.height > im1.height
+
+    # Disabling Guest Wi-Fi hides QR image (unavailable) and drops password attribute immediately
+    client.guest_active = False
+    await coord.async_refresh()
+    assert qr_ent.available is False
+    assert await qr_ent.async_image() is None
+    assert "password" not in qr_ent.extra_state_attributes
+    client.guest_active = True
+    await coord.async_refresh()
+    assert qr_ent.available is True
+
+    # 4. Regenerate Guest Password button & set_ssid_password service safety checks
+    regen_btns = [b for b in buttons if isinstance(b, ArubaGuestPasswordRegenerateButton)]
+    assert [b.entity_id for b in regen_btns] == [
+        "button.aruba_maincluster_ssid_guest_wifi_regenerate_password"
+    ]
+    regen_btn = regen_btns[0]
+    await regen_btn.async_press()
+    assert len(client.set_pw_calls) == 1
+    rotated_pw = client.set_pw_calls[-1][1]
+    assert qr_ent.extra_state_attributes["password"] == rotated_pw
+
+    # Non-guest SSID CorpWiFi rejected by default unless allow_non_guest=True
+    with pytest.raises(ServiceValidationError) as exc_non_guest:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_SET_SSID_PASSWORD,
+            {"config_entry_id": entry.entry_id, "ssid": "CorpWiFi", "password": "corp-new-password"},
+        )
+    assert exc_non_guest.value.translation_key == "guest_only_password_rotation"
+
+    # Invalid short WPA password rejected cleanly
+    with pytest.raises(ServiceValidationError) as exc_bad_pw:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_SET_SSID_PASSWORD,
+            {"config_entry_id": entry.entry_id, "ssid": "Guest WiFi", "password": "short"},
+        )
+    assert exc_bad_pw.value.translation_key == "invalid_wpa_password"
+
+    # Valid Guest password update via service
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_SET_SSID_PASSWORD,
+        {"config_entry_id": entry.entry_id, "ssid": "Guest WiFi", "password": "welcome-guests-26"},
+    )
+    assert client.guest_pw == "welcome-guests-26"
+    assert qr_ent.extra_state_attributes["password"] == "welcome-guests-26"
+
+    # Write controls off -> sync_registry_filters disables regenerate button and service rejects
+    ent_reg = er.async_get(hass)
+    ent_reg.entities.items[regen_btn.entity_id] = er.RegistryEntry(
+        entity_id=regen_btn.entity_id,
+        domain="button",
+        platform=DOMAIN,
+        unique_id=regen_btn.unique_id or "",
+        config_entry_id=entry.entry_id,
+    )
+    entry.options[CONF_ENABLE_WRITE_CONTROLS] = False
+    coord.sync_registry_filters()
+    assert (
+        ent_reg.entities.items[regen_btn.entity_id].disabled_by
+        == er.RegistryEntryDisabler.INTEGRATION
+    )
+
+    # Opt-in QR SSID registry sync: unchecking qr_ssids disables image.aruba_* instead of leaving ghost entity
+    iot_qr_eid = "image.aruba_maincluster_ssid_iotwifi_qr_code"
+    ent_reg.entities.items[iot_qr_eid] = er.RegistryEntry(
+        entity_id=iot_qr_eid,
+        domain="image",
+        platform=DOMAIN,
+        unique_id=f"{entry.entry_id}_ssid_IoTWiFi_qr",
+        config_entry_id=entry.entry_id,
+    )
+    entry.options[CONF_QR_SSIDS] = []
+    coord.sync_registry_filters()
+    assert (
+        ent_reg.entities.items[iot_qr_eid].disabled_by
+        == er.RegistryEntryDisabler.INTEGRATION
+    )
+    entry.options[CONF_QR_SSIDS] = ["IoTWiFi"]
+    coord.sync_registry_filters()
+    assert ent_reg.entities.items[iot_qr_eid].disabled_by is None
+    entry.options[CONF_QR_SSIDS] = []
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_SET_SSID_PASSWORD,
+            {"config_entry_id": entry.entry_id, "ssid": "Guest WiFi"},
+        )
+    with pytest.raises(HomeAssistantError):
+        await regen_btn.async_press()
+
+    # 5. Cable recovery clears Repairs warning, and diagnostics redacts all WLAN passphrases
+    client.lab_degraded = False
+    await coord.async_refresh_wlan_details_now()
+    assert lab_issue_key not in hass.data.get("_issues", {})
+
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    diag_str = json.dumps(diag)
+    assert "welcome-guests-26" not in diag_str
+    assert "corp-top-secret-psk" not in diag_str
+    assert diag["snapshot"]["ssid_configs"] == "**REDACTED**"
+
+    # Re-trigger degraded uplink and verify async_unload_entry cleans up Repairs issue
+    client.lab_degraded = True
+    await coord.async_refresh_wlan_details_now()
+    assert lab_issue_key in hass.data.get("_issues", {})
+    await async_unload_entry(hass, entry)
+    assert lab_issue_key not in hass.data.get("_issues", {})
+
+
+async def test_v040_frontend_static_registration_and_lovelace_cards_runtime() -> None:
+    """Verify idempotent static JS registration and exercise all 4 Lovelace cards in Node 20."""
+    import shutil
+    import subprocess
+    from homeassistant.core import HomeAssistant
+    from custom_components.aruba_instant.const import FRONTEND_CARDS_URL_PATH
+    from custom_components.aruba_instant.frontend import async_register_frontend
+
+    hass = HomeAssistant()
+    url1 = await async_register_frontend(hass)
+    assert url1 is not None
+    assert url1.startswith(f"{FRONTEND_CARDS_URL_PATH}?v=")
+    assert len(hass.http.static_paths) == 1
+    assert hass.http.static_paths[0].url_path == FRONTEND_CARDS_URL_PATH
+    assert hass.http.static_paths[0].cache_headers is True
+    assert url1 in hass.data["frontend_extra_module_url"]
+
+    # Calling a second time (e.g. entry reload or 2nd hub) must be idempotent and not duplicate route
+    url2 = await async_register_frontend(hass)
+    assert url2 == url1
+    assert len(hass.http.static_paths) == 1
+
+    # Concurrent callers (asyncio.gather across async_setup + multiple entries) must serialize via lock
+    import asyncio
+    hass_race = HomeAssistant()
+    r1, r2, r3 = await asyncio.gather(
+        async_register_frontend(hass_race),
+        async_register_frontend(hass_race),
+        async_register_frontend(hass_race),
+    )
+    assert r1 == r2 == r3 == url1
+    assert len(hass_race.http.static_paths) == 1
+
+    # Staged startup: http ready before frontend initializes DATA_EXTRA_MODULE_URL
+    hass_staged = HomeAssistant()
+    hass_staged.data.clear()
+    hass_staged.config.components = {"http"}
+    staged_url1 = await async_register_frontend(hass_staged)
+    assert staged_url1 == url1
+    assert len(hass_staged.http.static_paths) == 1
+    assert "frontend_extra_module_url" not in hass_staged.data
+    # Now frontend finishes setup; next call registers extra JS URL without re-registering static route
+    hass_staged.config.components.add("frontend")
+    hass_staged.data["frontend_extra_module_url"] = set()
+    staged_url2 = await async_register_frontend(hass_staged)
+    assert staged_url2 == url1
+    assert len(hass_staged.http.static_paths) == 1
+    assert url1 in hass_staged.data["frontend_extra_module_url"]
+
+    # Headless HA without http/frontend degrades cleanly without error
+    headless = HomeAssistant()
+    headless.http = None  # type: ignore[assignment]
+    headless.data.clear()
+    headless.config.components = set()
+    assert await async_register_frontend(headless) is None
+
+    js_bundle = INTEGRATION_DIR / "frontend" / "aruba-cards.js"
+    assert js_bundle.is_file()
+    js_text = js_bundle.read_text(encoding="utf-8")
+    assert js_text.startswith(
+        "// Copyright 2026 MixasikM (https://github.com/MixasikM/ha-aruba-instant)\n"
+        "// SPDX-License-Identifier: Apache-2.0\n"
+    )
+
+    node_bin = shutil.which("node")
+    if not node_bin:
+        pytest.skip("Node.js not installed in environment")
+
+    harness = r"""
+const fs = require("fs");
+
+class FakeElement {
+  constructor(tag = "div") {
+    this.tagName = String(tag).toUpperCase();
+    this.shadowRoot = null;
+    this._dom = null;
+    this.style = {};
+    this.attributes = {};
+    this.listeners = {};
+    this.value = "";
+    this.checked = false;
+    this.type = "password";
+    this.disabled = false;
+    this.placeholder = "";
+    this.textContent = "";
+  }
+  _ensureDom() {
+    if (!this._dom) this._dom = new FakeShadowRoot(this);
+    return this._dom;
+  }
+  attachShadow() {
+    this.shadowRoot = new FakeShadowRoot(this);
+    return this.shadowRoot;
+  }
+  set innerHTML(val) { this._ensureDom().innerHTML = val; }
+  get innerHTML() { return this._dom ? this._dom.innerHTML : ""; }
+  getElementById(id) { return this._dom ? this._dom.getElementById(id) : null; }
+  querySelector(sel) { return this._dom ? this._dom.querySelector(sel) : null; }
+  querySelectorAll(sel) { return this._dom ? this._dom.querySelectorAll(sel) : []; }
+  setAttribute(k, v) { this.attributes[k] = String(v); }
+  getAttribute(k) { return this.attributes[k] ?? null; }
+  addEventListener(ev, fn) {
+    (this.listeners[ev] = this.listeners[ev] || []).push(fn);
+  }
+  dispatchEvent(ev) {
+    for (const fn of (this.listeners[ev.type] || [])) fn(ev);
+    return true;
+  }
+}
+
+class FakeShadowRoot {
+  constructor(host) {
+    this.host = host;
+    this._html = "";
+    this.byId = new Map();
+    this.rows = [];
+  }
+  set innerHTML(val) {
+    this._html = String(val);
+    this.byId.clear();
+    this.rows = [];
+    const idRe = /<([a-z0-9-]+)[^>]*\bid="([^"]+)"[^>]*>/gi;
+    let m;
+    while ((m = idRe.exec(this._html)) !== null) {
+      const el = new FakeElement(m[1]);
+      this.byId.set(m[2], el);
+    }
+    const rowRe = /class="ap-row[^"]*"\s+data-eid="([^"]*)"/gi;
+    while ((m = rowRe.exec(this._html)) !== null) {
+      const r = new FakeElement("div");
+      r.setAttribute("data-eid", m[1]);
+      this.rows.push(r);
+    }
+  }
+  get innerHTML() { return this._html; }
+  getElementById(id) {
+    if (this.byId.has(id)) return this.byId.get(id);
+    for (const child of this.byId.values()) {
+      const nested = child.getElementById(id);
+      if (nested) return nested;
+    }
+    return null;
+  }
+  querySelector(sel) {
+    if (sel.startsWith("#")) return this.getElementById(sel.slice(1));
+    return null;
+  }
+  querySelectorAll(sel) {
+    if (sel.startsWith(".ap-row")) return this.rows;
+    return [];
+  }
+}
+
+const registry = new Map();
+global.HTMLElement = FakeElement;
+global.CustomEvent = class CustomEvent {
+  constructor(type, init = {}) {
+    this.type = type;
+    this.detail = init.detail;
+    this.bubbles = Boolean(init.bubbles);
+    this.composed = Boolean(init.composed);
+  }
+};
+global.window = { customCards: [] };
+global.document = {
+  createElement: (tag) => {
+    const Cls = registry.get(tag);
+    return Cls ? new Cls() : new FakeElement(tag);
+  },
+};
+global.customElements = {
+  get: (tag) => registry.get(tag),
+  define: (tag, cls) => registry.set(tag, cls),
+};
+
+const code = fs.readFileSync(process.argv[1], "utf8");
+require("vm").runInThisContext(code + "\nglobal.__TEST_I18N = I18N;\n");
+
+// 1. Verify customCards catalog (no "custom:" prefix in window.customCards)
+const cardTypes = window.customCards.map((c) => c.type);
+const expected = [
+  "aruba-cluster-card",
+  "aruba-ap-card",
+  "aruba-guest-qr-card",
+  "aruba-guest-control-card",
+];
+if (JSON.stringify(cardTypes) !== JSON.stringify(expected)) {
+  throw new Error("Unexpected customCards: " + JSON.stringify(cardTypes));
+}
+
+// 2. Verify EN / DE / RU I18N key parity and zero unused keys inside aruba-cards.js
+const enKeys = Object.keys(global.__TEST_I18N.en).sort();
+for (const lang of ["de", "ru"]) {
+  const k = Object.keys(global.__TEST_I18N[lang]).sort();
+  if (JSON.stringify(k) !== JSON.stringify(enKeys)) {
+    throw new Error(`JS I18N key mismatch in ${lang}`);
+  }
+}
+for (const key of enKeys) {
+  if (!code.includes(`"${key}"`)) {
+    throw new Error(`Unused I18N key in aruba-cards.js: ${key}`);
+  }
+}
+
+const serviceCalls = [];
+const makeHass = (guestOn = true, showPw = false, lang = "ru", qrReady = guestOn) => ({
+  language: lang,
+  locale: { language: lang },
+  devices: {
+    hub1: { id: "hub1", identifiers: [["aruba_instant", "hub_entry1"]], name: "Aruba MainCluster", sw_version: "8.10.0.24" },
+    ap1: { id: "ap1", via_device_id: "hub1", identifiers: [["aruba_instant", "ap_entry1_SN1"]], name: "Aruba <script>alert(1)</script>Lobby", model: "635(indoor)" },
+  },
+  entities: {
+    "sensor.aruba_maincluster_total_clients": { platform: "aruba_instant", device_id: "hub1", translation_key: "total_clients" },
+    "sensor.aruba_maincluster_throughput_in": { platform: "aruba_instant", device_id: "hub1", translation_key: "cluster_throughput_in" },
+    "sensor.aruba_maincluster_throughput_out": { platform: "aruba_instant", device_id: "hub1", translation_key: "cluster_throughput_out" },
+    "sensor.aruba_maincluster_ssid_guest_wifi_clients": { platform: "aruba_instant", device_id: "hub1", translation_key: "ssid_clients" },
+    "image.aruba_maincluster_ssid_corp_qr_code": { platform: "aruba_instant", device_id: "hub1", translation_key: "guest_wifi_qr" },
+    "image.aruba_maincluster_ssid_guest_wifi_qr_code": { platform: "aruba_instant", device_id: "hub1", translation_key: "guest_wifi_qr" },
+    "binary_sensor.aruba_ap_lobby_online": { platform: "aruba_instant", device_id: "ap1", translation_key: "ap_online" },
+    "sensor.aruba_ap_lobby_clients": { platform: "aruba_instant", device_id: "ap1", translation_key: "ap_clients" },
+    "sensor.aruba_ap_lobby_cpu_utilization": { platform: "aruba_instant", device_id: "ap1", translation_key: "ap_cpu_utilization" },
+    "sensor.aruba_ap_lobby_uplink_speed": { platform: "aruba_instant", device_id: "ap1", translation_key: "ap_uplink_speed" },
+    "sensor.aruba_ap_lobby_throughput_in_2": { platform: "aruba_instant", device_id: "ap1", translation_key: "ap_throughput_in" },
+    "sensor.aruba_ap_lobby_5ghz_channel": { platform: "aruba_instant", device_id: "ap1", translation_key: "channel_5ghz" },
+    "sensor.aruba_ap_lobby_5ghz_utilization": { platform: "aruba_instant", device_id: "ap1", translation_key: "utilization_5ghz" },
+  },
+  states: {
+    "sensor.aruba_maincluster_total_clients": { state: "5", attributes: {} },
+    "sensor.aruba_maincluster_throughput_in": { state: "3.4", attributes: {} },
+    "sensor.aruba_maincluster_throughput_out": { state: "12.5", attributes: {} },
+    // Primary employee SSID opted into qr_ssids listed BEFORE guest SSID in states object
+    "switch.aruba_maincluster_ssid_corp_enabled": { state: "on", attributes: { essid: "CorpWiFi", profile_name: "CorpWiFi", network_type: "employee" } },
+    "image.aruba_maincluster_ssid_corp_qr_code": {
+      state: "2026-12-12T12:00:00+00:00",
+      attributes: {
+        essid: "CorpWiFi",
+        profile_name: "CorpWiFi",
+        network_type: "employee",
+        entity_picture: "/api/image_proxy/image.aruba_maincluster_ssid_corp_qr_code?token=corp",
+        password: "corp-secret-do-not-leak",
+      },
+    },
+    "sensor.aruba_maincluster_ssid_guest_wifi_clients": { state: "2", attributes: { friendly_name: "SSID Guest WiFi clients" } },
+    "switch.aruba_maincluster_ssid_guest_wifi_enabled": { state: guestOn ? "on" : "off", attributes: { essid: "Guest WiFi", profile_name: "Guest WiFi", network_type: "guest" } },
+    "button.aruba_maincluster_ssid_guest_wifi_regenerate_password": { state: "unknown", attributes: {} },
+    "image.aruba_maincluster_ssid_guest_wifi_qr_code": {
+      state: qrReady ? "2026-12-12T12:00:00+00:00" : "unavailable",
+      // Match real HA Core Entity.state: omit extra_state_attributes when unavailable, keeping entity_picture & friendly_name
+      attributes: qrReady
+        ? {
+            friendly_name: "Aruba MainCluster Guest Wi-Fi QR (Guest WiFi)",
+            essid: "Guest WiFi",
+            profile_name: "Guest WiFi",
+            network_type: "guest",
+            entity_picture: "/api/image_proxy/image.aruba_maincluster_ssid_guest_wifi_qr_code?token=abc",
+            ...(showPw ? { password: "abcd-efgh-ijkl" } : {}),
+          }
+        : {
+            friendly_name: "Aruba MainCluster Guest Wi-Fi QR (Guest WiFi)",
+            entity_picture: "/api/image_proxy/image.aruba_maincluster_ssid_guest_wifi_qr_code?token=abc",
+          },
+    },
+    "binary_sensor.aruba_ap_lobby_online": { state: "on", attributes: { ip_address: "192.0.2.11", is_conductor: true } },
+    "sensor.aruba_ap_lobby_clients": { state: "3", attributes: {} },
+    "sensor.aruba_ap_lobby_cpu_utilization": { state: "14", attributes: {} },
+    "sensor.aruba_ap_lobby_uplink_speed": { state: "100", attributes: { uplink_port: "eth0", duplex: "half", rx_crc_errors: 4 } },
+    "sensor.aruba_ap_lobby_throughput_in_2": { state: "7.8", attributes: {} },
+    "sensor.aruba_ap_lobby_5ghz_channel": { state: "36E", attributes: {} },
+    "sensor.aruba_ap_lobby_5ghz_utilization": { state: "22", attributes: {} },
+  },
+  callService: async (domain, service, data) => {
+    serviceCalls.push({ domain, service, data });
+  },
+});
+
+(async () => {
+  const hass1 = makeHass(true, false, "ru");
+
+  // Cluster card + XSS escaping check
+  const clusterCard = document.createElement("aruba-cluster-card");
+  clusterCard.setConfig(registry.get("aruba-cluster-card").getStubConfig(hass1));
+  clusterCard.hass = hass1;
+  if (clusterCard.shadowRoot.innerHTML.includes("<script>")) {
+    throw new Error("XSS unescaped in cluster card");
+  }
+  if (!clusterCard.shadowRoot.innerHTML.includes("12.5 Mbit/s")) {
+    throw new Error("Throughput missing in cluster card");
+  }
+
+  // AP card: read-only (zero <button or <input), shows degraded 100 Mbit/s alert & resolves _2 collision via translation_key
+  const apCard = document.createElement("aruba-ap-card");
+  apCard.setConfig(registry.get("aruba-ap-card").getStubConfig(hass1));
+  apCard.hass = hass1;
+  if (/<button|<input/i.test(apCard.shadowRoot.innerHTML)) {
+    throw new Error("AP card must not render interactive toggles or buttons");
+  }
+  if (!apCard.shadowRoot.innerHTML.includes("100 Mbit/s") || !apCard.shadowRoot.innerHTML.includes("7.8")) {
+    throw new Error("Degraded uplink or _2 throughput missing in AP card");
+  }
+
+  // Guest QR Kiosk card: guest-first auto-pick (must NOT leak CorpWiFi!), zero buttons, immediate hide on switch=off even before image=unavailable
+  const qrCard = document.createElement("aruba-guest-qr-card");
+  qrCard.setConfig({});
+  qrCard.hass = hass1;
+  if (/<button|<input/i.test(qrCard.shadowRoot.innerHTML)) {
+    throw new Error("Guest QR kiosk card must have zero buttons/inputs");
+  }
+  if (qrCard.shadowRoot.innerHTML.includes("CorpWiFi") || qrCard.shadowRoot.innerHTML.includes("corp-secret")) {
+    throw new Error("Guest QR kiosk card leaked non-guest employee SSID ahead of Guest WiFi");
+  }
+  if (!qrCard.shadowRoot.innerHTML.includes("/api/image_proxy/") || qrCard.shadowRoot.innerHTML.includes("abcd-efgh-ijkl")) {
+    throw new Error("Guest QR active/no-pw render mismatch");
+  }
+  qrCard.hass = makeHass(true, true, "en", true);
+  if (!qrCard.shadowRoot.innerHTML.includes("abcd-efgh-ijkl")) {
+    throw new Error("Guest QR password chip missing when enabled");
+  }
+  // Switch turned off during 10s debouncer window while image is still ready -> must hide QR & password immediately
+  qrCard.hass = makeHass(false, true, "de", true);
+  if (qrCard.shadowRoot.innerHTML.includes("<img") || qrCard.shadowRoot.innerHTML.includes("abcd-efgh-ijkl")) {
+    throw new Error("Switch=off debouncer window must immediately hide QR image and password");
+  }
+
+  // Explicit missing entity must NOT fall back to [0]
+  const missingCtrl = document.createElement("aruba-guest-control-card");
+  missingCtrl.setConfig({ entity: "image.aruba_nonexistent_qr_code" });
+  missingCtrl.hass = hass1;
+  if (missingCtrl.shadowRoot.getElementById("slot-controls").style.display !== "none") {
+    throw new Error("Explicit missing entity must not fall back to qrBundles[0]");
+  }
+
+  // Switch=on while QR image is unavailable -> control card must NOT render broken HTTP-500 <img src="/api/image_proxy/...">
+  const unavailQrCtrl = document.createElement("aruba-guest-control-card");
+  unavailQrCtrl.setConfig({});
+  unavailQrCtrl.hass = makeHass(true, true, "en", false);
+  if (unavailQrCtrl.shadowRoot.getElementById("slot-main").innerHTML.includes("<img")) {
+    throw new Error("Unavailable ImageEntity must not render broken /api/image_proxy/ img tag");
+  }
+
+  // Non-guest SSID locks password rotation unless allow_non_guest: true is set
+  const empCtrl = document.createElement("aruba-guest-control-card");
+  empCtrl.setConfig({ entity: "image.aruba_maincluster_ssid_corp_qr_code" });
+  empCtrl.hass = hass1;
+  if (empCtrl.shadowRoot.getElementById("slot-controls").style.display !== "none") {
+    throw new Error("Employee SSID without allow_non_guest must lock rotation controls");
+  }
+  empCtrl.setConfig({ entity: "image.aruba_maincluster_ssid_corp_qr_code", allow_non_guest: true });
+  if (empCtrl.shadowRoot.getElementById("slot-controls").style.display !== "block") {
+    throw new Error("Employee SSID with allow_non_guest=true must unlock rotation controls");
+  }
+
+  // Guest Control card: persistent <input> preserved across polling updates + 2-step rotate + custom save
+  const ctrlCard = document.createElement("aruba-guest-control-card");
+  ctrlCard.setConfig(registry.get("aruba-guest-control-card").getStubConfig(hass1));
+  ctrlCard.hass = hass1;
+  const inputBefore = ctrlCard.shadowRoot.getElementById("pw-input");
+  inputBefore.value = "my-guest-pass-26";
+  // Simulate 15s background hass poll -> input element & typed value MUST stay intact!
+  ctrlCard.hass = makeHass(true, true, "ru");
+  const inputAfter = ctrlCard.shadowRoot.getElementById("pw-input");
+  if (inputBefore !== inputAfter || inputAfter.value !== "my-guest-pass-26") {
+    throw new Error("Polling update clobbered password input element");
+  }
+
+  // 2-step random password rotation confirmation
+  await ctrlCard._handleRotateRandom(ctrlCard._resolveBundle());
+  if (serviceCalls.length !== 0 || !ctrlCard._confirmingRotate) {
+    throw new Error("First rotate tap must ask confirmation without calling service");
+  }
+  await ctrlCard._handleRotateRandom(ctrlCard._resolveBundle());
+  if (serviceCalls.length !== 1 || serviceCalls[0].domain !== "button" || serviceCalls[0].service !== "press") {
+    throw new Error("Confirmed rotate did not press regenerate button");
+  }
+
+  // Invalid custom password rejected client-side (e.g. '?' SSH PTY hotkey)
+  inputAfter.value = "Welcome?2026";
+  await ctrlCard._handleSaveCustomPassword();
+  if (serviceCalls.length !== 1) {
+    throw new Error("Unsafe '?' password should be rejected client-side");
+  }
+
+  // Valid custom password dispatches aruba_instant.set_ssid_password and clears input
+  inputAfter.value = "my-guest-pass-26";
+  await ctrlCard._handleSaveCustomPassword();
+  if (serviceCalls.length !== 2 || serviceCalls[1].service !== "set_ssid_password" || inputAfter.value !== "") {
+    throw new Error("Valid custom password save failed");
+  }
+  ctrlCard.disconnectedCallback();
+
+  // Exercise all 4 visual card editors (getConfigElement + XSS escaping + config-changed echo preserves focused <input>)
+  for (const tag of expected) {
+    const CardCls = registry.get(tag);
+    const editor = CardCls.getConfigElement();
+    editor.setConfig(CardCls.getStubConfig(hass1));
+    editor.hass = hass1;
+    if (editor.shadowRoot.innerHTML.includes("<script>")) {
+      throw new Error(`XSS unescaped in ${tag}-editor`);
+    }
+    let firedCfg = null;
+    editor.addEventListener("config-changed", (ev) => {
+      firedCfg = ev.detail.config;
+      // Match real HA hui-card-element-editor: immediately echoes setConfig back onto editor
+      editor.setConfig(ev.detail.config);
+    });
+    const titleInput = editor.shadowRoot.getElementById("f-title");
+    titleInput.value = "Custom Title";
+    titleInput.dispatchEvent({ type: "input", target: titleInput });
+    if (!firedCfg || firedCfg.title !== "Custom Title") {
+      throw new Error(`config-changed not emitted by ${tag}-editor`);
+    }
+    if (editor.shadowRoot.getElementById("f-title") !== titleInput) {
+      throw new Error(`Focused <input> was destroyed on keystroke echo in ${tag}-editor`);
+    }
+  }
+  console.log("ALL_CARDS_OK");
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
+"""
+    proc = subprocess.run(
+        [node_bin, "-e", harness, str(js_bundle)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, f"JS card runtime test failed:\n{proc.stderr}\n{proc.stdout}"
+    assert "ALL_CARDS_OK" in proc.stdout

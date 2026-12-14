@@ -12,13 +12,20 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, EntityCategory
+from homeassistant.const import (
+    PERCENTAGE,
+    SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+    EntityCategory,
+    UnitOfDataRate,
+    UnitOfInformation,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    NOISE_FLOOR_DRIFT_TOLERANCE_DB,
     TOPOLOGY_CLUSTER,
     UPTIME_BOOT_DRIFT_TOLERANCE_SECONDS,
 )
@@ -43,7 +50,9 @@ async def async_setup_entry(
     hub_info = build_hub_device_info(entry.entry_id, site_name)
 
     static_entities: list[SensorEntity] = [
-        ArubaClusterTotalClientsSensor(coordinator, site_name, hub_info)
+        ArubaClusterTotalClientsSensor(coordinator, site_name, hub_info),
+        ArubaClusterThroughputInSensor(coordinator, site_name, hub_info),
+        ArubaClusterThroughputOutSensor(coordinator, site_name, hub_info),
     ]
     if topology_mode == TOPOLOGY_CLUSTER:
         static_entities.extend(
@@ -131,6 +140,18 @@ async def async_setup_entry(
                 ("24ghz_util", ArubaAp24GhzUtilSensor),
                 ("5ghz_channel", ArubaAp5GhzChannelSensor),
                 ("24ghz_channel", ArubaAp24GhzChannelSensor),
+                ("5ghz_tx_power", ArubaAp5GhzTxPowerSensor),
+                ("24ghz_tx_power", ArubaAp24GhzTxPowerSensor),
+                ("5ghz_noise_floor", ArubaAp5GhzNoiseFloorSensor),
+                ("24ghz_noise_floor", ArubaAp24GhzNoiseFloorSensor),
+                ("cpu_utilization", ArubaApCpuUtilizationSensor),
+                ("memory_free", ArubaApMemoryFreeSensor),
+                ("throughput_in", ArubaApThroughputInSensor),
+                ("throughput_out", ArubaApThroughputOutSensor),
+                ("uplink_speed", ArubaApUplinkSpeedSensor),
+                ("rx_total", ArubaApRxTotalSensor),
+                ("tx_total", ArubaApTxTotalSensor),
+                ("interfering_aps", ArubaApInterferingApsSensor),
                 ("ip_address", ArubaApIpAddressSensor),
                 ("firmware", ArubaApFirmwareSensor),
                 ("uptime", ArubaApUptimeSensor),
@@ -143,10 +164,17 @@ async def async_setup_entry(
                     ent.async_on_remove(lambda k=uid_key: added_ap_keys.discard(k))
                     new_entities.append(ent)
 
-            if ap.radio_6ghz_channel or ap.radio_6ghz_utilization is not None:
+            if (
+                ap.radio_6ghz_channel
+                or ap.radio_6ghz_utilization is not None
+                or ap.radio_6ghz_power_dbm is not None
+                or ap.radio_6ghz_noise_dbm is not None
+            ):
                 for metric_key_6g, cls_6g in (
                     ("6ghz_util", ArubaAp6GhzUtilSensor),
                     ("6ghz_channel", ArubaAp6GhzChannelSensor),
+                    ("6ghz_tx_power", ArubaAp6GhzTxPowerSensor),
+                    ("6ghz_noise_floor", ArubaAp6GhzNoiseFloorSensor),
                 ):
                     uid_6g = f"{ap_key}:{metric_key_6g}"
                     if uid_6g not in added_ap_keys:
@@ -208,6 +236,92 @@ class ArubaClusterTotalClientsSensor(ArubaCoordinatorEntity, SensorEntity):
         if self.coordinator.data is None:
             return None
         return len(self.coordinator.data.clients)
+
+
+class ArubaClusterThroughputInSensor(ArubaCoordinatorEntity, SensorEntity):
+    """Cluster/site aggregate inbound Wi-Fi throughput (`Mbit/s`)."""
+
+    _attr_translation_key = "cluster_throughput_in"
+    _attr_device_class = SensorDeviceClass.DATA_RATE
+    _attr_native_unit_of_measurement = UnitOfDataRate.MEGABITS_PER_SECOND
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 2
+    _unrecorded_attributes = frozenset({"throughput_bps", "frames_fps"})
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        site_name: str,
+        hub_info: dr.DeviceInfo,
+    ) -> None:
+        entry_id = coordinator.config_entry.entry_id
+        super().__init__(
+            coordinator=coordinator,
+            platform_domain=SENSOR_DOMAIN,
+            object_id_slug=f"{site_name}_throughput_in",
+            unique_id=f"{entry_id}_throughput_in",
+            device_info=hub_info,
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        cs = self.coordinator.data.cluster_stats if self.coordinator.data else None
+        if cs is None or cs.throughput_in_bps is None:
+            return None
+        return round(cs.throughput_in_bps / 1_000_000, 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        cs = self.coordinator.data.cluster_stats if self.coordinator.data else None
+        if cs is None or cs.throughput_in_bps is None:
+            return {}
+        return {
+            "throughput_bps": cs.throughput_in_bps,
+            "frames_fps": cs.frames_in_fps,
+        }
+
+
+class ArubaClusterThroughputOutSensor(ArubaCoordinatorEntity, SensorEntity):
+    """Cluster/site aggregate outbound Wi-Fi throughput (`Mbit/s`)."""
+
+    _attr_translation_key = "cluster_throughput_out"
+    _attr_device_class = SensorDeviceClass.DATA_RATE
+    _attr_native_unit_of_measurement = UnitOfDataRate.MEGABITS_PER_SECOND
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 2
+    _unrecorded_attributes = frozenset({"throughput_bps", "frames_fps"})
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        site_name: str,
+        hub_info: dr.DeviceInfo,
+    ) -> None:
+        entry_id = coordinator.config_entry.entry_id
+        super().__init__(
+            coordinator=coordinator,
+            platform_domain=SENSOR_DOMAIN,
+            object_id_slug=f"{site_name}_throughput_out",
+            unique_id=f"{entry_id}_throughput_out",
+            device_info=hub_info,
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        cs = self.coordinator.data.cluster_stats if self.coordinator.data else None
+        if cs is None or cs.throughput_out_bps is None:
+            return None
+        return round(cs.throughput_out_bps / 1_000_000, 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        cs = self.coordinator.data.cluster_stats if self.coordinator.data else None
+        if cs is None or cs.throughput_out_bps is None:
+            return {}
+        return {
+            "throughput_bps": cs.throughput_out_bps,
+            "frames_fps": cs.frames_out_fps,
+        }
 
 
 class ArubaClusterMasterApSensor(ArubaCoordinatorEntity, SensorEntity):
@@ -506,6 +620,384 @@ class ArubaAp6GhzChannelSensor(_BaseArubaApSensor):
         if ap is None or not ap.radio_6ghz_channel or ap.radio_6ghz_channel == "--":
             return None
         return ap.radio_6ghz_channel
+
+
+class ArubaAp5GhzTxPowerSensor(_BaseArubaApSensor):
+    """5 GHz radio transmit power (`dBm`, Tier 2 state-change only)."""
+
+    _attr_translation_key = "tx_power_5ghz"
+    _attr_device_class = SensorDeviceClass.SIGNAL_STRENGTH
+    _attr_native_unit_of_measurement = SIGNAL_STRENGTH_DECIBELS_MILLIWATT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        ap: AccessPoint,
+        ap_info: dr.DeviceInfo,
+    ) -> None:
+        super().__init__(coordinator, ap, ap_info, "5ghz_tx_power", "5ghz_tx_power")
+
+    @property
+    def native_value(self) -> int | None:
+        ap = self._current_ap()
+        return ap.radio_5ghz_power_dbm if ap is not None else None
+
+
+class ArubaAp24GhzTxPowerSensor(_BaseArubaApSensor):
+    """2.4 GHz radio transmit power (`dBm`, Tier 2 state-change only)."""
+
+    _attr_translation_key = "tx_power_2_4ghz"
+    _attr_device_class = SensorDeviceClass.SIGNAL_STRENGTH
+    _attr_native_unit_of_measurement = SIGNAL_STRENGTH_DECIBELS_MILLIWATT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        ap: AccessPoint,
+        ap_info: dr.DeviceInfo,
+    ) -> None:
+        super().__init__(coordinator, ap, ap_info, "2_4ghz_tx_power", "24ghz_tx_power")
+
+    @property
+    def native_value(self) -> int | None:
+        ap = self._current_ap()
+        return ap.radio_2_4ghz_power_dbm if ap is not None else None
+
+
+class ArubaAp6GhzTxPowerSensor(_BaseArubaApSensor):
+    """6 GHz radio transmit power (`dBm`, Tier 2 state-change only)."""
+
+    _attr_translation_key = "tx_power_6ghz"
+    _attr_device_class = SensorDeviceClass.SIGNAL_STRENGTH
+    _attr_native_unit_of_measurement = SIGNAL_STRENGTH_DECIBELS_MILLIWATT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        ap: AccessPoint,
+        ap_info: dr.DeviceInfo,
+    ) -> None:
+        super().__init__(coordinator, ap, ap_info, "6ghz_tx_power", "6ghz_tx_power")
+
+    @property
+    def native_value(self) -> int | None:
+        ap = self._current_ap()
+        return ap.radio_6ghz_power_dbm if ap is not None else None
+
+
+class _BaseArubaApNoiseFloorSensor(_BaseArubaApSensor):
+    """Base noise-floor sensor with 2 dB deadband suppression to prevent 15s Recorder churn."""
+
+    _attr_device_class = SensorDeviceClass.SIGNAL_STRENGTH
+    _attr_native_unit_of_measurement = SIGNAL_STRENGTH_DECIBELS_MILLIWATT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        ap: AccessPoint,
+        ap_info: dr.DeviceInfo,
+        metric_slug: str,
+        uid_suffix: str,
+    ) -> None:
+        super().__init__(coordinator, ap, ap_info, metric_slug, uid_suffix)
+        self._cached_noise_dbm: int | None = None
+
+    def _filtered_noise(self, raw_val: int | None) -> int | None:
+        if raw_val is None:
+            return None
+        if (
+            self._cached_noise_dbm is None
+            or abs(raw_val - self._cached_noise_dbm) >= NOISE_FLOOR_DRIFT_TOLERANCE_DB
+        ):
+            self._cached_noise_dbm = raw_val
+        return self._cached_noise_dbm
+
+
+class ArubaAp5GhzNoiseFloorSensor(_BaseArubaApNoiseFloorSensor):
+    """5 GHz radio noise floor (`dBm`, 2 dB deadband)."""
+
+    _attr_translation_key = "noise_floor_5ghz"
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        ap: AccessPoint,
+        ap_info: dr.DeviceInfo,
+    ) -> None:
+        super().__init__(coordinator, ap, ap_info, "5ghz_noise_floor", "5ghz_noise_floor")
+
+    @property
+    def native_value(self) -> int | None:
+        ap = self._current_ap()
+        return self._filtered_noise(ap.radio_5ghz_noise_dbm if ap is not None else None)
+
+
+class ArubaAp24GhzNoiseFloorSensor(_BaseArubaApNoiseFloorSensor):
+    """2.4 GHz radio noise floor (`dBm`, 2 dB deadband)."""
+
+    _attr_translation_key = "noise_floor_2_4ghz"
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        ap: AccessPoint,
+        ap_info: dr.DeviceInfo,
+    ) -> None:
+        super().__init__(coordinator, ap, ap_info, "2_4ghz_noise_floor", "24ghz_noise_floor")
+
+    @property
+    def native_value(self) -> int | None:
+        ap = self._current_ap()
+        return self._filtered_noise(ap.radio_2_4ghz_noise_dbm if ap is not None else None)
+
+
+class ArubaAp6GhzNoiseFloorSensor(_BaseArubaApNoiseFloorSensor):
+    """6 GHz radio noise floor (`dBm`, 2 dB deadband)."""
+
+    _attr_translation_key = "noise_floor_6ghz"
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        ap: AccessPoint,
+        ap_info: dr.DeviceInfo,
+    ) -> None:
+        super().__init__(coordinator, ap, ap_info, "6ghz_noise_floor", "6ghz_noise_floor")
+
+    @property
+    def native_value(self) -> int | None:
+        ap = self._current_ap()
+        return self._filtered_noise(ap.radio_6ghz_noise_dbm if ap is not None else None)
+
+
+class ArubaApCpuUtilizationSensor(_BaseArubaApSensor):
+    """Access Point CPU utilization percentage (`%`, Tier 1 statistics)."""
+
+    _attr_translation_key = "ap_cpu_utilization"
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        ap: AccessPoint,
+        ap_info: dr.DeviceInfo,
+    ) -> None:
+        super().__init__(coordinator, ap, ap_info, "cpu_utilization", "cpu_utilization")
+
+    @property
+    def native_value(self) -> int | None:
+        ap = self._current_ap()
+        return ap.cpu_utilization if ap is not None else None
+
+
+class ArubaApMemoryFreeSensor(_BaseArubaApSensor):
+    """Access Point free RAM (`MB`, Tier 1 statistics)."""
+
+    _attr_translation_key = "ap_memory_free"
+    _attr_device_class = SensorDeviceClass.DATA_SIZE
+    _attr_native_unit_of_measurement = UnitOfInformation.MEGABYTES
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        ap: AccessPoint,
+        ap_info: dr.DeviceInfo,
+    ) -> None:
+        super().__init__(coordinator, ap, ap_info, "memory_free", "memory_free")
+
+    @property
+    def native_value(self) -> int | None:
+        ap = self._current_ap()
+        return ap.memory_free_mb if ap is not None else None
+
+
+class ArubaApThroughputInSensor(_BaseArubaApSensor):
+    """Per-AP inbound wireless throughput (`Mbit/s`, Tier 1 statistics)."""
+
+    _attr_translation_key = "ap_throughput_in"
+    _attr_device_class = SensorDeviceClass.DATA_RATE
+    _attr_native_unit_of_measurement = UnitOfDataRate.MEGABITS_PER_SECOND
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_suggested_display_precision = 2
+    _unrecorded_attributes = frozenset({"throughput_bps"})
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        ap: AccessPoint,
+        ap_info: dr.DeviceInfo,
+    ) -> None:
+        super().__init__(coordinator, ap, ap_info, "throughput_in", "throughput_in")
+
+    @property
+    def native_value(self) -> float | None:
+        ap = self._current_ap()
+        if ap is None or ap.throughput_in_bps is None:
+            return None
+        return round(ap.throughput_in_bps / 1_000_000, 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        ap = self._current_ap()
+        if ap is None or ap.throughput_in_bps is None:
+            return {}
+        return {"throughput_bps": ap.throughput_in_bps}
+
+
+class ArubaApThroughputOutSensor(_BaseArubaApSensor):
+    """Per-AP outbound wireless throughput (`Mbit/s`, Tier 1 statistics)."""
+
+    _attr_translation_key = "ap_throughput_out"
+    _attr_device_class = SensorDeviceClass.DATA_RATE
+    _attr_native_unit_of_measurement = UnitOfDataRate.MEGABITS_PER_SECOND
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_suggested_display_precision = 2
+    _unrecorded_attributes = frozenset({"throughput_bps"})
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        ap: AccessPoint,
+        ap_info: dr.DeviceInfo,
+    ) -> None:
+        super().__init__(coordinator, ap, ap_info, "throughput_out", "throughput_out")
+
+    @property
+    def native_value(self) -> float | None:
+        ap = self._current_ap()
+        if ap is None or ap.throughput_out_bps is None:
+            return None
+        return round(ap.throughput_out_bps / 1_000_000, 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        ap = self._current_ap()
+        if ap is None or ap.throughput_out_bps is None:
+            return {}
+        return {"throughput_bps": ap.throughput_out_bps}
+
+
+class ArubaApUplinkSpeedSensor(_BaseArubaApSensor):
+    """AP Ethernet uplink negotiated speed (`Mbit/s`, Tier 2 state-change + Tier 3 live attrs)."""
+
+    _attr_translation_key = "ap_uplink_speed"
+    _attr_device_class = SensorDeviceClass.DATA_RATE
+    _attr_native_unit_of_measurement = UnitOfDataRate.MEGABITS_PER_SECOND
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _unrecorded_attributes = frozenset({"uplink_port", "duplex", "rx_crc_errors"})
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        ap: AccessPoint,
+        ap_info: dr.DeviceInfo,
+    ) -> None:
+        super().__init__(coordinator, ap, ap_info, "uplink_speed", "uplink_speed")
+
+    @property
+    def native_value(self) -> int | None:
+        ap = self._current_ap()
+        return ap.uplink_speed_mbps if ap is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        ap = self._current_ap()
+        if ap is None or ap.uplink_speed_mbps is None:
+            return {}
+        return {
+            "uplink_port": ap.uplink_port,
+            "duplex": ap.uplink_duplex,
+            "rx_crc_errors": ap.rx_crc_errors,
+        }
+
+
+class ArubaApRxTotalSensor(_BaseArubaApSensor):
+    """Total received Ethernet traffic on the AP uplink (`GB`, Tier 1 `TOTAL_INCREASING`)."""
+
+    _attr_translation_key = "ap_rx_total"
+    _attr_device_class = SensorDeviceClass.DATA_SIZE
+    _attr_native_unit_of_measurement = UnitOfInformation.GIGABYTES
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_suggested_display_precision = 2
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        ap: AccessPoint,
+        ap_info: dr.DeviceInfo,
+    ) -> None:
+        super().__init__(coordinator, ap, ap_info, "rx_total", "rx_total")
+
+    @property
+    def native_value(self) -> float | None:
+        ap = self._current_ap()
+        if ap is None or ap.rx_bytes is None:
+            return None
+        return round(ap.rx_bytes / 1_000_000_000, 2)
+
+
+class ArubaApTxTotalSensor(_BaseArubaApSensor):
+    """Total transmitted Ethernet traffic on the AP uplink (`GB`, Tier 1 `TOTAL_INCREASING`)."""
+
+    _attr_translation_key = "ap_tx_total"
+    _attr_device_class = SensorDeviceClass.DATA_SIZE
+    _attr_native_unit_of_measurement = UnitOfInformation.GIGABYTES
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_suggested_display_precision = 2
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        ap: AccessPoint,
+        ap_info: dr.DeviceInfo,
+    ) -> None:
+        super().__init__(coordinator, ap, ap_info, "tx_total", "tx_total")
+
+    @property
+    def native_value(self) -> float | None:
+        ap = self._current_ap()
+        if ap is None or ap.tx_bytes is None:
+            return None
+        return round(ap.tx_bytes / 1_000_000_000, 2)
+
+
+class ArubaApInterferingApsSensor(_BaseArubaApSensor):
+    """Neighboring interfering AP count detected by ARM (Tier 2 state-change only)."""
+
+    _attr_translation_key = "ap_interfering_aps"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        ap: AccessPoint,
+        ap_info: dr.DeviceInfo,
+    ) -> None:
+        super().__init__(coordinator, ap, ap_info, "interfering_aps", "interfering_aps")
+
+    @property
+    def native_value(self) -> int | None:
+        ap = self._current_ap()
+        return ap.interfering_aps if ap is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        ap = self._current_ap()
+        if ap is None or ap.rogue_aps is None:
+            return {}
+        return {"rogue_aps": ap.rogue_aps}
 
 
 class ArubaApIpAddressSensor(_BaseArubaApSensor):

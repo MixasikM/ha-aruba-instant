@@ -1,0 +1,2339 @@
+// Copyright 2026 MixasikM (https://github.com/MixasikM/ha-aruba-instant)
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Built-in Lovelace Cards for Aruba Instant / AOS Wi-Fi (Home Assistant 2026.11+)
+ *
+ * Cards registered:
+ *  1. aruba-cluster-card       — Cluster / Site overview, throughput, SSIDs & AP health
+ *  2. aruba-ap-card            — Read-only Access Point RF, CPU/RAM & Ethernet uplink card
+ *  3. aruba-guest-qr-card      — 100% inert hallway-tablet Guest Wi-Fi QR kiosk card
+ *  4. aruba-guest-control-card — Admin Guest Wi-Fi switch, random rotation & custom password
+ */
+
+const DOMAIN = "aruba_instant";
+const UNSAFE_PW_CHARS_RE = /[\r\n"'\\;|?]/;
+
+const I18N = {
+  en: {
+    cluster_card_default: "Aruba Wi-Fi Cluster",
+    guest_qr_default: "Guest Wi-Fi",
+    guest_ctrl_default: "Guest Wi-Fi Control",
+    online: "Online",
+    offline: "Offline",
+    conductor: "Master",
+    clients: "Clients",
+    guests: "Guests",
+    throughput_in: "In",
+    throughput_out: "Out",
+    ssids: "Wireless Networks",
+    access_points: "Access Points",
+    cpu: "CPU",
+    ram_free: "Free RAM",
+    uplink: "Uplink",
+    channel: "Channel",
+    utilization: "Channel utilization",
+    tx_power: "TX",
+    noise_floor: "Noise",
+    interfering: "Neighboring APs",
+    rogue: "Rogue APs",
+    update_available: "Update available",
+    uptime: "Uptime",
+    degraded_uplink: "Degraded Ethernet uplink negotiated",
+    scan_to_connect: "Scan with your phone camera to connect",
+    guest_off_title: "Guest Wi-Fi is turned off",
+    guest_off_sub: "Ask the host to enable Guest Wi-Fi when needed.",
+    network_label: "Network",
+    password_label: "Password",
+    copy: "Copy",
+    copied: "Copied!",
+    wifi_status: "Broadcast",
+    active: "Active",
+    disabled: "Off",
+    toggle_on: "ON",
+    toggle_off: "OFF",
+    rotate_random: "New random password",
+    confirm_rotate: "Confirm rotation?",
+    cancel: "Cancel",
+    rotating: "Updating...",
+    rotated_ok: "Guest Wi-Fi password rotated.",
+    custom_pw_placeholder: "New password (8–63 ASCII chars)",
+    apply_pw: "Save",
+    pw_saved_ok: "Password updated on Aruba.",
+    pw_err_len: "Password must be 8–63 printable ASCII characters.",
+    pw_err_chars: "Avoid quotes, backslash, ; | or ? characters.",
+    write_controls_hint:
+      "Read-only mode: enable 'AP & SSID write controls' in Aruba Instant Options to toggle or rotate Guest Wi-Fi.",
+    non_guest_rotation_hint:
+      "Password rotation is locked for non-guest SSIDs. Enable 'Allow non-guest password rotation' in card settings if this is your guest network.",
+    no_hub_found: "No Aruba Instant hub found in Home Assistant.",
+    no_ap_found: "Select an Aruba Access Point in card settings.",
+    no_qr_found:
+      "No Guest Wi-Fi QR entity found. Ensure a guest SSID exists or select one in Aruba Instant Options.",
+    ed_hub: "Aruba Cluster / Site",
+    ed_ap: "Access Point",
+    ed_qr_entity: "Guest Wi-Fi QR entity",
+    ed_title: "Custom card title (optional)",
+    ed_subtitle: "Custom subtitle (optional)",
+    ed_show_ssids: "Show SSID client breakdown",
+    ed_show_aps: "Show Access Points list",
+    ed_allow_more_info: "Open entity details on click",
+    ed_compact: "Compact layout",
+    ed_show_clients: "Show connected guest counter",
+    ed_show_pw_chip: "Show password badge when enabled in integration options",
+    ed_show_qr_preview: "Show compact QR code preview",
+    ed_allow_non_guest: "Allow non-guest password rotation (for 'employee'-typed guest SSIDs)",
+    ed_auto: "Auto-detect first available",
+  },
+  de: {
+    cluster_card_default: "Aruba WLAN-Cluster",
+    guest_qr_default: "Gast-WLAN",
+    guest_ctrl_default: "Gast-WLAN-Steuerung",
+    online: "Online",
+    offline: "Offline",
+    conductor: "Master",
+    clients: "Clients",
+    guests: "Gäste",
+    throughput_in: "Eingehend",
+    throughput_out: "Ausgehend",
+    ssids: "WLAN-Netzwerke",
+    access_points: "Access Points",
+    cpu: "CPU",
+    ram_free: "Freier RAM",
+    uplink: "Uplink",
+    channel: "Kanal",
+    utilization: "Kanalauslastung",
+    tx_power: "TX",
+    noise_floor: "Rauschen",
+    interfering: "Benachbarte APs",
+    rogue: "Fremde APs",
+    update_available: "Update verfügbar",
+    uptime: "Laufzeit",
+    degraded_uplink: "Gedrosselter Ethernet-Uplink erkannt",
+    scan_to_connect: "Mit der Smartphone-Kamera scannen, um zu verbinden",
+    guest_off_title: "Gast-WLAN ist ausgeschaltet",
+    guest_off_sub: "Bitte den Gastgeber bei Bedarf um Aktivierung bitten.",
+    network_label: "Netzwerk",
+    password_label: "Passwort",
+    copy: "Kopieren",
+    copied: "Kopiert!",
+    wifi_status: "Funknetz",
+    active: "Aktiv",
+    disabled: "Aus",
+    toggle_on: "EIN",
+    toggle_off: "AUS",
+    rotate_random: "Neues Zufallspasswort",
+    confirm_rotate: "Wirklich ändern?",
+    cancel: "Abbrechen",
+    rotating: "Aktualisiere...",
+    rotated_ok: "Gast-WLAN-Passwort wurde neu generiert.",
+    custom_pw_placeholder: "Neues Passwort (8–63 ASCII-Zeichen)",
+    apply_pw: "Speichern",
+    pw_saved_ok: "Passwort auf Aruba gespeichert.",
+    pw_err_len: "Passwort muss 8–63 druckbare ASCII-Zeichen lang sein.",
+    pw_err_chars: "Anführungszeichen, Backslash, ; | oder ? sind nicht erlaubt.",
+    write_controls_hint:
+      "Nur-Lese-Modus: Aktivieren Sie „AP- & SSID-Schreibsteuerung“ in den Aruba-Optionen für Schalter und Passwortrotation.",
+    non_guest_rotation_hint:
+      "Passwortrotation ist für Nicht-Gast-SSIDs gesperrt. Aktivieren Sie „Passwortrotation für Nicht-Gast-SSIDs erlauben“ in den Karteneinstellungen, falls dies Ihr Gastnetz ist.",
+    no_hub_found: "Kein Aruba-Instant-Hub in Home Assistant gefunden.",
+    no_ap_found: "Wählen Sie einen Aruba Access Point in den Karteneinstellungen.",
+    no_qr_found:
+      "Keine Gast-WLAN-QR-Entität gefunden. Stellen Sie sicher, dass eine Gast-SSID existiert oder wählen Sie eine in den Aruba-Instant-Optionen aus.",
+    ed_hub: "Aruba-Cluster / Standort",
+    ed_ap: "Access Point",
+    ed_qr_entity: "Gast-WLAN-QR-Entität",
+    ed_title: "Eigener Kartentitel (optional)",
+    ed_subtitle: "Eigener Untertitel (optional)",
+    ed_show_ssids: "SSID-Übersicht anzeigen",
+    ed_show_aps: "Access-Point-Liste anzeigen",
+    ed_allow_more_info: "Details beim Antippen öffnen",
+    ed_compact: "Kompakte Ansicht",
+    ed_show_clients: "Anzahl verbundener Gäste anzeigen",
+    ed_show_pw_chip: "Passwort-Feld anzeigen (falls in Optionen aktiviert)",
+    ed_show_qr_preview: "Kompakte QR-Vorschau anzeigen",
+    ed_allow_non_guest: "Passwortrotation für Nicht-Gast-SSIDs erlauben (für Gast-SSIDs vom Typ „employee“)",
+    ed_auto: "Automatisch erkennen",
+  },
+  ru: {
+    cluster_card_default: "Кластер Aruba Wi-Fi",
+    guest_qr_default: "Гостевой Wi-Fi",
+    guest_ctrl_default: "Управление гостевым Wi-Fi",
+    online: "В сети",
+    offline: "Не в сети",
+    conductor: "Ведущая",
+    clients: "Клиенты",
+    guests: "Гости",
+    throughput_in: "Входящий",
+    throughput_out: "Исходящий",
+    ssids: "Беспроводные сети",
+    access_points: "Точки доступа",
+    cpu: "CPU",
+    ram_free: "Своб. RAM",
+    uplink: "Аплинк",
+    channel: "Канал",
+    utilization: "Загрузка канала",
+    tx_power: "TX",
+    noise_floor: "Шум",
+    interfering: "Соседние AP",
+    rogue: "Чужие AP",
+    update_available: "Доступно обновление",
+    uptime: "Аптайм",
+    degraded_uplink: "Снижена скорость Ethernet-кабеля",
+    scan_to_connect: "Наведите камеру смартфона, чтобы подключиться",
+    guest_off_title: "Гостевой Wi-Fi сейчас выключен",
+    guest_off_sub: "Обратитесь к хозяевам, чтобы включить гостевую сеть.",
+    network_label: "Сеть",
+    password_label: "Пароль",
+    copy: "Копировать",
+    copied: "Скопировано!",
+    wifi_status: "Вещание",
+    active: "Включён",
+    disabled: "Выключен",
+    toggle_on: "ВКЛ",
+    toggle_off: "ВЫКЛ",
+    rotate_random: "Новый случайный пароль",
+    confirm_rotate: "Сменить пароль?",
+    cancel: "Отмена",
+    rotating: "Обновление...",
+    rotated_ok: "Гостевой пароль успешно обновлён.",
+    custom_pw_placeholder: "Свой пароль (8–63 символа ASCII)",
+    apply_pw: "Сохранить",
+    pw_saved_ok: "Новый пароль сохранён на Aruba.",
+    pw_err_len: "Пароль должен содержать от 8 до 63 печатных ASCII-символов.",
+    pw_err_chars: "Не используйте кавычки, обратный слэш и символы ; | ?",
+    write_controls_hint:
+      "Режим «только чтение»: включите «Управление AP и SSID» в настройках Aruba Instant для тумблера и смены пароля.",
+    non_guest_rotation_hint:
+      "Смена пароля заблокирована для негостевых SSID. Включите «Разрешить смену пароля негостевой сети» в настройках карточки, если это ваша гостевая сеть.",
+    no_hub_found: "Хаб Aruba Instant не найден в Home Assistant.",
+    no_ap_found: "Выберите точку доступа Aruba в настройках карточки.",
+    no_qr_found:
+      "Сущность QR-кода гостевого Wi-Fi не найдена. Убедитесь, что гостевая сеть существует, или выберите SSID в настройках Aruba Instant.",
+    ed_hub: "Кластер / объект Aruba",
+    ed_ap: "Точка доступа",
+    ed_qr_entity: "Сущность QR-кода гостевого Wi-Fi",
+    ed_title: "Свой заголовок карточки (необязательно)",
+    ed_subtitle: "Свой подзаголовок (необязательно)",
+    ed_show_ssids: "Показывать список SSID",
+    ed_show_aps: "Показывать список точек доступа",
+    ed_allow_more_info: "Открывать карточку объекта по нажатию",
+    ed_compact: "Компактный вид",
+    ed_show_clients: "Показывать счётчик подключённых гостей",
+    ed_show_pw_chip: "Показывать плашку пароля (если включено в настройках)",
+    ed_show_qr_preview: "Показывать мини-превью QR-кода",
+    ed_allow_non_guest: "Разрешить смену пароля негостевой сети (для гостевых SSID типа «employee»)",
+    ed_auto: "Автовыбор первого доступного",
+  },
+};
+
+function tr(hass, key) {
+  const raw = (hass?.locale?.language || hass?.language || "en").toLowerCase();
+  const lang = raw.startsWith("ru") ? "ru" : raw.startsWith("de") ? "de" : "en";
+  return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+}
+
+function esc(val) {
+  if (val === null || val === undefined) return "";
+  return String(val)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function isValidState(st) {
+  return Boolean(st && st.state !== "unavailable" && st.state !== "unknown" && st.state !== "");
+}
+
+function numState(st, digits = null) {
+  if (!isValidState(st)) return null;
+  const n = Number(st.state);
+  if (!Number.isFinite(n)) return null;
+  return digits === null ? n : Number(n.toFixed(digits));
+}
+
+function formatUptimeFromIso(isoStr, hass) {
+  if (!isoStr || isoStr === "unavailable" || isoStr === "unknown") return null;
+  const bootMs = Date.parse(isoStr);
+  if (!Number.isFinite(bootMs)) return null;
+  const diffSec = Math.max(0, Math.floor((Date.now() - bootMs) / 1000));
+  const d = Math.floor(diffSec / 86400);
+  const h = Math.floor((diffSec % 86400) / 3600);
+  const m = Math.floor((diffSec % 3600) / 60);
+  const raw = (hass?.locale?.language || hass?.language || "en").toLowerCase();
+  const units = raw.startsWith("ru")
+    ? ["д", "ч", "м"]
+    : raw.startsWith("de")
+      ? ["T", "Std", "Min"]
+      : ["d", "h", "m"];
+  if (d > 0) return `${d}${units[0]} ${h}${units[1]}`;
+  if (h > 0) return `${h}${units[1]} ${m}${units[2]}`;
+  return `${m}${units[2]}`;
+}
+
+function formatSpeedShort(mbps) {
+  if (mbps === null || mbps === undefined) return "—";
+  if (mbps >= 1000) {
+    const g = mbps / 1000;
+    return `${Number.isInteger(g) ? g : g.toFixed(1)}G`;
+  }
+  return `${mbps}M`;
+}
+
+function utilColor(pct) {
+  if (pct === null || pct === undefined) return "var(--primary-color, #03a9f4)";
+  if (pct >= 70) return "var(--error-color, #db4437)";
+  if (pct >= 40) return "var(--warning-color, #ffa600)";
+  return "var(--success-color, #43a047)";
+}
+
+function validatePassphraseClient(pw, hass) {
+  if (typeof pw !== "string" || pw.length < 8 || pw.length > 63) {
+    return tr(hass, "pw_err_len");
+  }
+  for (let i = 0; i < pw.length; i += 1) {
+    const c = pw.charCodeAt(i);
+    if (c < 0x20 || c > 0x7e) return tr(hass, "pw_err_len");
+  }
+  if (UNSAFE_PW_CHARS_RE.test(pw)) {
+    return tr(hass, "pw_err_chars");
+  }
+  return null;
+}
+
+function fireMoreInfo(node, entityId) {
+  if (!entityId) return;
+  const ev = new CustomEvent("hass-more-info", {
+    bubbles: true,
+    composed: true,
+    detail: { entityId },
+  });
+  node.dispatchEvent(ev);
+}
+
+function fireConfigChanged(node, config) {
+  node.dispatchEvent(
+    new CustomEvent("config-changed", {
+      bubbles: true,
+      composed: true,
+      detail: { config },
+    })
+  );
+}
+
+/**
+ * Discover Aruba Hubs, APs, SSIDs, and Guest QR bundles from hass.devices/entities
+ * with automatic fallback to aruba_* entity_id conventions when registries are absent.
+ */
+function discoverArubaTopology(hass) {
+  const states = hass?.states || {};
+  const entitiesReg = hass?.entities || {};
+  const devicesReg = hass?.devices || {};
+
+  const hubs = [];
+  const aps = [];
+  const qrBundles = [];
+
+  const entsByDevice = new Map();
+  for (const [eid, meta] of Object.entries(entitiesReg)) {
+    if (meta?.platform !== DOMAIN || !meta.device_id) continue;
+    if (!entsByDevice.has(meta.device_id)) entsByDevice.set(meta.device_id, []);
+    entsByDevice.get(meta.device_id).push(eid);
+  }
+
+  const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  const pickBySuffix = (eids, domain, suffixes, translationKeys = []) => {
+    if (translationKeys.length > 0) {
+      const byTKey = eids.find(
+        (e) =>
+          e.startsWith(`${domain}.`) &&
+          states[e] &&
+          translationKeys.includes(entitiesReg[e]?.translation_key)
+      );
+      if (byTKey) return byTKey;
+    }
+    for (const suf of suffixes) {
+      const exact = eids.find((e) => e.startsWith(`${domain}.`) && e.endsWith(suf) && states[e]);
+      if (exact) return exact;
+      const colRe = new RegExp(`${escapeRe(suf)}_\\d+$`);
+      const collided = eids.find((e) => e.startsWith(`${domain}.`) && colRe.test(e) && states[e]);
+      if (collided) return collided;
+    }
+    return null;
+  };
+
+  for (const dev of Object.values(devicesReg)) {
+    const idents = Array.isArray(dev?.identifiers) ? dev.identifiers : [];
+    const arubaIdent = idents.find((pair) => Array.isArray(pair) && pair[0] === DOMAIN);
+    if (!arubaIdent) continue;
+    const identVal = String(arubaIdent[1] || "");
+    const devEids = entsByDevice.get(dev.id) || [];
+    const label = (dev.name_by_user || dev.name || identVal).replace(/^Aruba\s+/i, "");
+
+    if (identVal.startsWith("hub_")) {
+      const entryId = identVal.slice(4);
+      const ssidSensors = devEids
+        .filter(
+          (e) =>
+            e.startsWith("sensor.") &&
+            states[e] &&
+            (entitiesReg[e]?.translation_key === "ssid_clients" ||
+              /_ssid_.*_clients(?:_\d+)?$/.test(e))
+        )
+        .map((eid) => {
+          const st = states[eid];
+          const switchCandidate = eid
+            .replace(/^sensor\./, "switch.")
+            .replace(/_clients(_\d+)?$/, "_enabled$1");
+          const switchBase = eid
+            .replace(/^sensor\./, "switch.")
+            .replace(/_clients(?:_\d+)?$/, "_enabled");
+          const switchEid = states[switchCandidate]
+            ? switchCandidate
+            : states[switchBase]
+              ? switchBase
+              : null;
+          const rawName =
+            states[switchEid]?.attributes?.essid ||
+            (st?.attributes?.friendly_name || eid)
+              .replace(/^.*SSID\s+/i, "")
+              .replace(/\s+(clients|Клиенты|Clients).*$/i, "")
+              .trim();
+          return {
+            entity_id: eid,
+            switch_entity_id: switchEid,
+            name: rawName || eid,
+            clients: numState(st, 0) ?? 0,
+            active: switchEid ? states[switchEid].state === "on" : true,
+          };
+        });
+
+      hubs.push({
+        device_id: dev.id,
+        entry_id: entryId,
+        name: dev.name_by_user || dev.name || "Aruba Cluster",
+        short_name: label,
+        sw_version: dev.sw_version || null,
+        model: dev.model || null,
+        total_clients_eid: pickBySuffix(devEids, "sensor", ["_total_clients"], ["total_clients"]),
+        master_ap_eid: pickBySuffix(devEids, "sensor", ["_master_ap"], ["master_ap"]),
+        throughput_in_eid: pickBySuffix(
+          devEids,
+          "sensor",
+          ["_throughput_in"],
+          ["cluster_throughput_in"]
+        ),
+        throughput_out_eid: pickBySuffix(
+          devEids,
+          "sensor",
+          ["_throughput_out"],
+          ["cluster_throughput_out"]
+        ),
+        firmware_eid: pickBySuffix(devEids, "sensor", ["_firmware"], ["cluster_firmware"]),
+        update_eid: pickBySuffix(
+          devEids,
+          "update",
+          ["_firmware"],
+          ["cluster_firmware_update"]
+        ),
+        ssids: ssidSensors,
+      });
+    } else if (identVal.startsWith("ap_")) {
+      aps.push(buildApRecord(dev.id, dev.via_device_id || null, label, dev, devEids, states, pickBySuffix));
+    }
+  }
+
+  // Fallback discovery purely from hass.states if device_registry is unpopulated
+  if (hubs.length === 0) {
+    for (const eid of Object.keys(states)) {
+      const m = /^sensor\.(aruba_.+)_total_clients$/.exec(eid);
+      if (!m) continue;
+      const prefix = m[1];
+      const ssidRe = new RegExp(`^sensor\\.${prefix}_ssid_(.+)_clients$`);
+      const ssids = Object.keys(states)
+        .map((k) => ({ k, match: ssidRe.exec(k) }))
+        .filter((x) => x.match)
+        .map(({ k, match }) => {
+          const sw = `switch.${prefix}_ssid_${match[1]}_enabled`;
+          return {
+            entity_id: k,
+            switch_entity_id: states[sw] ? sw : null,
+            name: states[sw]?.attributes?.essid || match[1].replace(/_/g, " "),
+            clients: numState(states[k], 0) ?? 0,
+            active: states[sw] ? states[sw].state === "on" : true,
+          };
+        });
+      hubs.push({
+        device_id: prefix,
+        entry_id: null,
+        name: (states[eid]?.attributes?.friendly_name || prefix).replace(/\s+Total clients.*$/i, ""),
+        short_name: prefix.replace(/^aruba_/, ""),
+        sw_version: states[`sensor.${prefix}_firmware`]?.state || null,
+        model: null,
+        total_clients_eid: eid,
+        master_ap_eid: states[`sensor.${prefix}_master_ap`] ? `sensor.${prefix}_master_ap` : null,
+        throughput_in_eid: states[`sensor.${prefix}_throughput_in`] ? `sensor.${prefix}_throughput_in` : null,
+        throughput_out_eid: states[`sensor.${prefix}_throughput_out`] ? `sensor.${prefix}_throughput_out` : null,
+        firmware_eid: states[`sensor.${prefix}_firmware`] ? `sensor.${prefix}_firmware` : null,
+        update_eid: states[`update.${prefix}_firmware`] ? `update.${prefix}_firmware` : null,
+        ssids,
+      });
+    }
+  }
+
+  if (aps.length === 0) {
+    for (const eid of Object.keys(states)) {
+      const m = /^binary_sensor\.(aruba_.+)_online$/.exec(eid);
+      if (!m) continue;
+      const p = m[1];
+      const candidateEids = Object.keys(states).filter(
+        (k) =>
+          k.startsWith(`sensor.${p}_`) ||
+          k.startsWith(`binary_sensor.${p}_`)
+      );
+      const st = states[eid];
+      const friendly = (st?.attributes?.friendly_name || p)
+        .replace(/\s+(Online|В сети).*$/i, "")
+        .replace(/^Aruba\s+/i, "");
+      aps.push(
+        buildApRecord(
+          eid,
+          hubs[0]?.device_id || null,
+          friendly,
+          { model: st?.attributes?.model, serial_number: st?.attributes?.serial_number },
+          candidateEids,
+          states,
+          pickBySuffix
+        )
+      );
+    }
+  }
+
+  // Discover all Guest Wi-Fi QR entities (supports _2 collisions, renamed entities, and guest-first ordering)
+  for (const eid of Object.keys(states)) {
+    const regMeta = entitiesReg[eid];
+    const isRegQr =
+      eid.startsWith("image.") &&
+      regMeta?.platform === DOMAIN &&
+      regMeta?.translation_key === "guest_wifi_qr";
+    const slugMatch = /^image\.(aruba_.+)_qr_code(_\d+)?$/.exec(eid);
+    if (!isRegQr && !slugMatch) continue;
+
+    const baseSlug = slugMatch ? slugMatch[1] : null;
+    const numSuf = slugMatch?.[2] || "";
+    const st = states[eid];
+    const devId = regMeta?.device_id || null;
+    const hubEids = devId ? entsByDevice.get(devId) || [] : [];
+
+    const findCompanion = (domain, suf, tKey) => {
+      if (baseSlug) {
+        const c1 = `${domain}.${baseSlug}_${suf}${numSuf}`;
+        if (states[c1]) return c1;
+        const c2 = `${domain}.${baseSlug}_${suf}`;
+        if (states[c2]) return c2;
+      }
+      const targetProf = st?.attributes?.profile_name || st?.attributes?.essid;
+      if (targetProf && hubEids.length > 0) {
+        const hit = hubEids.find(
+          (k) =>
+            k.startsWith(`${domain}.`) &&
+            (!tKey || entitiesReg[k]?.translation_key === tKey) &&
+            (states[k]?.attributes?.profile_name === targetProf ||
+              states[k]?.attributes?.essid === targetProf)
+        );
+        if (hit) return hit;
+      }
+      return null;
+    };
+
+    const swEid = findCompanion("switch", "enabled", "ssid_enabled");
+    const clEid = findCompanion("sensor", "clients", "ssid_clients");
+    const btnEid = findCompanion("button", "regenerate_password", "regenerate_guest_password");
+    const friendlyParen = /\(([^()]+)\)\s*$/.exec(st?.attributes?.friendly_name || "")?.[1] || null;
+    const essid =
+      st?.attributes?.essid ||
+      states[swEid]?.attributes?.essid ||
+      friendlyParen ||
+      (baseSlug ? baseSlug.replace(/^aruba_.*_ssid_/, "").replace(/_/g, " ") : eid);
+    const profileName =
+      st?.attributes?.profile_name ||
+      states[swEid]?.attributes?.profile_name ||
+      essid;
+    const netType =
+      st?.attributes?.network_type ||
+      states[swEid]?.attributes?.network_type ||
+      (btnEid ? "guest" : null);
+    const isGuest = String(netType || "").toLowerCase() === "guest" || Boolean(btnEid);
+    const matchHub = hubs.find((h) => h.device_id === devId) || hubs[0] || null;
+    qrBundles.push({
+      qr_entity_id: eid,
+      switch_entity_id: swEid,
+      clients_entity_id: clEid,
+      regenerate_button_id: btnEid,
+      essid,
+      profile_name: profileName,
+      network_type: netType,
+      is_guest: isGuest,
+      config_entry_id: matchHub?.entry_id || null,
+    });
+  }
+
+  qrBundles.sort(
+    (a, b) => Number(b.is_guest) - Number(a.is_guest) || a.essid.localeCompare(b.essid)
+  );
+  aps.sort((a, b) => Number(b.is_conductor) - Number(a.is_conductor) || a.name.localeCompare(b.name));
+  return { hubs, aps, qrBundles };
+}
+
+function buildApRecord(id, hubDeviceId, label, devMeta, devEids, states, pickBySuffix) {
+  const onlineEid = pickBySuffix(devEids, "binary_sensor", ["_online"], ["ap_online"]);
+  const condEid = pickBySuffix(devEids, "binary_sensor", ["_conductor"], ["ap_conductor"]);
+  const onlineSt = onlineEid ? states[onlineEid] : null;
+  const isOnline = onlineSt ? onlineSt.state === "on" : false;
+  const isCond =
+    (condEid && states[condEid]?.state === "on") ||
+    Boolean(onlineSt?.attributes?.is_conductor);
+
+  const ipEid = pickBySuffix(devEids, "sensor", ["_ip_address"], ["ap_ip_address"]);
+  const clientsEid = pickBySuffix(devEids, "sensor", ["_clients"], ["ap_clients"]);
+  const cpuEid = pickBySuffix(devEids, "sensor", ["_cpu_utilization"], ["ap_cpu_utilization"]);
+  const memEid = pickBySuffix(devEids, "sensor", ["_memory_free"], ["ap_memory_free"]);
+  const upEid = pickBySuffix(devEids, "sensor", ["_uplink_speed"], ["ap_uplink_speed"]);
+  const rxEid = pickBySuffix(devEids, "sensor", ["_rx_total"], ["ap_rx_total"]);
+  const txEid = pickBySuffix(devEids, "sensor", ["_tx_total"], ["ap_tx_total"]);
+  const tpInEid = pickBySuffix(devEids, "sensor", ["_throughput_in"], ["ap_throughput_in"]);
+  const tpOutEid = pickBySuffix(devEids, "sensor", ["_throughput_out"], ["ap_throughput_out"]);
+  const intfEid = pickBySuffix(devEids, "sensor", ["_interfering_aps"], ["ap_interfering_aps"]);
+  const fwEid = pickBySuffix(devEids, "sensor", ["_firmware"], ["ap_firmware"]);
+  const uptimeEid = pickBySuffix(devEids, "sensor", ["_uptime"], ["uptime"]);
+
+  const bandSpec = (labelBand, bandKey, chSuf, utSuf, pwSuf, nfSuf) => {
+    const chE = pickBySuffix(devEids, "sensor", [chSuf], [`channel_${bandKey}`]);
+    const utE = pickBySuffix(devEids, "sensor", [utSuf], [`utilization_${bandKey}`]);
+    const pwE = pickBySuffix(devEids, "sensor", [pwSuf], [`tx_power_${bandKey}`]);
+    const nfE = pickBySuffix(devEids, "sensor", [nfSuf], [`noise_floor_${bandKey}`]);
+    if (!chE && !utE && !pwE && !nfE) return null;
+    const chVal = isValidState(states[chE]) ? states[chE].state : null;
+    const utVal = numState(states[utE], 0);
+    const pwVal = numState(states[pwE], 0);
+    const nfVal = numState(states[nfE], 0);
+    if (chVal === null && utVal === null && pwVal === null && nfVal === null && labelBand === "6 GHz") {
+      return null;
+    }
+    return { band: labelBand, channel: chVal, util: utVal, tx_dbm: pwVal, noise_dbm: nfVal };
+  };
+
+  const radios = [
+    bandSpec("5 GHz", "5ghz", "_5ghz_channel", "_5ghz_utilization", "_5ghz_tx_power", "_5ghz_noise_floor"),
+    bandSpec("2.4 GHz", "2_4ghz", "_2_4ghz_channel", "_2_4ghz_utilization", "_2_4ghz_tx_power", "_2_4ghz_noise_floor"),
+    bandSpec("6 GHz", "6ghz", "_6ghz_channel", "_6ghz_utilization", "_6ghz_tx_power", "_6ghz_noise_floor"),
+  ].filter(Boolean);
+
+  const upSt = upEid ? states[upEid] : null;
+  const upMbps = numState(upSt, 0);
+  const duplex = upSt?.attributes?.duplex || null;
+  const crcErr = upSt?.attributes?.rx_crc_errors ?? null;
+  const degraded =
+    isOnline &&
+    ((upMbps !== null && upMbps > 0 && upMbps < 1000) ||
+      (duplex && String(duplex).toLowerCase() === "half"));
+
+  return {
+    device_id: id,
+    hub_device_id: hubDeviceId,
+    primary_entity_id: onlineEid || clientsEid || ipEid,
+    name: label,
+    online: isOnline,
+    is_conductor: isCond,
+    model: devMeta?.model || onlineSt?.attributes?.model || null,
+    ip: (isValidState(states[ipEid]) && states[ipEid].state) || onlineSt?.attributes?.ip_address || null,
+    firmware: (isValidState(states[fwEid]) && states[fwEid].state) || devMeta?.sw_version || null,
+    uptime_iso: isValidState(states[uptimeEid]) ? states[uptimeEid].state : null,
+    clients: numState(states[clientsEid], 0),
+    cpu: numState(states[cpuEid], 0),
+    mem_mb: numState(states[memEid], 0),
+    uplink_mbps: upMbps,
+    uplink_port: upSt?.attributes?.uplink_port || null,
+    uplink_duplex: duplex,
+    rx_crc_errors: crcErr,
+    uplink_degraded: degraded,
+    rx_gb: numState(states[rxEid], 2),
+    tx_gb: numState(states[txEid], 2),
+    tp_in_mbps: numState(states[tpInEid], 2),
+    tp_out_mbps: numState(states[tpOutEid], 2),
+    interfering_aps: numState(states[intfEid], 0),
+    rogue_aps: states[intfEid]?.attributes?.rogue_aps ?? null,
+    radios,
+  };
+}
+
+const SHARED_STYLES = `
+  :host {
+    display: block;
+  }
+  ha-card {
+    padding: 16px;
+    box-sizing: border-box;
+    color: var(--primary-text-color);
+  }
+  .hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .hdr-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .icon-wrap {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: rgba(24, 188, 242, 0.14);
+    color: var(--primary-color, #18bcf2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .title {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sub {
+    font-size: 12px;
+    color: var(--secondary-text-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--secondary-background-color, rgba(127, 127, 127, 0.12));
+    color: var(--primary-text-color);
+    white-space: nowrap;
+  }
+  .pill.ok {
+    background: rgba(67, 160, 71, 0.16);
+    color: var(--success-color, #43a047);
+  }
+  .pill.warn {
+    background: rgba(255, 166, 0, 0.18);
+    color: var(--warning-color, #e69500);
+  }
+  .pill.err {
+    background: rgba(219, 68, 55, 0.16);
+    color: var(--error-color, #db4437);
+  }
+  .pill.info {
+    background: rgba(24, 188, 242, 0.16);
+    color: var(--primary-color, #18bcf2);
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+    background: currentColor;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .kpi {
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: var(--secondary-background-color, rgba(127, 127, 127, 0.08));
+  }
+  .kpi-label {
+    font-size: 11px;
+    color: var(--secondary-text-color);
+    margin-bottom: 2px;
+  }
+  .kpi-val {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--secondary-text-color);
+    margin-top: 2px;
+  }
+  .sec-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--secondary-text-color);
+    margin: 12px 0 6px;
+  }
+  .bar-track {
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(127, 127, 127, 0.2);
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+  .alert {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 11px;
+    border-radius: 9px;
+    font-size: 12px;
+    margin-bottom: 12px;
+    background: rgba(255, 166, 0, 0.15);
+    color: var(--primary-text-color);
+    border-left: 3px solid var(--warning-color, #ffa600);
+  }
+  .empty {
+    padding: 18px 8px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--secondary-text-color);
+  }
+`;
+
+/* ==========================================================================
+ * 1. ARUBA CLUSTER CARD (custom:aruba-cluster-card)
+ * ========================================================================== */
+class ArubaClusterCard extends HTMLElement {
+  static getConfigElement() {
+    return document.createElement("aruba-cluster-card-editor");
+  }
+
+  static getStubConfig(hass) {
+    const { hubs } = discoverArubaTopology(hass);
+    return {
+      hub_device_id: hubs[0]?.device_id || "",
+      show_ssids: true,
+      show_aps: true,
+      allow_more_info: true,
+    };
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = {};
+    this._hass = null;
+    this._lastSig = "";
+  }
+
+  setConfig(config) {
+    if (!config) throw new Error("Invalid configuration");
+    this._config = {
+      show_ssids: true,
+      show_aps: true,
+      allow_more_info: true,
+      ...config,
+    };
+    this._lastSig = "";
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+  }
+
+  getCardSize() {
+    return 5;
+  }
+
+  getGridOptions() {
+    return { columns: 12, min_columns: 6 };
+  }
+
+  _render() {
+    if (!this._hass || !this.shadowRoot) return;
+    const { hubs, aps } = discoverArubaTopology(this._hass);
+    const hasExplicitHub = Boolean(this._config.hub_device_id);
+    const hub = hasExplicitHub
+      ? hubs.find((h) => h.device_id === this._config.hub_device_id) || null
+      : hubs[0] || null;
+
+    if (!hub) {
+      const emptySig = `empty:${this._hass.language}`;
+      if (this._lastSig === emptySig) return;
+      this._lastSig = emptySig;
+      this.shadowRoot.innerHTML = `<style>${SHARED_STYLES}</style><ha-card><div class="empty">${esc(tr(this._hass, "no_hub_found"))}</div></ha-card>`;
+      return;
+    }
+
+    const states = this._hass.states;
+    const clusterAps = aps.filter(
+      (a) => !a.hub_device_id || a.hub_device_id === hub.device_id
+    );
+    const onlineCount = clusterAps.filter((a) => a.online).length;
+    const totalClients = numState(states[hub.total_clients_eid], 0) ?? 0;
+    const masterAp = isValidState(states[hub.master_ap_eid])
+      ? states[hub.master_ap_eid].state
+      : null;
+    const tpIn = numState(states[hub.throughput_in_eid], 2);
+    const tpOut = numState(states[hub.throughput_out_eid], 2);
+    const fwVer =
+      (isValidState(states[hub.firmware_eid]) && states[hub.firmware_eid].state) ||
+      hub.sw_version ||
+      null;
+    const updOn = hub.update_eid && states[hub.update_eid]?.state === "on";
+
+    const sig = JSON.stringify([
+      this._config,
+      this._hass.language,
+      totalClients,
+      masterAp,
+      tpIn,
+      tpOut,
+      fwVer,
+      updOn,
+      hub.ssids,
+      clusterAps,
+    ]);
+    if (sig === this._lastSig) return;
+    this._lastSig = sig;
+
+    const title = this._config.title || hub.name || tr(this._hass, "cluster_card_default");
+    const subParts = [];
+    if (masterAp) subParts.push(`${tr(this._hass, "conductor")}: ${masterAp}`);
+    if (fwVer) subParts.push(`v${fwVer}`);
+
+    const ssidsHtml =
+      this._config.show_ssids !== false && hub.ssids.length > 0
+        ? `
+          <div class="sec-label">${esc(tr(this._hass, "ssids"))}</div>
+          <div class="chips">
+            ${hub.ssids
+              .map(
+                (s) => `
+                <span class="chip ${s.active ? "" : "muted"}">
+                  <span class="dot" style="color:${s.active ? "var(--success-color,#43a047)" : "var(--secondary-text-color)"}"></span>
+                  <span>${esc(s.name)}</span>
+                  <strong>${esc(s.clients)}</strong>
+                </span>`
+              )
+              .join("")}
+          </div>`
+        : "";
+
+    const apsHtml =
+      this._config.show_aps !== false && clusterAps.length > 0
+        ? `
+          <div class="sec-label">${esc(tr(this._hass, "access_points"))} (${onlineCount}/${clusterAps.length})</div>
+          <div class="ap-list">
+            ${clusterAps
+              .map((ap) => {
+                const rSummary = ap.radios
+                  .filter((r) => r.channel)
+                  .map((r) => `${r.band.replace(" GHz", "G")} ${r.channel}${r.util !== null ? ` (${r.util}%)` : ""}`)
+                  .join(" · ");
+                return `
+                  <div class="ap-row ${this._config.allow_more_info !== false ? "clickable" : ""}" data-eid="${esc(ap.primary_entity_id || "")}">
+                    <div class="ap-main">
+                      <span class="dot" style="color:${ap.online ? "var(--success-color,#43a047)" : "var(--error-color,#db4437)"}"></span>
+                      <div class="ap-text">
+                        <div class="ap-name">
+                          ${esc(ap.name)}
+                          ${ap.is_conductor ? `<span class="pill info">${esc(tr(this._hass, "conductor"))}</span>` : ""}
+                        </div>
+                        <div class="ap-meta">${esc([ap.ip, rSummary].filter(Boolean).join(" · "))}</div>
+                      </div>
+                    </div>
+                    <div class="ap-badges">
+                      ${
+                        ap.uplink_mbps !== null
+                          ? `<span class="pill ${ap.uplink_degraded ? "warn" : "ok"}">${esc(formatSpeedShort(ap.uplink_mbps))}</span>`
+                          : ""
+                      }
+                      ${ap.cpu !== null ? `<span class="pill">${esc(ap.cpu)}% CPU</span>` : ""}
+                      <span class="pill"><ha-icon icon="mdi:account-multiple-outline" style="--mdc-icon-size:13px"></ha-icon>${esc(ap.clients ?? 0)}</span>
+                    </div>
+                  </div>`;
+              })
+              .join("")}
+          </div>`
+        : "";
+
+    this.shadowRoot.innerHTML = `
+      <style>
+        ${SHARED_STYLES}
+        .chips {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 5px 10px;
+          border-radius: 999px;
+          font-size: 12px;
+          background: var(--secondary-background-color, rgba(127, 127, 127, 0.1));
+        }
+        .chip.muted {
+          opacity: 0.55;
+        }
+        .ap-list {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .ap-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 8px 10px;
+          border-radius: 10px;
+          background: var(--secondary-background-color, rgba(127, 127, 127, 0.07));
+        }
+        .ap-row.clickable {
+          cursor: pointer;
+        }
+        .ap-row.clickable:hover {
+          background: rgba(24, 188, 242, 0.09);
+        }
+        .ap-main {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          min-width: 0;
+        }
+        .ap-text {
+          min-width: 0;
+        }
+        .ap-name {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 13px;
+          font-weight: 600;
+        }
+        .ap-meta {
+          font-size: 11px;
+          color: var(--secondary-text-color);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .ap-badges {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+          flex-shrink: 0;
+        }
+      </style>
+      <ha-card>
+        <div class="hdr">
+          <div class="hdr-left">
+            <div class="icon-wrap"><ha-icon icon="mdi:access-point-network"></ha-icon></div>
+            <div style="min-width:0">
+              <div class="title">${esc(title)}</div>
+              <div class="sub">${esc(subParts.join(" · "))}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px">
+            ${updOn ? `<span class="pill warn">${esc(tr(this._hass, "update_available"))}</span>` : ""}
+            <span class="pill ok">${onlineCount}/${clusterAps.length} AP</span>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">${esc(tr(this._hass, "clients"))}</div>
+            <div class="kpi-val">${esc(totalClients)}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">↓ ${esc(tr(this._hass, "throughput_in"))}</div>
+            <div class="kpi-val">${tpIn !== null ? `${esc(tpIn)} Mbit/s` : "—"}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">↑ ${esc(tr(this._hass, "throughput_out"))}</div>
+            <div class="kpi-val">${tpOut !== null ? `${esc(tpOut)} Mbit/s` : "—"}</div>
+          </div>
+        </div>
+
+        ${ssidsHtml}
+        ${apsHtml}
+      </ha-card>
+    `;
+
+    if (this._config.allow_more_info !== false) {
+      this.shadowRoot.querySelectorAll(".ap-row[data-eid]").forEach((row) => {
+        row.addEventListener("click", () => {
+          const eid = row.getAttribute("data-eid");
+          if (eid) fireMoreInfo(this, eid);
+        });
+      });
+    }
+  }
+}
+
+/* ==========================================================================
+ * 2. ARUBA ACCESS POINT CARD (custom:aruba-ap-card) — Strictly Read-Only!
+ * ========================================================================== */
+class ArubaApCard extends HTMLElement {
+  static getConfigElement() {
+    return document.createElement("aruba-ap-card-editor");
+  }
+
+  static getStubConfig(hass) {
+    const { aps } = discoverArubaTopology(hass);
+    return {
+      ap_device_id: aps[0]?.device_id || "",
+      compact: false,
+      allow_more_info: true,
+    };
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = {};
+    this._hass = null;
+    this._lastSig = "";
+  }
+
+  setConfig(config) {
+    if (!config) throw new Error("Invalid configuration");
+    this._config = { compact: false, allow_more_info: true, ...config };
+    this._lastSig = "";
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+  }
+
+  getCardSize() {
+    return this._config.compact ? 3 : 4;
+  }
+
+  getGridOptions() {
+    return { columns: 12, min_columns: 6 };
+  }
+
+  _render() {
+    if (!this._hass || !this.shadowRoot) return;
+    const { aps } = discoverArubaTopology(this._hass);
+    const hasExplicitAp = Boolean(
+      this._config.ap_device_id || this._config.ap_entity || this._config.ap_name
+    );
+    const ap = hasExplicitAp
+      ? aps.find(
+          (a) =>
+            (this._config.ap_device_id && a.device_id === this._config.ap_device_id) ||
+            (this._config.ap_entity && a.primary_entity_id === this._config.ap_entity) ||
+            (this._config.ap_name &&
+              a.name.toLowerCase() === String(this._config.ap_name).toLowerCase())
+        ) || null
+      : aps[0] || null;
+
+    if (!ap) {
+      const emptySig = `empty:${this._hass.language}`;
+      if (this._lastSig === emptySig) return;
+      this._lastSig = emptySig;
+      this.shadowRoot.innerHTML = `<style>${SHARED_STYLES}</style><ha-card><div class="empty">${esc(tr(this._hass, "no_ap_found"))}</div></ha-card>`;
+      return;
+    }
+
+    const uptimeStr = formatUptimeFromIso(ap.uptime_iso, this._hass);
+    const sig = JSON.stringify([this._config, this._hass.language, ap, uptimeStr]);
+    if (sig === this._lastSig) return;
+    this._lastSig = sig;
+
+    const title = this._config.title || `Aruba ${ap.name}`;
+    const subParts = [ap.model, ap.ip, uptimeStr ? `${tr(this._hass, "uptime")}: ${uptimeStr}` : null].filter(Boolean);
+
+    const radiosHtml =
+      ap.radios.length > 0
+        ? `
+          <div class="radio-table">
+            ${ap.radios
+              .map(
+                (r) => `
+                <div class="radio-row">
+                  <div class="r-band">${esc(r.band)}</div>
+                  <div class="r-ch">${esc(tr(this._hass, "channel"))} <strong>${esc(r.channel || "—")}</strong></div>
+                  <div class="r-bar-col">
+                    <div style="display:flex;justify-content:space-between;font-size:11px">
+                      <span>${esc(tr(this._hass, "utilization"))}</span>
+                      <strong>${r.util !== null ? `${esc(r.util)}%` : "—"}</strong>
+                    </div>
+                    <div class="bar-track">
+                      <div class="bar-fill" style="width:${Math.min(100, Math.max(0, r.util ?? 0))}%;background:${utilColor(r.util)}"></div>
+                    </div>
+                  </div>
+                  <div class="r-rf">
+                    <span>${esc(tr(this._hass, "tx_power"))}: <strong>${r.tx_dbm !== null ? `${esc(r.tx_dbm)} dBm` : "—"}</strong></span>
+                    <span>${esc(tr(this._hass, "noise_floor"))}: <strong>${r.noise_dbm !== null ? `${esc(r.noise_dbm)} dBm` : "—"}</strong></span>
+                  </div>
+                </div>`
+              )
+              .join("")}
+          </div>`
+        : "";
+
+    const footerParts = [];
+    if (ap.tp_in_mbps !== null || ap.tp_out_mbps !== null) {
+      footerParts.push(`↓ ${ap.tp_in_mbps ?? 0} / ↑ ${ap.tp_out_mbps ?? 0} Mbit/s`);
+    }
+    if (ap.rx_gb !== null || ap.tx_gb !== null) {
+      footerParts.push(`RX ${ap.rx_gb ?? 0} GB · TX ${ap.tx_gb ?? 0} GB`);
+    }
+    if (ap.interfering_aps !== null) {
+      footerParts.push(
+        `${tr(this._hass, "interfering")}: ${ap.interfering_aps}${
+          ap.rogue_aps ? ` (${tr(this._hass, "rogue")}: ${ap.rogue_aps})` : ""
+        }`
+      );
+    }
+
+    this.shadowRoot.innerHTML = `
+      <style>
+        ${SHARED_STYLES}
+        .hdr.clickable {
+          cursor: pointer;
+        }
+        .radio-table {
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+          margin-top: 4px;
+        }
+        .radio-row {
+          display: grid;
+          grid-template-columns: 62px 78px 1fr auto;
+          align-items: center;
+          gap: 10px;
+          padding: 8px 10px;
+          border-radius: 10px;
+          background: var(--secondary-background-color, rgba(127, 127, 127, 0.07));
+          font-size: 12px;
+        }
+        .r-band {
+          font-weight: 700;
+        }
+        .r-rf {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+          font-size: 11px;
+          color: var(--secondary-text-color);
+          gap: 2px;
+        }
+        .r-rf strong {
+          color: var(--primary-text-color);
+        }
+        .foot {
+          margin-top: 10px;
+          font-size: 11px;
+          color: var(--secondary-text-color);
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          gap: 6px;
+        }
+        @media (max-width: 480px) {
+          .radio-row {
+            grid-template-columns: 58px 1fr;
+          }
+          .r-bar-col, .r-rf {
+            grid-column: 1 / -1;
+            align-items: flex-start;
+          }
+        }
+      </style>
+      <ha-card>
+        <div class="hdr ${this._config.allow_more_info !== false ? "clickable" : ""}" id="ap-hdr">
+          <div class="hdr-left">
+            <div class="icon-wrap"><ha-icon icon="mdi:access-point"></ha-icon></div>
+            <div style="min-width:0">
+              <div class="title">${esc(title)}</div>
+              <div class="sub">${esc(subParts.join(" · "))}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px">
+            ${ap.is_conductor ? `<span class="pill info">${esc(tr(this._hass, "conductor"))}</span>` : ""}
+            <span class="pill ${ap.online ? "ok" : "err"}">
+              <span class="dot"></span>
+              ${esc(tr(this._hass, ap.online ? "online" : "offline"))}
+            </span>
+          </div>
+        </div>
+
+        ${
+          ap.uplink_degraded
+            ? `<div class="alert">
+                 <ha-icon icon="mdi:cable-data" style="--mdc-icon-size:18px;color:var(--warning-color,#ffa600)"></ha-icon>
+                 <span>${esc(tr(this._hass, "degraded_uplink"))}: <strong>${esc(ap.uplink_mbps ?? "—")} Mbit/s (${esc(ap.uplink_duplex || "—")})</strong></span>
+               </div>`
+            : ""
+        }
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">${esc(tr(this._hass, "clients"))}</div>
+            <div class="kpi-val">${esc(ap.clients ?? "—")}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">${esc(tr(this._hass, "cpu"))}</div>
+            <div class="kpi-val">${ap.cpu !== null ? `${esc(ap.cpu)}%` : "—"}</div>
+            ${
+              ap.cpu !== null
+                ? `<div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, ap.cpu)}%;background:${utilColor(ap.cpu)}"></div></div>`
+                : ""
+            }
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">${esc(tr(this._hass, "ram_free"))}</div>
+            <div class="kpi-val">${ap.mem_mb !== null ? `${esc(ap.mem_mb)} MB` : "—"}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">${esc(tr(this._hass, "uplink"))}</div>
+            <div class="kpi-val">${ap.uplink_mbps !== null ? `${esc(ap.uplink_mbps)} Mbit/s` : "—"}</div>
+            <div class="kpi-sub">${esc([ap.uplink_port, ap.uplink_duplex, ap.rx_crc_errors ? `CRC: ${ap.rx_crc_errors}` : null].filter(Boolean).join(" · "))}</div>
+          </div>
+        </div>
+
+        ${this._config.compact ? "" : radiosHtml}
+        ${!this._config.compact && footerParts.length > 0 ? `<div class="foot"><span>${esc(footerParts.join("  •  "))}</span></div>` : ""}
+      </ha-card>
+    `;
+
+    if (this._config.allow_more_info !== false && ap.primary_entity_id) {
+      this.shadowRoot.getElementById("ap-hdr")?.addEventListener("click", () => {
+        fireMoreInfo(this, ap.primary_entity_id);
+      });
+    }
+  }
+}
+
+/* ==========================================================================
+ * 3. ARUBA GUEST WI-FI QR KIOSK CARD (custom:aruba-guest-qr-card)
+ *    100% Inert Wall-Tablet Kiosk Mode: Zero toggles, Zero buttons, Zero popups!
+ * ========================================================================== */
+class ArubaGuestQrCard extends HTMLElement {
+  static getConfigElement() {
+    return document.createElement("aruba-guest-qr-card-editor");
+  }
+
+  static getStubConfig(hass) {
+    const { qrBundles } = discoverArubaTopology(hass);
+    return {
+      entity: qrBundles[0]?.qr_entity_id || "",
+      show_clients: false,
+      show_password_chip: true,
+    };
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = {};
+    this._hass = null;
+    this._lastSig = "";
+  }
+
+  setConfig(config) {
+    if (!config) throw new Error("Invalid configuration");
+    this._config = {
+      show_clients: false,
+      show_password_chip: true,
+      ...config,
+    };
+    this._lastSig = "";
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+  }
+
+  getCardSize() {
+    return 5;
+  }
+
+  getGridOptions() {
+    return { columns: 6, min_columns: 6 };
+  }
+
+  _render() {
+    if (!this._hass || !this.shadowRoot) return;
+    const { qrBundles } = discoverArubaTopology(this._hass);
+    const hasExplicitEntity = Boolean(this._config.entity);
+    const bundle = hasExplicitEntity
+      ? qrBundles.find((b) => b.qr_entity_id === this._config.entity) || null
+      : qrBundles[0] || null;
+
+    const qrEid = hasExplicitEntity ? this._config.entity : bundle?.qr_entity_id || null;
+    const st = qrEid ? this._hass.states[qrEid] : null;
+    if (!st) {
+      const emptySig = `empty:${this._hass.language}`;
+      if (this._lastSig === emptySig) return;
+      this._lastSig = emptySig;
+      this.shadowRoot.innerHTML = `<style>${SHARED_STYLES}</style><ha-card><div class="empty">${esc(tr(this._hass, "no_qr_found"))}</div></ha-card>`;
+      return;
+    }
+
+    const swSt = bundle?.switch_entity_id ? this._hass.states[bundle.switch_entity_id] : null;
+    const switchAllows = swSt ? swSt.state === "on" : true;
+    const active = switchAllows && isValidState(st);
+    const rawPic = String(st.attributes?.entity_picture || "");
+    const safePic = active && rawPic.startsWith("/api/image_proxy/") ? rawPic : "";
+    const essid =
+      st.attributes?.essid ||
+      swSt?.attributes?.essid ||
+      bundle?.essid ||
+      tr(this._hass, "guest_qr_default");
+    const password = active ? st.attributes?.password || null : null;
+    const guestCount =
+      this._config.show_clients && bundle?.clients_entity_id
+        ? numState(this._hass.states[bundle.clients_entity_id], 0)
+        : null;
+
+    const sig = JSON.stringify([
+      this._config,
+      this._hass.language,
+      active,
+      safePic,
+      essid,
+      password,
+      guestCount,
+    ]);
+    if (sig === this._lastSig) return;
+    this._lastSig = sig;
+
+    const title = this._config.title || tr(this._hass, "guest_qr_default");
+    const subtitle = this._config.subtitle || tr(this._hass, "scan_to_connect");
+
+    this.shadowRoot.innerHTML = `
+      <style>
+        ${SHARED_STYLES}
+        ha-card {
+          text-align: center;
+          user-select: none;
+        }
+        .kiosk-wrap {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 10px;
+          padding: 4px 0;
+        }
+        .ssid-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 5px 14px;
+          border-radius: 999px;
+          font-size: 14px;
+          font-weight: 600;
+          background: rgba(24, 188, 242, 0.14);
+          color: var(--primary-color, #18bcf2);
+        }
+        .qr-frame {
+          background: #ffffff;
+          padding: 12px;
+          border-radius: 16px;
+          box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          max-width: 260px;
+        }
+        .qr-frame img {
+          display: block;
+          width: 100%;
+          max-width: 236px;
+          height: auto;
+          pointer-events: none;
+        }
+        .pw-box {
+          padding: 6px 14px;
+          border-radius: 10px;
+          background: var(--secondary-background-color, rgba(127, 127, 127, 0.1));
+          font-size: 13px;
+          user-select: text;
+        }
+        .pw-box code {
+          font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+          font-weight: 700;
+          font-size: 14px;
+        }
+        .off-box {
+          padding: 26px 12px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 8px;
+          color: var(--secondary-text-color);
+        }
+      </style>
+      <ha-card>
+        <div class="kiosk-wrap">
+          <div class="title" style="font-size:18px">${esc(title)}</div>
+          ${
+            active && safePic
+              ? `
+                <div class="ssid-badge">
+                  <ha-icon icon="mdi:wifi" style="--mdc-icon-size:17px"></ha-icon>
+                  <span>${esc(essid)}</span>
+                  ${guestCount !== null ? `<span class="pill" style="margin-left:4px">${esc(guestCount)}</span>` : ""}
+                </div>
+                <div class="qr-frame">
+                  <img src="${esc(safePic)}" alt="${esc(essid)} QR" draggable="false" />
+                </div>
+                <div class="sub" style="white-space:normal">${esc(subtitle)}</div>
+                ${
+                  password && this._config.show_password_chip !== false
+                    ? `<div class="pw-box">${esc(tr(this._hass, "password_label"))}: <code>${esc(password)}</code></div>`
+                    : ""
+                }
+              `
+              : `
+                <div class="off-box">
+                  <ha-icon icon="mdi:wifi-off" style="--mdc-icon-size:40px;opacity:0.55"></ha-icon>
+                  <div style="font-weight:600;color:var(--primary-text-color)">${esc(tr(this._hass, "guest_off_title"))}</div>
+                  <div class="sub" style="white-space:normal">${esc(tr(this._hass, "guest_off_sub"))}</div>
+                </div>
+              `
+          }
+        </div>
+      </ha-card>
+    `;
+  }
+}
+
+/* ==========================================================================
+ * 4. ARUBA GUEST WI-FI CONTROL CARD (custom:aruba-guest-control-card)
+ *    Admin card with persistent <input> DOM so 15s polling never steals focus!
+ * ========================================================================== */
+class ArubaGuestControlCard extends HTMLElement {
+  static getConfigElement() {
+    return document.createElement("aruba-guest-control-card-editor");
+  }
+
+  static getStubConfig(hass) {
+    const { qrBundles } = discoverArubaTopology(hass);
+    return {
+      qr_entity: qrBundles[0]?.qr_entity_id || "",
+      show_qr_preview: true,
+    };
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = { show_qr_preview: true, allow_non_guest: false };
+    this._hass = null;
+    this._skeletonBuilt = false;
+    this._confirmingRotate = false;
+    this._confirmTimer = null;
+    this._busy = false;
+    this._revealInput = false;
+    this._feedback = null;
+    this._lastMainSig = "";
+    this._lastRotateSig = "";
+  }
+
+  disconnectedCallback() {
+    if (this._confirmTimer) {
+      clearTimeout(this._confirmTimer);
+      this._confirmTimer = null;
+    }
+    this._confirmingRotate = false;
+  }
+
+  setConfig(config) {
+    if (!config) throw new Error("Invalid configuration");
+    this._config = { show_qr_preview: true, allow_non_guest: false, ...config };
+    this._lastMainSig = "";
+    this._lastRotateSig = "";
+    this._updateView();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._updateView();
+  }
+
+  getCardSize() {
+    return 4;
+  }
+
+  getGridOptions() {
+    return { columns: 12, min_columns: 6 };
+  }
+
+  _resolveBundle() {
+    const { qrBundles } = discoverArubaTopology(this._hass);
+    const targetQr = this._config.qr_entity || this._config.entity || "";
+    const hasExplicitTarget = Boolean(targetQr || this._config.ssid);
+    if (hasExplicitTarget) {
+      return (
+        qrBundles.find(
+          (b) =>
+            (targetQr && b.qr_entity_id === targetQr) ||
+            (this._config.ssid &&
+              (b.essid === this._config.ssid || b.profile_name === this._config.ssid))
+        ) || null
+      );
+    }
+    return qrBundles[0] || null;
+  }
+
+  _ensureSkeleton() {
+    if (this._skeletonBuilt || !this.shadowRoot) return;
+    this._skeletonBuilt = true;
+    this.shadowRoot.innerHTML = `
+      <style>
+        ${SHARED_STYLES}
+        .top-Area { margin-bottom: 10px; }
+        .ctrl-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 10px 12px;
+          border-radius: 10px;
+          background: var(--secondary-background-color, rgba(127, 127, 127, 0.08));
+          margin-bottom: 10px;
+        }
+        .preview-row {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          margin-bottom: 10px;
+        }
+        .mini-qr {
+          background: #fff;
+          padding: 6px;
+          border-radius: 10px;
+          width: 84px;
+          height: 84px;
+          flex-shrink: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .mini-qr img {
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+        }
+        .btn {
+          border: none;
+          border-radius: 9px;
+          padding: 8px 13px;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          background: rgba(24, 188, 242, 0.16);
+          color: var(--primary-color, #18bcf2);
+        }
+        .btn.primary {
+          background: var(--primary-color, #18bcf2);
+          color: #fff;
+        }
+        .btn.warn {
+          background: var(--warning-color, #ffa600);
+          color: #fff;
+        }
+        .btn:disabled {
+          opacity: 0.45;
+          cursor: not-allowed;
+        }
+        .pw-form {
+          display: flex;
+          gap: 6px;
+          margin-top: 8px;
+        }
+        .pw-input-wrap {
+          position: relative;
+          flex: 1;
+          display: flex;
+          align-items: center;
+        }
+        .pw-input {
+          width: 100%;
+          box-sizing: border-box;
+          padding: 8px 34px 8px 11px;
+          border-radius: 9px;
+          border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.3));
+          background: var(--card-background-color, transparent);
+          color: var(--primary-text-color);
+          font-size: 13px;
+        }
+        .eye-btn {
+          position: absolute;
+          right: 6px;
+          background: none;
+          border: none;
+          color: var(--secondary-text-color);
+          cursor: pointer;
+          padding: 4px;
+          display: flex;
+        }
+        .toggle-btn {
+          min-width: 74px;
+        }
+        .msg {
+          margin-top: 8px;
+          padding: 7px 10px;
+          border-radius: 8px;
+          font-size: 12px;
+        }
+        .msg.ok {
+          background: rgba(67, 160, 71, 0.16);
+          color: var(--success-color, #43a047);
+        }
+        .msg.err {
+          background: rgba(219, 68, 55, 0.16);
+          color: var(--error-color, #db4437);
+        }
+      </style>
+      <ha-card>
+        <div id="slot-main"></div>
+        <div id="slot-controls">
+          <div style="display:flex;flex-wrap:wrap;gap:6px" id="slot-rotate"></div>
+          <form class="pw-form" id="pw-form">
+            <div class="pw-input-wrap">
+              <input class="pw-input" id="pw-input" type="password" minlength="8" maxlength="63" autocomplete="off" />
+              <button class="eye-btn" id="eye-btn" type="button" aria-label="Toggle visibility">
+                <ha-icon id="eye-icon" icon="mdi:eye-outline" style="--mdc-icon-size:17px"></ha-icon>
+              </button>
+            </div>
+            <button class="btn primary" id="pw-save" type="submit"></button>
+          </form>
+        </div>
+        <div id="slot-feedback"></div>
+      </ha-card>
+    `;
+
+    const eyeBtn = this.shadowRoot.getElementById("eye-btn");
+    const pwInput = this.shadowRoot.getElementById("pw-input");
+    const eyeIcon = this.shadowRoot.getElementById("eye-icon");
+    eyeBtn?.addEventListener("click", () => {
+      this._revealInput = !this._revealInput;
+      if (pwInput) pwInput.type = this._revealInput ? "text" : "password";
+      if (eyeIcon) eyeIcon.setAttribute("icon", this._revealInput ? "mdi:eye-off-outline" : "mdi:eye-outline");
+    });
+
+    this.shadowRoot.getElementById("pw-form")?.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      await this._handleSaveCustomPassword();
+    });
+  }
+
+  _setFeedback(kind, text) {
+    this._feedback = text ? { kind, text } : null;
+    this._renderFeedback();
+  }
+
+  _renderFeedback() {
+    const el = this.shadowRoot?.getElementById("slot-feedback");
+    if (!el) return;
+    if (!this._feedback) {
+      el.innerHTML = "";
+      return;
+    }
+    el.innerHTML = `<div class="msg ${this._feedback.kind === "err" ? "err" : "ok"}">${esc(this._feedback.text)}</div>`;
+  }
+
+  async _handleToggleSsid(switchEid, turnOn) {
+    if (!this._hass || !switchEid || this._busy) return;
+    this._busy = true;
+    this._setFeedback(null, "");
+    this._updateView();
+    try {
+      await this._hass.callService("switch", turnOn ? "turn_on" : "turn_off", {
+        entity_id: switchEid,
+      });
+    } catch (err) {
+      this._setFeedback("err", err?.message || String(err));
+    } finally {
+      this._busy = false;
+      this._updateView();
+    }
+  }
+
+  async _handleRotateRandom(bundle) {
+    if (!this._hass || !bundle || this._busy) return;
+    if (!this._confirmingRotate) {
+      this._confirmingRotate = true;
+      if (this._confirmTimer) clearTimeout(this._confirmTimer);
+      this._confirmTimer = setTimeout(() => {
+        this._confirmingRotate = false;
+        this._updateView();
+      }, 4500);
+      this._updateView();
+      return;
+    }
+
+    if (this._confirmTimer) clearTimeout(this._confirmTimer);
+    this._confirmingRotate = false;
+    this._busy = true;
+    this._updateView();
+    try {
+      if (bundle.regenerate_button_id && this._hass.states[bundle.regenerate_button_id]) {
+        await this._hass.callService("button", "press", {
+          entity_id: bundle.regenerate_button_id,
+        });
+      } else {
+        const payload = { ssid: bundle.profile_name || bundle.essid };
+        if (bundle.config_entry_id) payload.config_entry_id = bundle.config_entry_id;
+        if (this._config.allow_non_guest === true) payload.allow_non_guest = true;
+        await this._hass.callService(DOMAIN, "set_ssid_password", payload);
+      }
+      this._setFeedback("ok", tr(this._hass, "rotated_ok"));
+    } catch (err) {
+      this._setFeedback("err", err?.message || String(err));
+    } finally {
+      this._busy = false;
+      this._updateView();
+    }
+  }
+
+  async _handleSaveCustomPassword() {
+    const bundle = this._resolveBundle();
+    const pwInput = this.shadowRoot?.getElementById("pw-input");
+    if (!this._hass || !bundle || !pwInput || this._busy) return;
+    const rawPw = pwInput.value;
+    const validationErr = validatePassphraseClient(rawPw, this._hass);
+    if (validationErr) {
+      this._setFeedback("err", validationErr);
+      return;
+    }
+
+    this._busy = true;
+    this._updateView();
+    try {
+      const payload = {
+        ssid: bundle.profile_name || bundle.essid,
+        password: rawPw,
+      };
+      if (bundle.config_entry_id) payload.config_entry_id = bundle.config_entry_id;
+      if (this._config.allow_non_guest === true) payload.allow_non_guest = true;
+      await this._hass.callService(DOMAIN, "set_ssid_password", payload);
+      pwInput.value = "";
+      this._setFeedback("ok", tr(this._hass, "pw_saved_ok"));
+    } catch (err) {
+      this._setFeedback("err", err?.message || String(err));
+    } finally {
+      this._busy = false;
+      this._updateView();
+    }
+  }
+
+  _updateView() {
+    if (!this._hass || !this.shadowRoot) return;
+    this._ensureSkeleton();
+
+    const mainSlot = this.shadowRoot.getElementById("slot-main");
+    const ctrlWrap = this.shadowRoot.getElementById("slot-controls");
+    const rotateSlot = this.shadowRoot.getElementById("slot-rotate");
+    const pwInput = this.shadowRoot.getElementById("pw-input");
+    const pwSave = this.shadowRoot.getElementById("pw-save");
+    if (!mainSlot || !ctrlWrap || !rotateSlot || !pwInput || !pwSave) return;
+
+    const bundle = this._resolveBundle();
+    if (!bundle) {
+      const emptySig = `empty:${this._hass.language}`;
+      if (this._lastMainSig !== emptySig) {
+        this._lastMainSig = emptySig;
+        mainSlot.innerHTML = `<div class="empty">${esc(tr(this._hass, "no_qr_found"))}</div>`;
+      }
+      ctrlWrap.style.display = "none";
+      return;
+    }
+
+    const states = this._hass.states;
+    const qrSt = states[bundle.qr_entity_id];
+    const swEid = this._config.switch_entity || bundle.switch_entity_id;
+    const clEid = this._config.clients_entity || bundle.clients_entity_id;
+    const swSt = swEid ? states[swEid] : null;
+    const hasWriteControls = Boolean(swSt || bundle.regenerate_button_id);
+    const netType =
+      swSt?.attributes?.network_type ||
+      qrSt?.attributes?.network_type ||
+      bundle.network_type ||
+      (bundle.regenerate_button_id ? "guest" : null);
+    const isGuestNetwork =
+      bundle.is_guest || String(netType || "").toLowerCase() === "guest";
+    const canRotatePassword =
+      hasWriteControls && (isGuestNetwork || this._config.allow_non_guest === true);
+
+    const qrReady = isValidState(qrSt);
+    const isBroadcastOn = swSt ? swSt.state === "on" : qrReady;
+    const guestClients = clEid ? numState(states[clEid], 0) ?? 0 : 0;
+    const rawPic = String(qrSt?.attributes?.entity_picture || "");
+    const safePic =
+      isBroadcastOn && qrReady && rawPic.startsWith("/api/image_proxy/") ? rawPic : "";
+    const curPw = isBroadcastOn && qrReady ? qrSt?.attributes?.password || null : null;
+    const title = this._config.title || `${tr(this._hass, "guest_ctrl_default")} (${bundle.essid})`;
+
+    const mainSig = JSON.stringify([
+      this._config,
+      this._hass.language,
+      this._busy,
+      bundle.qr_entity_id,
+      bundle.essid,
+      swEid,
+      Boolean(swSt),
+      netType,
+      hasWriteControls,
+      canRotatePassword,
+      isBroadcastOn,
+      guestClients,
+      safePic,
+      curPw,
+      title,
+    ]);
+    if (mainSig !== this._lastMainSig) {
+      this._lastMainSig = mainSig;
+      mainSlot.innerHTML = `
+        <div class="hdr">
+          <div class="hdr-left">
+            <div class="icon-wrap"><ha-icon icon="mdi:wifi-cog"></ha-icon></div>
+            <div style="min-width:0">
+              <div class="title">${esc(title)}</div>
+              <div class="sub">${esc(bundle.essid)} · ${esc(tr(this._hass, "guests"))}: <strong>${esc(guestClients)}</strong></div>
+            </div>
+          </div>
+          <span class="pill ${isBroadcastOn ? "ok" : "err"}">
+            <span class="dot"></span>
+            ${esc(tr(this._hass, isBroadcastOn ? "active" : "disabled"))}
+          </span>
+        </div>
+
+        ${
+          swSt
+            ? `<div class="ctrl-row">
+                 <div>
+                   <div style="font-size:13px;font-weight:600">${esc(tr(this._hass, "wifi_status"))}: ${esc(bundle.essid)}</div>
+                   <div class="sub">${esc(netType || "guest")}</div>
+                 </div>
+                 <button class="btn toggle-btn ${isBroadcastOn ? "primary" : ""}" id="toggle-ssid-btn" type="button" ${this._busy ? "disabled" : ""}>
+                   ${esc(tr(this._hass, isBroadcastOn ? "toggle_on" : "toggle_off"))}
+                 </button>
+               </div>`
+            : ""
+        }
+
+        ${
+          this._config.show_qr_preview !== false && safePic
+            ? `<div class="preview-row">
+                 <div class="mini-qr"><img src="${esc(safePic)}" alt="QR" draggable="false" /></div>
+                 <div style="min-width:0;flex:1">
+                   <div style="font-size:12px;color:var(--secondary-text-color)">${esc(tr(this._hass, "network_label"))}: <strong style="color:var(--primary-text-color)">${esc(bundle.essid)}</strong></div>
+                   ${
+                     curPw
+                       ? `<div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                            <code style="font-size:13px;font-weight:700">${esc(curPw)}</code>
+                            <button class="btn" id="copy-pw-btn" type="button" style="padding:4px 9px;font-size:11px">${esc(tr(this._hass, "copy"))}</button>
+                          </div>`
+                       : ""
+                   }
+                 </div>
+               </div>`
+            : ""
+        }
+
+        ${!hasWriteControls ? `<div class="alert">${esc(tr(this._hass, "write_controls_hint"))}</div>` : ""}
+        ${hasWriteControls && !canRotatePassword ? `<div class="alert">${esc(tr(this._hass, "non_guest_rotation_hint"))}</div>` : ""}
+      `;
+
+      mainSlot.querySelector("#toggle-ssid-btn")?.addEventListener("click", () => {
+        this._handleToggleSsid(swEid, !isBroadcastOn);
+      });
+      mainSlot.querySelector("#copy-pw-btn")?.addEventListener("click", async (ev) => {
+        if (!curPw || !navigator.clipboard) return;
+        try {
+          await navigator.clipboard.writeText(curPw);
+          ev.currentTarget.textContent = tr(this._hass, "copied");
+        } catch (_e) {
+          // Clipboard API may be unavailable on insecure HTTP contexts
+        }
+      });
+    }
+
+    ctrlWrap.style.display = canRotatePassword ? "block" : "none";
+    if (canRotatePassword) {
+      const rotateSig = JSON.stringify([
+        this._hass.language,
+        this._confirmingRotate,
+        this._busy,
+        bundle.qr_entity_id,
+      ]);
+      if (rotateSig !== this._lastRotateSig) {
+        this._lastRotateSig = rotateSig;
+        rotateSlot.innerHTML = this._confirmingRotate
+          ? `
+            <button class="btn warn" id="rot-btn" type="button" ${this._busy ? "disabled" : ""}>
+              <ha-icon icon="mdi:check" style="--mdc-icon-size:15px"></ha-icon>
+              ${esc(tr(this._hass, "confirm_rotate"))}
+            </button>
+            <button class="btn" id="rot-cancel" type="button">${esc(tr(this._hass, "cancel"))}</button>
+          `
+          : `
+            <button class="btn" id="rot-btn" type="button" ${this._busy ? "disabled" : ""}>
+              <ha-icon icon="mdi:autorenew" style="--mdc-icon-size:15px"></ha-icon>
+              ${esc(tr(this._hass, this._busy ? "rotating" : "rotate_random"))}
+            </button>
+          `;
+
+        rotateSlot.querySelector("#rot-btn")?.addEventListener("click", () => {
+          this._handleRotateRandom(this._resolveBundle());
+        });
+        rotateSlot.querySelector("#rot-cancel")?.addEventListener("click", () => {
+          this._confirmingRotate = false;
+          this._updateView();
+        });
+      }
+
+      pwInput.placeholder = tr(this._hass, "custom_pw_placeholder");
+      pwInput.disabled = this._busy;
+      pwSave.textContent = tr(this._hass, "apply_pw");
+      pwSave.disabled = this._busy;
+    }
+    this._renderFeedback();
+  }
+}
+
+/* ==========================================================================
+ * VISUAL CARD EDITORS FOR LOVELACE UI PICKER
+ * ========================================================================== */
+const EDITOR_STYLES = `
+  .ed-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 8px 0;
+    color: var(--primary-text-color);
+  }
+  label.field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  select, input[type="text"] {
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.35));
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+    font-size: 13px;
+  }
+  label.chk {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+`;
+
+class _BaseArubaCardEditor extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = {};
+    this._hass = null;
+    this._renderedOnce = false;
+  }
+
+  setConfig(config) {
+    const next = { ...config };
+    if (this._renderedOnce && JSON.stringify(next) === JSON.stringify(this._config)) {
+      return;
+    }
+    this._config = next;
+    this._render();
+    if (this._hass) this._renderedOnce = true;
+  }
+
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    if (first) {
+      this._render();
+      this._renderedOnce = true;
+    }
+  }
+
+  _update(key, val) {
+    const next = { ...this._config };
+    if (val === "" || val === undefined) {
+      delete next[key];
+    } else {
+      next[key] = val;
+    }
+    this._config = next;
+    fireConfigChanged(this, next);
+  }
+}
+
+class ArubaClusterCardEditor extends _BaseArubaCardEditor {
+  _render() {
+    if (!this._hass || !this.shadowRoot) return;
+    const { hubs } = discoverArubaTopology(this._hass);
+    this.shadowRoot.innerHTML = `
+      <style>${EDITOR_STYLES}</style>
+      <div class="ed-wrap">
+        <label class="field">
+          <span>${esc(tr(this._hass, "ed_hub"))}</span>
+          <select id="f-hub">
+            <option value="">${esc(tr(this._hass, "ed_auto"))}</option>
+            ${hubs
+              .map(
+                (h) =>
+                  `<option value="${esc(h.device_id)}" ${this._config.hub_device_id === h.device_id ? "selected" : ""}>${esc(h.name)}</option>`
+              )
+              .join("")}
+          </select>
+        </label>
+        <label class="field">
+          <span>${esc(tr(this._hass, "ed_title"))}</span>
+          <input id="f-title" type="text" value="${esc(this._config.title || "")}" />
+        </label>
+        <label class="chk">
+          <input id="f-ssids" type="checkbox" ${this._config.show_ssids !== false ? "checked" : ""} />
+          <span>${esc(tr(this._hass, "ed_show_ssids"))}</span>
+        </label>
+        <label class="chk">
+          <input id="f-aps" type="checkbox" ${this._config.show_aps !== false ? "checked" : ""} />
+          <span>${esc(tr(this._hass, "ed_show_aps"))}</span>
+        </label>
+        <label class="chk">
+          <input id="f-more" type="checkbox" ${this._config.allow_more_info !== false ? "checked" : ""} />
+          <span>${esc(tr(this._hass, "ed_allow_more_info"))}</span>
+        </label>
+      </div>
+    `;
+    this.shadowRoot.getElementById("f-hub")?.addEventListener("change", (e) => this._update("hub_device_id", e.target.value));
+    this.shadowRoot.getElementById("f-title")?.addEventListener("input", (e) => this._update("title", e.target.value));
+    this.shadowRoot.getElementById("f-ssids")?.addEventListener("change", (e) => this._update("show_ssids", e.target.checked));
+    this.shadowRoot.getElementById("f-aps")?.addEventListener("change", (e) => this._update("show_aps", e.target.checked));
+    this.shadowRoot.getElementById("f-more")?.addEventListener("change", (e) => this._update("allow_more_info", e.target.checked));
+  }
+}
+
+class ArubaApCardEditor extends _BaseArubaCardEditor {
+  _render() {
+    if (!this._hass || !this.shadowRoot) return;
+    const { aps } = discoverArubaTopology(this._hass);
+    this.shadowRoot.innerHTML = `
+      <style>${EDITOR_STYLES}</style>
+      <div class="ed-wrap">
+        <label class="field">
+          <span>${esc(tr(this._hass, "ed_ap"))}</span>
+          <select id="f-ap">
+            <option value="">${esc(tr(this._hass, "ed_auto"))}</option>
+            ${aps
+              .map(
+                (a) =>
+                  `<option value="${esc(a.device_id)}" ${this._config.ap_device_id === a.device_id ? "selected" : ""}>Aruba ${esc(a.name)} (${esc(a.ip || a.model || "")})</option>`
+              )
+              .join("")}
+          </select>
+        </label>
+        <label class="field">
+          <span>${esc(tr(this._hass, "ed_title"))}</span>
+          <input id="f-title" type="text" value="${esc(this._config.title || "")}" />
+        </label>
+        <label class="chk">
+          <input id="f-compact" type="checkbox" ${this._config.compact ? "checked" : ""} />
+          <span>${esc(tr(this._hass, "ed_compact"))}</span>
+        </label>
+        <label class="chk">
+          <input id="f-more" type="checkbox" ${this._config.allow_more_info !== false ? "checked" : ""} />
+          <span>${esc(tr(this._hass, "ed_allow_more_info"))}</span>
+        </label>
+      </div>
+    `;
+    this.shadowRoot.getElementById("f-ap")?.addEventListener("change", (e) => this._update("ap_device_id", e.target.value));
+    this.shadowRoot.getElementById("f-title")?.addEventListener("input", (e) => this._update("title", e.target.value));
+    this.shadowRoot.getElementById("f-compact")?.addEventListener("change", (e) => this._update("compact", e.target.checked));
+    this.shadowRoot.getElementById("f-more")?.addEventListener("change", (e) => this._update("allow_more_info", e.target.checked));
+  }
+}
+
+class ArubaGuestQrCardEditor extends _BaseArubaCardEditor {
+  _render() {
+    if (!this._hass || !this.shadowRoot) return;
+    const { qrBundles } = discoverArubaTopology(this._hass);
+    this.shadowRoot.innerHTML = `
+      <style>${EDITOR_STYLES}</style>
+      <div class="ed-wrap">
+        <label class="field">
+          <span>${esc(tr(this._hass, "ed_qr_entity"))}</span>
+          <select id="f-ent">
+            <option value="">${esc(tr(this._hass, "ed_auto"))}</option>
+            ${qrBundles
+              .map(
+                (b) =>
+                  `<option value="${esc(b.qr_entity_id)}" ${this._config.entity === b.qr_entity_id ? "selected" : ""}>${esc(b.essid)} (${esc(b.qr_entity_id)})</option>`
+              )
+              .join("")}
+          </select>
+        </label>
+        <label class="field">
+          <span>${esc(tr(this._hass, "ed_title"))}</span>
+          <input id="f-title" type="text" value="${esc(this._config.title || "")}" />
+        </label>
+        <label class="field">
+          <span>${esc(tr(this._hass, "ed_subtitle"))}</span>
+          <input id="f-sub" type="text" value="${esc(this._config.subtitle || "")}" />
+        </label>
+        <label class="chk">
+          <input id="f-cl" type="checkbox" ${this._config.show_clients ? "checked" : ""} />
+          <span>${esc(tr(this._hass, "ed_show_clients"))}</span>
+        </label>
+        <label class="chk">
+          <input id="f-pw" type="checkbox" ${this._config.show_password_chip !== false ? "checked" : ""} />
+          <span>${esc(tr(this._hass, "ed_show_pw_chip"))}</span>
+        </label>
+      </div>
+    `;
+    this.shadowRoot.getElementById("f-ent")?.addEventListener("change", (e) => this._update("entity", e.target.value));
+    this.shadowRoot.getElementById("f-title")?.addEventListener("input", (e) => this._update("title", e.target.value));
+    this.shadowRoot.getElementById("f-sub")?.addEventListener("input", (e) => this._update("subtitle", e.target.value));
+    this.shadowRoot.getElementById("f-cl")?.addEventListener("change", (e) => this._update("show_clients", e.target.checked));
+    this.shadowRoot.getElementById("f-pw")?.addEventListener("change", (e) => this._update("show_password_chip", e.target.checked));
+  }
+}
+
+class ArubaGuestControlCardEditor extends _BaseArubaCardEditor {
+  _render() {
+    if (!this._hass || !this.shadowRoot) return;
+    const { qrBundles } = discoverArubaTopology(this._hass);
+    const curTarget = this._config.qr_entity || this._config.entity || "";
+    this.shadowRoot.innerHTML = `
+      <style>${EDITOR_STYLES}</style>
+      <div class="ed-wrap">
+        <label class="field">
+          <span>${esc(tr(this._hass, "ed_qr_entity"))}</span>
+          <select id="f-qr">
+            <option value="">${esc(tr(this._hass, "ed_auto"))}</option>
+            ${qrBundles
+              .map(
+                (b) =>
+                  `<option value="${esc(b.qr_entity_id)}" ${curTarget === b.qr_entity_id ? "selected" : ""}>${esc(b.essid)} (${esc(b.qr_entity_id)})</option>`
+              )
+              .join("")}
+          </select>
+        </label>
+        <label class="field">
+          <span>${esc(tr(this._hass, "ed_title"))}</span>
+          <input id="f-title" type="text" value="${esc(this._config.title || "")}" />
+        </label>
+        <label class="chk">
+          <input id="f-prev" type="checkbox" ${this._config.show_qr_preview !== false ? "checked" : ""} />
+          <span>${esc(tr(this._hass, "ed_show_qr_preview"))}</span>
+        </label>
+        <label class="chk">
+          <input id="f-non-guest" type="checkbox" ${this._config.allow_non_guest ? "checked" : ""} />
+          <span>${esc(tr(this._hass, "ed_allow_non_guest"))}</span>
+        </label>
+      </div>
+    `;
+    this.shadowRoot.getElementById("f-qr")?.addEventListener("change", (e) => {
+      const next = { ...this._config };
+      delete next.entity;
+      if (!e.target.value) delete next.qr_entity;
+      else next.qr_entity = e.target.value;
+      this._config = next;
+      fireConfigChanged(this, next);
+    });
+    this.shadowRoot.getElementById("f-title")?.addEventListener("input", (e) => this._update("title", e.target.value));
+    this.shadowRoot.getElementById("f-prev")?.addEventListener("change", (e) => this._update("show_qr_preview", e.target.checked));
+    this.shadowRoot.getElementById("f-non-guest")?.addEventListener("change", (e) => this._update("allow_non_guest", e.target.checked));
+  }
+}
+
+function defineOnce(tag, cls) {
+  if (!customElements.get(tag)) {
+    customElements.define(tag, cls);
+  }
+}
+
+defineOnce("aruba-cluster-card", ArubaClusterCard);
+defineOnce("aruba-cluster-card-editor", ArubaClusterCardEditor);
+defineOnce("aruba-ap-card", ArubaApCard);
+defineOnce("aruba-ap-card-editor", ArubaApCardEditor);
+defineOnce("aruba-guest-qr-card", ArubaGuestQrCard);
+defineOnce("aruba-guest-qr-card-editor", ArubaGuestQrCardEditor);
+defineOnce("aruba-guest-control-card", ArubaGuestControlCard);
+defineOnce("aruba-guest-control-card-editor", ArubaGuestControlCardEditor);
+
+window.customCards = window.customCards || [];
+const CARD_CATALOG = [
+  {
+    type: "aruba-cluster-card",
+    name: "Aruba Cluster Card",
+    description: "Cluster / Site Wi-Fi overview, live throughput, SSID client counts, and Access Point status.",
+    preview: true,
+    documentationURL: "https://github.com/MixasikM/ha-aruba-instant",
+  },
+  {
+    type: "aruba-ap-card",
+    name: "Aruba Access Point Card",
+    description: "Read-only Access Point RF telemetry (2.4/5/6 GHz channels, airtime, TX power, noise floor), CPU, RAM, and Ethernet uplink.",
+    preview: true,
+    documentationURL: "https://github.com/MixasikM/ha-aruba-instant",
+  },
+  {
+    type: "aruba-guest-qr-card",
+    name: "Aruba Guest Wi-Fi QR Card",
+    description: "Hallway-tablet safe kiosk card displaying a scannable Guest Wi-Fi QR code with zero toggles or popups.",
+    preview: true,
+    documentationURL: "https://github.com/MixasikM/ha-aruba-instant",
+  },
+  {
+    type: "aruba-guest-control-card",
+    name: "Aruba Guest Wi-Fi Control Card",
+    description: "Admin Guest Wi-Fi broadcast toggle, connected guest counter, 1-click random password rotation, and custom password form.",
+    preview: true,
+    documentationURL: "https://github.com/MixasikM/ha-aruba-instant",
+  },
+];
+
+for (const entry of CARD_CATALOG) {
+  if (!window.customCards.some((c) => c && c.type === entry.type)) {
+    window.customCards.push(entry);
+  }
+}

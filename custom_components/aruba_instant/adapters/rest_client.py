@@ -20,13 +20,26 @@ from urllib.parse import urlparse
 
 import aiohttp
 
-from ..engine.models import ClusterSnapshot, FirmwareCheckResult, FirmwareImageInfo
+from ..engine.models import (
+    ApHardwareStats,
+    ClusterSnapshot,
+    ClusterTrafficStats,
+    FirmwareCheckResult,
+    FirmwareImageInfo,
+    SsidSecurityConfig,
+)
 from ..engine.parsers import (
     build_firmware_info,
     build_snapshot,
+    parse_ap_stats,
+    parse_cpu_memory,
+    parse_global_stats,
     parse_image_check_xml,
+    parse_interface_counters,
+    parse_ssid_security_configs,
     parse_summary,
 )
+from ..engine.qr import validate_wpa_passphrase
 from ..ports.cluster_client import (
     ArubaAuthError,
     ArubaClientError,
@@ -593,12 +606,19 @@ class ArubaRestClient(BaseArubaClusterClient):
         self._resolved_ip = self.host if _is_ip_literal(self.host) else None
         raise last_exc
 
-    async def _show_cmd(self, cmd: str, retry_on_expired: bool = True) -> str:
+    async def _show_cmd(
+        self,
+        cmd: str,
+        retry_on_expired: bool = True,
+        *,
+        iap_ip_override: str | None = None,
+    ) -> str:
         """Execute a read-only CLI command via `/rest/show-cmd`."""
         if not self._sid:
             await self._login()
 
-        iap_ip = await self._resolve_iap_ip()
+        override_clean = (iap_ip_override or "").strip()
+        iap_ip = override_clean or await self._resolve_iap_ip()
         url = f"{self._base_url}/rest/show-cmd"
         params = {
             "iap_ip_addr": iap_ip,
@@ -624,7 +644,11 @@ class ArubaRestClient(BaseArubaClusterClient):
                         self._clear_session_state()
                         if self._known_peer_ips or _is_usable_cluster_ip(self._active_host):
                             await self._login()
-                            return await self._show_cmd(cmd, retry_on_expired=False)
+                            return await self._show_cmd(
+                                cmd,
+                                retry_on_expired=False,
+                                iap_ip_override=iap_ip_override,
+                            )
                     raise ArubaConnectionError(
                         f"HTTP 503 on {self._active_host}: {raw_text[:200]}",
                         host=self.host,
@@ -633,7 +657,11 @@ class ArubaRestClient(BaseArubaClusterClient):
                     self._clear_session_state()
                     if retry_on_expired:
                         await self._login()
-                        return await self._show_cmd(cmd, retry_on_expired=False)
+                        return await self._show_cmd(
+                            cmd,
+                            retry_on_expired=False,
+                            iap_ip_override=iap_ip_override,
+                        )
                     raise ArubaAuthError(
                         f"REST session rejected on {self.host} (HTTP {resp.status})",
                         host=self.host,
@@ -649,7 +677,11 @@ class ArubaRestClient(BaseArubaClusterClient):
                     if "invalid session" in raw_text.lower() and retry_on_expired:
                         self._clear_session_state()
                         await self._login()
-                        return await self._show_cmd(cmd, retry_on_expired=False)
+                        return await self._show_cmd(
+                            cmd,
+                            retry_on_expired=False,
+                            iap_ip_override=iap_ip_override,
+                        )
                     return raw_text
         except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as exc:
             self._clear_session_state()
@@ -657,7 +689,11 @@ class ArubaRestClient(BaseArubaClusterClient):
             if retry_on_expired and self._known_peer_ips:
                 try:
                     await self._login(skip_primary=True)
-                    return await self._show_cmd(cmd, retry_on_expired=False)
+                    return await self._show_cmd(
+                        cmd,
+                        retry_on_expired=False,
+                        iap_ip_override=iap_ip_override,
+                    )
                 except (ArubaAuthError, ArubaRestApiDisabledError):
                     raise
                 except ArubaClientError:
@@ -671,7 +707,11 @@ class ArubaRestClient(BaseArubaClusterClient):
             self._clear_session_state()
             if retry_on_expired:
                 await self._login()
-                return await self._show_cmd(cmd, retry_on_expired=False)
+                return await self._show_cmd(
+                    cmd,
+                    retry_on_expired=False,
+                    iap_ip_override=iap_ip_override,
+                )
             raise ArubaAuthError(f"REST session expired on {self.host}", host=self.host)
 
         if isinstance(data, dict) and str(data.get("Status", "")).lower() == "failed":
@@ -682,8 +722,13 @@ class ArubaRestClient(BaseArubaClusterClient):
                     f"Insufficient REST privileges on {self.host}: {msg}",
                     host=self.host,
                 )
-            # If floating VC VIP rejected iap_ip_addr, retry once querying /rest/aps for conductor IP
-            if retry_on_expired and self._target_iap_ip is None and "iap" in lower_msg:
+            # If floating VC VIP rejected default iap_ip_addr, retry once querying /rest/aps for conductor IP
+            if (
+                retry_on_expired
+                and not override_clean
+                and self._target_iap_ip is None
+                and "iap" in lower_msg
+            ):
                 if await self._discover_conductor_ip():
                     return await self._show_cmd(cmd, retry_on_expired=False)
             raise ArubaConnectionError(
@@ -943,14 +988,99 @@ class ArubaRestClient(BaseArubaClusterClient):
             )
         return parsed
 
-    async def _optional_show_cmd(self, cmd: str) -> str:
+    async def _optional_show_cmd(
+        self,
+        cmd: str,
+        *,
+        iap_ip_override: str | None = None,
+    ) -> str:
         """Run an auxiliary read-only show command, degrading cleanly on unsupported CLIs."""
         try:
-            return await self._show_cmd(cmd)
+            return await self._show_cmd(cmd, iap_ip_override=iap_ip_override)
         except (ArubaAuthError, ArubaRestApiDisabledError):
             raise
         except ArubaClientError:
             return ""
+
+    async def async_fetch_telemetry_stats(
+        self,
+        ap_ips: Iterable[str],
+    ) -> tuple[ClusterTrafficStats | None, dict[str, ApHardwareStats]]:
+        """Fetch 60s cluster traffic rates and per-AP CPU, memory, and RF neighbor stats."""
+        clean_ips: list[str] = []
+        for raw_ip in ap_ips:
+            cand = str(raw_ip or "").rstrip("*").strip()
+            if cand and _is_ip_literal(cand) and cand not in clean_ips:
+                clean_ips.append(cand)
+
+        async with self._lock:
+            if not self._sid:
+                await self._login()
+            global_raw = await self._optional_show_cmd("show stats global")
+            cluster_stats = parse_global_stats(global_raw)
+
+            ap_stats_by_ip: dict[str, ApHardwareStats] = {}
+            for ip_addr in clean_ips:
+                ap_raw = await self._optional_show_cmd(f"show stats ap {ip_addr}")
+                parsed = parse_ap_stats(ap_raw, ip_address=ip_addr)
+                if parsed is None:
+                    cpu_raw = await self._optional_show_cmd(
+                        "show cpu", iap_ip_override=ip_addr
+                    )
+                    mem_raw = await self._optional_show_cmd(
+                        "show memory", iap_ip_override=ip_addr
+                    )
+                    cpu_pct, mem_mb = parse_cpu_memory(cpu_raw, mem_raw)
+                    if cpu_pct is not None or mem_mb is not None:
+                        parsed = ApHardwareStats(
+                            ip_address=ip_addr,
+                            cpu_utilization=cpu_pct,
+                            memory_free_mb=mem_mb,
+                        )
+                if parsed is not None:
+                    ap_stats_by_ip[ip_addr] = parsed
+
+            return cluster_stats, ap_stats_by_ip
+
+    async def async_fetch_interface_and_wlan_details(
+        self,
+        ap_ips: Iterable[str],
+        preferred_ports: dict[str, str] | None = None,
+    ) -> tuple[dict[str, dict[str, Any]], tuple[SsidSecurityConfig, ...]]:
+        """Fetch 300s per-AP Ethernet uplink counters and WLAN SSID security configs."""
+        clean_ips: list[str] = []
+        for raw_ip in ap_ips:
+            cand = str(raw_ip or "").rstrip("*").strip()
+            if cand and _is_ip_literal(cand) and cand not in clean_ips:
+                clean_ips.append(cand)
+        ports_map = preferred_ports or {}
+
+        async with self._lock:
+            if not self._sid:
+                await self._login()
+            iface_by_ip: dict[str, dict[str, Any]] = {}
+            for ip_addr in clean_ips:
+                if_raw = await self._optional_show_cmd(
+                    "show interface counters",
+                    iap_ip_override=ip_addr,
+                )
+                parsed_if = parse_interface_counters(
+                    if_raw,
+                    preferred_port=ports_map.get(ip_addr),
+                )
+                if parsed_if:
+                    iface_by_ip[ip_addr] = parsed_if
+
+            try:
+                run_cfg_raw = await self._optional_show_cmd("show running-config no-encrypt")
+            except ArubaAuthError:
+                # Read-only REST accounts lack running-config privilege while keeping sid valid;
+                # preserve already-fetched Ethernet uplink counters instead of discarding them.
+                if not self._sid:
+                    raise
+                run_cfg_raw = ""
+            ssid_configs = parse_ssid_security_configs(run_cfg_raw)
+            return iface_by_ip, ssid_configs
 
     async def async_fetch_firmware_details(
         self,
@@ -989,12 +1119,36 @@ class ArubaRestClient(BaseArubaClusterClient):
             "enable" if enabled else "disable": "yes",
         }
         async with self._lock:
-            target_ip = self._target_iap_ip or self._resolved_ip or self._active_host
+            target_ip = await self._resolve_iap_ip()
             await self._post_rest_action(
                 "ssid",
                 {
                     "iap_ip_addr": target_ip,
                     "ssid-profile": ssid_payload,
+                },
+            )
+
+    async def async_set_ssid_password(self, profile_name: str, passphrase: str) -> None:
+        """Update the WPA passphrase of a WLAN SSID profile via `POST /rest/ssid`."""
+        profile = profile_name.strip()
+        if not profile or _INVALID_ARG_RE.search(profile):
+            raise ArubaConnectionError(f"Invalid SSID profile name: {profile_name!r}", host=self.host)
+        try:
+            clean_pw = validate_wpa_passphrase(passphrase)
+        except ValueError as exc:
+            raise ArubaConnectionError(str(exc), host=self.host) from exc
+
+        async with self._lock:
+            target_ip = await self._resolve_iap_ip()
+            await self._post_rest_action(
+                "ssid",
+                {
+                    "iap_ip_addr": target_ip,
+                    "ssid-profile": {
+                        "action": "create",
+                        "ssid-profile": profile,
+                        "wpa-passphrase": clean_pw,
+                    },
                 },
             )
 

@@ -12,10 +12,13 @@ from typing import Any
 import aiohttp
 
 from ..engine.models import (
+    ApHardwareStats,
     ApUpgradeEntry,
     ClusterSnapshot,
+    ClusterTrafficStats,
     FirmwareCheckResult,
     FirmwareImageInfo,
+    SsidSecurityConfig,
     merge_snapshots,
 )
 from ..ports.cluster_client import (
@@ -146,6 +149,49 @@ class AutoTransportClient(BaseArubaClusterClient):
             except Exception:
                 return (None, None)
 
+    async def async_fetch_telemetry_stats(
+        self,
+        ap_ips: Iterable[str],
+    ) -> tuple[ClusterTrafficStats | None, dict[str, ApHardwareStats]]:
+        """Fetch 60s telemetry stats via preferred transport with REST->SSH fallback."""
+        ips = list(ap_ips)
+        client = self._preferred_client()
+        try:
+            return await client.async_fetch_telemetry_stats(ips)
+        except (ArubaRestApiDisabledError, ArubaConnectionError):
+            if client is self._ssh_client:
+                return (None, {})
+            try:
+                return await self._ssh_client.async_fetch_telemetry_stats(ips)
+            except ArubaAuthError:
+                raise
+            except Exception:
+                return (None, {})
+
+    async def async_fetch_interface_and_wlan_details(
+        self,
+        ap_ips: Iterable[str],
+        preferred_ports: dict[str, str] | None = None,
+    ) -> tuple[dict[str, dict[str, Any]], tuple[SsidSecurityConfig, ...]]:
+        """Fetch 300s Ethernet & WLAN details via preferred transport with REST->SSH fallback."""
+        ips = list(ap_ips)
+        client = self._preferred_client()
+        try:
+            return await client.async_fetch_interface_and_wlan_details(
+                ips, preferred_ports=preferred_ports
+            )
+        except (ArubaRestApiDisabledError, ArubaConnectionError):
+            if client is self._ssh_client:
+                return ({}, ())
+            try:
+                return await self._ssh_client.async_fetch_interface_and_wlan_details(
+                    ips, preferred_ports=preferred_ports
+                )
+            except ArubaAuthError:
+                raise
+            except Exception:
+                return ({}, ())
+
     async def async_reboot_ap(self, ap_ip: str) -> None:
         """Reboot a single AP via active transport with REST-disabled SSH fallback."""
         client = self._preferred_client()
@@ -165,6 +211,16 @@ class AutoTransportClient(BaseArubaClusterClient):
             if not self._fallback_on_rest_disabled:
                 raise
             await self._ssh_client.async_set_ssid_enabled(profile_name, enabled)
+
+    async def async_set_ssid_password(self, profile_name: str, passphrase: str) -> None:
+        """Update SSID WPA passphrase via active transport with REST-disabled SSH fallback."""
+        client = self._preferred_client()
+        try:
+            await client.async_set_ssid_password(profile_name, passphrase)
+        except ArubaRestApiDisabledError:
+            if not self._fallback_on_rest_disabled:
+                raise
+            await self._ssh_client.async_set_ssid_password(profile_name, passphrase)
 
     async def async_upgrade_firmware(
         self,
@@ -257,6 +313,13 @@ class MultiApClusterClient(BaseArubaClusterClient):
         )
         self._node_ap_ips: dict[int, set[str]] = {}
         self._node_ssids: dict[int, set[str]] = {}
+        self._online_node_indices: set[int] | None = None
+
+    def _active_node_indices(self) -> list[int]:
+        """Return online node indices from the latest snapshot, or all indices before first poll."""
+        if self._online_node_indices is None:
+            return list(range(len(self._clients)))
+        return [idx for idx in range(len(self._clients)) if idx in self._online_node_indices]
 
     async def async_fetch_snapshot(self) -> ClusterSnapshot:
         """Poll all configured AP nodes concurrently and merge into one snapshot."""
@@ -268,6 +331,7 @@ class MultiApClusterClient(BaseArubaClusterClient):
         auth_failed_hosts: list[str] = []
         conn_errors: list[str] = []
         node_snapshots: list[tuple[dict[str, Any], ClusterSnapshot | None]] = []
+        online_indices: set[int] = set()
         succeeded = 0
 
         for idx, (node, res) in enumerate(zip(self._nodes, results)):
@@ -282,6 +346,7 @@ class MultiApClusterClient(BaseArubaClusterClient):
                 node_snapshots.append((node, None))
             else:
                 succeeded += 1
+                online_indices.add(idx)
                 self._node_ap_ips[idx] = {host, *(ap.ip_address for ap in res.access_points if ap.ip_address)}
                 self._node_ssids[idx] = {n.profile_name for n in res.networks if n.profile_name}
                 node_snapshots.append((node, res))
@@ -296,6 +361,8 @@ class MultiApClusterClient(BaseArubaClusterClient):
             raise ArubaConnectionError(
                 f"All Aruba AP nodes failed to respond ({'; '.join(conn_errors)})"
             )
+
+        self._online_node_indices = online_indices
 
         return merge_snapshots(
             node_results=node_snapshots,
@@ -313,9 +380,10 @@ class MultiApClusterClient(BaseArubaClusterClient):
     async def async_fetch_firmware_details(
         self,
     ) -> tuple[FirmwareImageInfo | None, FirmwareCheckResult | None]:
-        """Gather firmware metadata from all Multi-AP nodes and preserve per-node details."""
+        """Gather firmware metadata from online Multi-AP nodes and preserve per-node details."""
+        active_indices = self._active_node_indices()
         results = await asyncio.gather(
-            *(client.async_fetch_firmware_details() for client in self._clients),
+            *(self._clients[idx].async_fetch_firmware_details() for idx in active_indices),
             return_exceptions=True,
         )
         all_classes: list[str] = []
@@ -324,7 +392,7 @@ class MultiApClusterClient(BaseArubaClusterClient):
         first_info: FirmwareImageInfo | None = None
         first_check: FirmwareCheckResult | None = None
 
-        for idx, res in enumerate(results):
+        for idx, res in zip(active_indices, results):
             if isinstance(res, asyncio.CancelledError):
                 raise res
             if isinstance(res, BaseException) or not isinstance(res, tuple):
@@ -375,6 +443,97 @@ class MultiApClusterClient(BaseArubaClusterClient):
             first_check,
         )
 
+    def _ips_for_node(self, idx: int, requested_ips: set[str]) -> list[str]:
+        """Select AP IPs belonging to node `idx`."""
+        host = str(self._nodes[idx].get("host", "")).strip()
+        known = self._node_ap_ips.get(idx, {host})
+        matched = [ip for ip in requested_ips if ip in known]
+        if matched:
+            return matched
+        if requested_ips and idx in self._node_ap_ips:
+            return []
+        return [host] if host else []
+
+    async def async_fetch_telemetry_stats(
+        self,
+        ap_ips: Iterable[str],
+    ) -> tuple[ClusterTrafficStats | None, dict[str, ApHardwareStats]]:
+        """Gather 60s traffic and CPU/memory stats across online Multi-AP nodes."""
+        req_set = {str(ip).rstrip("*").strip() for ip in ap_ips if str(ip or "").strip()}
+        targets = [
+            (idx, ips)
+            for idx in self._active_node_indices()
+            if (ips := self._ips_for_node(idx, req_set)) or not req_set
+        ]
+        results = await asyncio.gather(
+            *(self._clients[idx].async_fetch_telemetry_stats(ips) for idx, ips in targets),
+            return_exceptions=True,
+        )
+        node_stats: list[ClusterTrafficStats] = []
+        merged_ap_stats: dict[str, ApHardwareStats] = {}
+        for res in results:
+            if isinstance(res, asyncio.CancelledError):
+                raise res
+            if isinstance(res, BaseException) or not isinstance(res, tuple):
+                continue
+            c_stat, ap_map = res
+            if c_stat is not None:
+                node_stats.append(c_stat)
+            if isinstance(ap_map, dict):
+                merged_ap_stats.update(ap_map)
+
+        agg_cluster: ClusterTrafficStats | None = None
+        if node_stats:
+            in_vals = [s.throughput_in_bps for s in node_stats if s.throughput_in_bps is not None]
+            out_vals = [s.throughput_out_bps for s in node_stats if s.throughput_out_bps is not None]
+            fin_vals = [s.frames_in_fps for s in node_stats if s.frames_in_fps is not None]
+            fout_vals = [s.frames_out_fps for s in node_stats if s.frames_out_fps is not None]
+            agg_cluster = ClusterTrafficStats(
+                throughput_in_bps=sum(in_vals) if in_vals else None,
+                throughput_out_bps=sum(out_vals) if out_vals else None,
+                frames_in_fps=sum(fin_vals) if fin_vals else None,
+                frames_out_fps=sum(fout_vals) if fout_vals else None,
+            )
+        return agg_cluster, merged_ap_stats
+
+    async def async_fetch_interface_and_wlan_details(
+        self,
+        ap_ips: Iterable[str],
+        preferred_ports: dict[str, str] | None = None,
+    ) -> tuple[dict[str, dict[str, Any]], tuple[SsidSecurityConfig, ...]]:
+        """Gather 300s Ethernet counters and WLAN security configs across online Multi-AP nodes."""
+        req_set = {str(ip).rstrip("*").strip() for ip in ap_ips if str(ip or "").strip()}
+        targets = [
+            (idx, ips)
+            for idx in self._active_node_indices()
+            if (ips := self._ips_for_node(idx, req_set)) or not req_set
+        ]
+        results = await asyncio.gather(
+            *(
+                self._clients[idx].async_fetch_interface_and_wlan_details(
+                    ips,
+                    preferred_ports=preferred_ports,
+                )
+                for idx, ips in targets
+            ),
+            return_exceptions=True,
+        )
+        merged_ifaces: dict[str, dict[str, Any]] = {}
+        merged_ssids: dict[str, SsidSecurityConfig] = {}
+        for res in results:
+            if isinstance(res, asyncio.CancelledError):
+                raise res
+            if isinstance(res, BaseException) or not isinstance(res, tuple):
+                continue
+            if_map, ssid_cfgs = res
+            if isinstance(if_map, dict):
+                merged_ifaces.update(if_map)
+            for scfg in ssid_cfgs:
+                prev = merged_ssids.get(scfg.profile_name)
+                if prev is None or (not prev.passphrase and scfg.passphrase):
+                    merged_ssids[scfg.profile_name] = scfg
+        return merged_ifaces, tuple(merged_ssids.values())
+
     async def async_reboot_ap(self, ap_ip: str) -> None:
         """Route single-AP reboot exclusively to the matching node client."""
         target = ap_ip.strip()
@@ -395,6 +554,27 @@ class MultiApClusterClient(BaseArubaClusterClient):
             matching_indices = list(range(len(self._clients)))
         results = await asyncio.gather(
             *(self._clients[idx].async_set_ssid_enabled(profile_name, enabled) for idx in matching_indices),
+            return_exceptions=True,
+        )
+        for res in results:
+            if isinstance(res, asyncio.CancelledError):
+                raise res
+        errors = [res for res in results if isinstance(res, BaseException)]
+        if len(errors) == len(results):
+            raise errors[0]
+
+    async def async_set_ssid_password(self, profile_name: str, passphrase: str) -> None:
+        """Update an SSID profile WPA passphrase across node clients advertising it."""
+        matching_indices = [
+            idx for idx, profiles in self._node_ssids.items() if profile_name in profiles
+        ]
+        if not matching_indices:
+            matching_indices = list(range(len(self._clients)))
+        results = await asyncio.gather(
+            *(
+                self._clients[idx].async_set_ssid_password(profile_name, passphrase)
+                for idx in matching_indices
+            ),
             return_exceptions=True,
         )
         for res in results:

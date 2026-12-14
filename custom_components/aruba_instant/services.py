@@ -14,9 +14,15 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, SERVICE_PURGE_STALE_CLIENTS, SERVICE_UPGRADE_FIRMWARE
+from .const import (
+    DOMAIN,
+    SERVICE_PURGE_STALE_CLIENTS,
+    SERVICE_SET_SSID_PASSWORD,
+    SERVICE_UPGRADE_FIRMWARE,
+)
 from .coordinator import ArubaInstantConfigEntry
-from .engine.models import normalize_mac
+from .engine.models import WirelessNetwork, normalize_mac
+from .engine.qr import generate_guest_passphrase, validate_wpa_passphrase
 from .ports.cluster_client import ArubaClientError
 
 _PURGE_SCHEMA = vol.Schema(
@@ -39,6 +45,35 @@ _UPGRADE_SCHEMA = vol.Schema(
         vol.Optional("auto_reboot", default=True): bool,
     }
 )
+
+_SET_SSID_PASSWORD_SCHEMA = vol.Schema(
+    {
+        vol.Optional("config_entry_id"): str,
+        vol.Required("ssid"): str,
+        vol.Optional("password"): str,
+        vol.Optional("allow_non_guest", default=False): bool,
+    }
+)
+
+
+def _match_wireless_network(
+    networks: list[WirelessNetwork],
+    ssid_query: str,
+) -> WirelessNetwork | None:
+    """Match a `WirelessNetwork` by exact `profile_name` or `essid` (with case-insensitive fallback)."""
+    q = ssid_query.strip()
+    if not q:
+        return None
+    for net in networks:
+        if net.profile_name == q or net.essid == q:
+            return net
+    q_low = q.lower()
+    ci_matches = [
+        net
+        for net in networks
+        if net.profile_name.lower() == q_low or net.essid.lower() == q_low
+    ]
+    return ci_matches[0] if len(ci_matches) == 1 else None
 
 
 def _resolve_target_entries(
@@ -257,4 +292,66 @@ async def async_register_services(hass: HomeAssistant) -> None:
             SERVICE_UPGRADE_FIRMWARE,
             _handle_upgrade_firmware,
             schema=_UPGRADE_SCHEMA,
+        )
+
+    if not hass.services.has_service(DOMAIN, SERVICE_SET_SSID_PASSWORD):
+
+        async def _handle_set_ssid_password(call: ServiceCall) -> None:
+            entries = _resolve_target_entries(hass, call, allow_multiple=False)
+            entry = entries[0]
+            coord = entry.runtime_data.coordinator
+            if not coord.enable_write_controls:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="write_controls_disabled",
+                )
+
+            ssid_query = str(call.data["ssid"]).strip()
+            networks = coord.data.networks if coord.data is not None else []
+            target_net = _match_wireless_network(networks, ssid_query)
+            if target_net is None:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="ssid_not_found",
+                    translation_placeholders={"ssid": ssid_query},
+                )
+
+            allow_non_guest = bool(call.data.get("allow_non_guest", False))
+            if not target_net.is_guest and not allow_non_guest:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="guest_only_password_rotation",
+                    translation_placeholders={"ssid": target_net.essid},
+                )
+
+            raw_pw = call.data.get("password")
+            if raw_pw is None or str(raw_pw) == "":
+                clean_pw = generate_guest_passphrase()
+            else:
+                try:
+                    clean_pw = validate_wpa_passphrase(str(raw_pw))
+                except ValueError as exc:
+                    raise ServiceValidationError(
+                        translation_domain=DOMAIN,
+                        translation_key="invalid_wpa_password",
+                        translation_placeholders={"error": str(exc)},
+                    ) from exc
+
+            try:
+                await coord.client.async_set_ssid_password(
+                    target_net.profile_name, clean_pw
+                )
+                await coord.async_refresh_wlan_details_now()
+            except ArubaClientError as exc:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="action_failed",
+                    translation_placeholders={"error": str(exc)},
+                ) from exc
+
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_SET_SSID_PASSWORD,
+            _handle_set_ssid_password,
+            schema=_SET_SSID_PASSWORD_SCHEMA,
         )

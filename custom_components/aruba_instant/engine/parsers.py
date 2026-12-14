@@ -10,11 +10,14 @@ import xml.etree.ElementTree as ET
 
 from .models import (
     AccessPoint,
+    ApHardwareStats,
     ApUpgradeEntry,
     ClusterSnapshot,
     ClusterSummary,
+    ClusterTrafficStats,
     FirmwareCheckResult,
     FirmwareImageInfo,
+    SsidSecurityConfig,
     WirelessClient,
     WirelessNetwork,
     normalize_mac,
@@ -29,8 +32,13 @@ _CLIENT_IP_MAC_RE = re.compile(
 _METRIC_INT_RE = re.compile(r"^(-?\d+)")
 _UPTIME_PART_RE = re.compile(r"(\d+)\s*([dhms])", re.IGNORECASE)
 _CHANNEL_TOKEN_RE = re.compile(r"^(?:--|\d{1,3}(?:[ESw+-]|160)?)$")
-_PROMPT_LINE_RE = re.compile(r"^[^\r\n#>]{1,80}[#>]\s*$")
-_ECHOED_CMD_RE = re.compile(r"^(?:no\s+paging|show\s+\S+)\s*$", re.IGNORECASE)
+_PROMPT_LINE_RE = re.compile(r"^[^\r\n#>]{1,128}[#>]\s*$")
+_ECHOED_CMD_RE = re.compile(
+    r"^(?:no\s+paging|show\s+(?:summary|network|aps?|clients|image\s+version|version|"
+    r"upgrade\s+info|allowed-aps|stats\s+\S+(?:\s+\S+)?|cpu|memory|"
+    r"interface\s+counters|running-config(?:\s+no-encrypt)?))\s*$",
+    re.IGNORECASE,
+)
 
 _FIVE_GHZ_PHY_TOKENS = ("ac", "a-he", "a-vht", "a-ht", "an", "a", "6ghz", "ax")
 
@@ -270,6 +278,12 @@ def parse_networks(raw: str) -> list[WirelessNetwork]:
 
         active_str = slice_col(row, "active").lower()
         status_val = slice_col(row, "status") or "Enabled"
+        key_mgmt = slice_col(row, "key management")
+        if key_mgmt in ("-", "--"):
+            key_mgmt = ""
+        vlan_val = slice_col(row, "ip assignment")
+        if vlan_val in ("-", "--"):
+            vlan_val = ""
         networks.append(
             WirelessNetwork(
                 profile_name=profile_name,
@@ -279,6 +293,8 @@ def parse_networks(raw: str) -> list[WirelessNetwork]:
                 band=slice_col(row, "band"),
                 status=status_val,
                 active=(status_val.lower() != "disabled") and (active_str != "no"),
+                key_management=key_mgmt,
+                vlan=vlan_val,
             )
         )
     return networks
@@ -287,25 +303,28 @@ def parse_networks(raw: str) -> list[WirelessNetwork]:
 def _assign_radio_band(
     channel_val: str | None,
     util_val: int | None,
+    power_val: int | None,
+    noise_val: int | None,
     slot_index: int,
-    assigned: dict[str, tuple[str | None, int | None]],
+    assigned: dict[str, tuple[str | None, int | None, int | None, int | None]],
 ) -> None:
-    """Map radio0/radio1/radio2 channel + utilization to 2.4 GHz, 5 GHz, or 6 GHz."""
+    """Map radio0/radio1/radio2 channel, utilization, TX power, and noise floor by band."""
     if not channel_val or channel_val in ("-", "--"):
         return
+    metrics = (channel_val, util_val, power_val, noise_val)
     if channel_val.endswith("w") or slot_index == 2:
-        assigned.setdefault("6 GHz", (channel_val, util_val))
+        assigned.setdefault("6 GHz", metrics)
         return
     digits = _METRIC_INT_RE.match(channel_val)
     if digits:
         num = int(digits.group(1))
         if num <= 14:
-            assigned.setdefault("2.4 GHz", (channel_val, util_val))
+            assigned.setdefault("2.4 GHz", metrics)
             return
-        assigned.setdefault("5 GHz", (channel_val, util_val))
+        assigned.setdefault("5 GHz", metrics)
         return
     fallback_band = "5 GHz" if slot_index == 0 else "2.4 GHz"
-    assigned.setdefault(fallback_band, (channel_val, util_val))
+    assigned.setdefault(fallback_band, metrics)
 
 
 def parse_aps(raw: str, sw_version: str | None = None) -> list[AccessPoint]:
@@ -369,21 +388,37 @@ def parse_aps(raw: str, sw_version: str | None = None) -> list[AccessPoint]:
         ip_clean = raw_ip.rstrip("*").strip()
         clients_val = parse_metric_int(row_map.get("clients")) or 0
 
-        radios: dict[str, tuple[str | None, int | None]] = {}
+        radios: dict[str, tuple[str | None, int | None, int | None, int | None]] = {}
         for slot in (0, 1, 2):
             ch_key = f"radio{slot} channel"
-            ut_key = f"radio{slot} utilization (%)"
+            ut_raw = row_map.get(f"radio{slot} utilization (%)") or row_map.get(
+                f"radio{slot} utilization"
+            )
+            pw_raw = row_map.get(f"radio{slot} power (dbm)") or row_map.get(
+                f"radio{slot} power"
+            )
+            nf_raw = row_map.get(f"radio{slot} noise floor (dbm)") or row_map.get(
+                f"radio{slot} noise floor"
+            )
             if ch_key in row_map:
                 _assign_radio_band(
                     row_map.get(ch_key),
-                    parse_metric_int(row_map.get(ut_key)),
+                    parse_metric_int(ut_raw),
+                    parse_metric_int(pw_raw),
+                    parse_metric_int(nf_raw),
                     slot,
                     radios,
                 )
 
-        ch_5g, util_5g = radios.get("5 GHz", (None, None))
-        ch_2g, util_2g = radios.get("2.4 GHz", (None, None))
-        ch_6g, util_6g = radios.get("6 GHz", (None, None))
+        ch_5g, util_5g, pwr_5g, nf_5g = radios.get("5 GHz", (None, None, None, None))
+        ch_2g, util_2g, pwr_2g, nf_2g = radios.get("2.4 GHz", (None, None, None, None))
+        ch_6g, util_6g, pwr_6g, nf_6g = radios.get("6 GHz", (None, None, None, None))
+        raw_uplink = row_map.get("uplink port", "").strip()
+        uplink_port = (
+            None
+            if raw_uplink.lower() in ("", "-", "--", "none", "n/a")
+            else raw_uplink
+        )
 
         aps.append(
             AccessPoint(
@@ -397,11 +432,18 @@ def parse_aps(raw: str, sw_version: str | None = None) -> list[AccessPoint]:
                 uptime_seconds=parse_uptime_seconds(row_map.get("age")),
                 radio_5ghz_channel=ch_5g,
                 radio_5ghz_utilization=util_5g,
+                radio_5ghz_power_dbm=pwr_5g,
+                radio_5ghz_noise_dbm=nf_5g,
                 radio_2_4ghz_channel=ch_2g,
                 radio_2_4ghz_utilization=util_2g,
+                radio_2_4ghz_power_dbm=pwr_2g,
+                radio_2_4ghz_noise_dbm=nf_2g,
                 radio_6ghz_channel=ch_6g,
                 radio_6ghz_utilization=util_6g,
+                radio_6ghz_power_dbm=pwr_6g,
+                radio_6ghz_noise_dbm=nf_6g,
                 sw_version=sw_version,
+                uplink_port=uplink_port,
             )
         )
     return aps
@@ -882,4 +924,413 @@ def enrich_snapshot_with_firmware(
         access_points=updated_aps,
         firmware_info=firmware_info or snapshot.firmware_info,
         firmware_check=firmware_check or snapshot.firmware_check,
+    )
+
+
+def _parse_newest_stats_row(
+    raw: str,
+    required_markers: tuple[str, ...],
+) -> dict[str, str] | None:
+    """Extract the newest (first) data row from Aruba `show stats ...` tables."""
+    cleaned = strip_cli_envelope(raw)
+    if not cleaned:
+        return None
+    lower_all = cleaned.lower()
+    if "% incomplete command" in lower_all or "% parse error" in lower_all or "invalid input" in lower_all:
+        return None
+
+    lines = cleaned.splitlines()
+    header_idx: int | None = None
+    for idx, line in enumerate(lines):
+        low_line = line.lower()
+        if all(marker in low_line for marker in required_markers):
+            header_idx = idx
+            break
+    if header_idx is None:
+        return None
+
+    spans = _extract_column_spans(lines[header_idx])
+    if len(spans) < 2:
+        return None
+    col_keys = [name.lower() for name, _ in spans]
+
+    row_idx = header_idx + 1
+    if row_idx < len(lines) and set(lines[row_idx].replace(" ", "")) <= {"-"}:
+        row_idx += 1
+
+    for line in lines[row_idx:]:
+        stripped = line.strip()
+        if not stripped or set(stripped.replace(" ", "")) <= {"-"}:
+            continue
+        tokens = stripped.split()
+        metric_cols = col_keys[1:]
+        if len(tokens) >= len(col_keys):
+            tail_tokens = tokens[-len(metric_cols) :]
+            ts_val = " ".join(tokens[: len(tokens) - len(metric_cols)])
+            out = {col_keys[0]: ts_val}
+            out.update(zip(metric_cols, tail_tokens))
+            return out
+        return None
+    return None
+
+
+def parse_global_stats(raw: str) -> ClusterTrafficStats | None:
+    """Parse `show stats global` newest sample into `ClusterTrafficStats`."""
+    row = _parse_newest_stats_row(raw, ("throughput [out]", "throughput [in]"))
+    if row is None:
+        return None
+    return ClusterTrafficStats(
+        throughput_in_bps=parse_metric_int(
+            row.get("throughput [in] (bps)") or row.get("throughput [in]")
+        ),
+        throughput_out_bps=parse_metric_int(
+            row.get("throughput [out] (bps)") or row.get("throughput [out]")
+        ),
+        frames_in_fps=parse_metric_int(
+            row.get("frames [in] (fps)") or row.get("frames [in]")
+        ),
+        frames_out_fps=parse_metric_int(
+            row.get("frames [out] (fps)") or row.get("frames [out]")
+        ),
+    )
+
+
+def parse_ap_stats(raw: str, ip_address: str = "") -> ApHardwareStats | None:
+    """Parse `show stats ap <ip>` newest sample into `ApHardwareStats`."""
+    row = _parse_newest_stats_row(raw, ("cpu utilization", "memory free"))
+    if row is None:
+        return None
+    return ApHardwareStats(
+        ip_address=ip_address.rstrip("*").strip(),
+        cpu_utilization=parse_metric_int(
+            row.get("cpu utilization (%)") or row.get("cpu utilization")
+        ),
+        memory_free_mb=parse_metric_int(
+            row.get("memory free (mb)") or row.get("memory free")
+        ),
+        throughput_in_bps=parse_metric_int(
+            row.get("throughput [in] (bps)") or row.get("throughput [in]")
+        ),
+        throughput_out_bps=parse_metric_int(
+            row.get("throughput [out] (bps)") or row.get("throughput [out]")
+        ),
+        interfering_aps=parse_metric_int(row.get("neighboring aps [interfering]")),
+        rogue_aps=parse_metric_int(row.get("neighboring aps [rogue]")),
+    )
+
+
+_CPU_IDLE_RE = re.compile(r"\btotal:.*?\bidle\s+(\d+)\s*%", re.IGNORECASE)
+_MEM_FREE_KB_RE = re.compile(r"^\s*MemFree:\s*(\d+)\s*(kB|MB)?\b", re.IGNORECASE | re.MULTILINE)
+
+
+def parse_cpu_memory(cpu_raw: str, mem_raw: str) -> tuple[int | None, int | None]:
+    """Fallback parser for `show cpu` and `show memory` when `show stats ap` is unavailable."""
+    cpu_pct: int | None = None
+    cleaned_cpu = strip_cli_envelope(cpu_raw)
+    if cleaned_cpu:
+        m_cpu = _CPU_IDLE_RE.search(cleaned_cpu)
+        if m_cpu:
+            cpu_pct = max(0, min(100, 100 - int(m_cpu.group(1))))
+
+    mem_free_mb: int | None = None
+    cleaned_mem = strip_cli_envelope(mem_raw)
+    if cleaned_mem:
+        m_mem = _MEM_FREE_KB_RE.search(cleaned_mem)
+        if m_mem:
+            raw_num = int(m_mem.group(1))
+            unit = (m_mem.group(2) or "kb").lower()
+            mem_free_mb = raw_num if unit == "mb" else raw_num // 1024
+
+    return cpu_pct, mem_free_mb
+
+
+_IFACE_HEADER_RE = re.compile(
+    r"^([a-zA-Z0-9._-]+)\s+is\s+(up|down|administratively\s+down)\s*,\s*line\s+protocol\s+is\s+(up|down)\b",
+    re.IGNORECASE,
+)
+_IFACE_SPEED_RE = re.compile(
+    r"\bSpeed\s+(\d+(?:\.\d+)?)\s*([GM])b(?:it)?/s(?:\s*,\s*duplex\s+([a-zA-Z-]+))?",
+    re.IGNORECASE,
+)
+_IFACE_COUNTER_RE = re.compile(
+    r"^\s*(Received bytes|Transmitted bytes|Receive CRC errors)\s+(\d+)\s*$",
+    re.IGNORECASE,
+)
+
+
+def parse_interface_counters(
+    raw: str,
+    preferred_port: str | None = None,
+) -> dict[str, int | str | bool | None]:
+    """Parse `show interface counters` and select the active Ethernet uplink port."""
+    cleaned = strip_cli_envelope(raw)
+    if not cleaned:
+        return {}
+    lower_all = cleaned.lower()
+    if "% parse error" in lower_all or "invalid input" in lower_all or "% incomplete command" in lower_all:
+        return {}
+
+    blocks: list[dict[str, int | str | bool | None]] = []
+    current: dict[str, int | str | bool | None] | None = None
+
+    for line in cleaned.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        m_hdr = _IFACE_HEADER_RE.match(stripped)
+        if m_hdr:
+            if current is not None:
+                blocks.append(current)
+            port_name = m_hdr.group(1)
+            admin_up = m_hdr.group(2).lower() == "up"
+            proto_up = m_hdr.group(3).lower() == "up"
+            current = {
+                "uplink_port": port_name,
+                "uplink_line_up": bool(admin_up and proto_up),
+                "uplink_speed_mbps": None,
+                "uplink_duplex": None,
+                "rx_bytes": None,
+                "tx_bytes": None,
+                "rx_crc_errors": None,
+            }
+            continue
+
+        if current is None:
+            continue
+
+        m_spd = _IFACE_SPEED_RE.search(stripped)
+        if m_spd:
+            num = float(m_spd.group(1))
+            mult = 1000 if m_spd.group(2).upper() == "G" else 1
+            current["uplink_speed_mbps"] = int(round(num * mult))
+            if m_spd.group(3):
+                current["uplink_duplex"] = m_spd.group(3).strip().lower()
+            continue
+
+        m_cnt = _IFACE_COUNTER_RE.match(stripped)
+        if m_cnt:
+            label = m_cnt.group(1).lower()
+            val = int(m_cnt.group(2))
+            if label == "received bytes":
+                current["rx_bytes"] = val
+            elif label == "transmitted bytes":
+                current["tx_bytes"] = val
+            elif label == "receive crc errors":
+                current["rx_crc_errors"] = val
+
+    if current is not None:
+        blocks.append(current)
+
+    if not blocks:
+        return {}
+
+    pref = (preferred_port or "").strip().lower()
+    if pref:
+        for blk in blocks:
+            if str(blk["uplink_port"]).lower() == pref and blk["uplink_line_up"]:
+                return blk
+
+    eth_blocks = [
+        b
+        for b in blocks
+        if str(b["uplink_port"]).lower().startswith(("eth", "bond", "en", "ge"))
+    ]
+    pool = eth_blocks or blocks
+    for blk in pool:
+        if blk["uplink_line_up"] and blk["uplink_speed_mbps"] is not None:
+            return blk
+    for blk in pool:
+        if blk["uplink_line_up"]:
+            return blk
+    if pref:
+        for blk in blocks:
+            if str(blk["uplink_port"]).lower() == pref:
+                return blk
+    return pool[0]
+
+
+def _unquote_cli_value(raw_val: str) -> str:
+    """Strip optional outer double quotes around an Aruba CLI value."""
+    val = raw_val.strip()
+    if len(val) >= 2 and val[0] == '"' and val[-1] == '"':
+        return val[1:-1]
+    return val
+
+
+def parse_ssid_security_configs(raw: str) -> tuple[SsidSecurityConfig, ...]:
+    """Parse `wlan ssid-profile` blocks from `show running-config no-encrypt`."""
+    cleaned = strip_cli_envelope(raw)
+    if not cleaned:
+        return ()
+    lower_head = cleaned[:400].lower()
+    if (
+        "% parse error" in lower_head
+        or "invalid input" in lower_head
+        or "% incomplete command" in lower_head
+        or "permission denied" in lower_head
+    ):
+        return ()
+
+    configs: list[SsidSecurityConfig] = []
+    cur_profile: str | None = None
+    cur_essid: str = ""
+    cur_type: str = "employee"
+    cur_opmode: str = ""
+    cur_passphrase: str | None = None
+    cur_hidden: bool = False
+
+    def _flush() -> None:
+        nonlocal cur_profile
+        if cur_profile is not None:
+            configs.append(
+                SsidSecurityConfig(
+                    profile_name=cur_profile,
+                    essid=cur_essid or cur_profile,
+                    network_type=cur_type,
+                    opmode=cur_opmode,
+                    passphrase=cur_passphrase,
+                    hidden=cur_hidden,
+                )
+            )
+            cur_profile = None
+
+    for line in cleaned.splitlines():
+        if not line.strip():
+            continue
+        is_indented = line[0].isspace()
+        stripped = line.strip()
+        if not is_indented:
+            if cur_profile is not None:
+                _flush()
+            if stripped.lower().startswith("wlan ssid-profile "):
+                cur_profile = _unquote_cli_value(stripped[len("wlan ssid-profile ") :])
+                cur_essid = cur_profile
+                cur_type = "employee"
+                cur_opmode = ""
+                cur_passphrase = None
+                cur_hidden = False
+            continue
+
+        if cur_profile is None:
+            continue
+
+        low = stripped.lower()
+        if low.startswith("essid "):
+            cur_essid = _unquote_cli_value(stripped[len("essid ") :]) or cur_profile
+        elif low.startswith("type "):
+            cur_type = stripped[len("type ") :].strip().lower() or "employee"
+        elif low.startswith("opmode "):
+            cur_opmode = stripped[len("opmode ") :].strip()
+        elif low.startswith("wpa-passphrase "):
+            pw_val = _unquote_cli_value(stripped[len("wpa-passphrase ") :])
+            if pw_val:
+                cur_passphrase = pw_val
+        elif low == "hide-ssid":
+            cur_hidden = True
+        elif low == "no hide-ssid":
+            cur_hidden = False
+
+    _flush()
+    return tuple(configs)
+
+
+def enrich_snapshot_with_telemetry(
+    snapshot: ClusterSnapshot,
+    *,
+    cluster_stats: ClusterTrafficStats | None = None,
+    ap_stats_by_ip: dict[str, ApHardwareStats] | None = None,
+    interface_by_ip: dict[str, dict[str, int | str | bool | None]] | None = None,
+    ssid_configs: tuple[SsidSecurityConfig, ...] | None = None,
+) -> ClusterSnapshot:
+    """Attach 60s traffic/CPU/memory stats and 300s Ethernet/WLAN details to a snapshot."""
+    stats_map = ap_stats_by_ip or {}
+    iface_map = interface_by_ip or {}
+    if (
+        cluster_stats is None
+        and not stats_map
+        and not iface_map
+        and not ssid_configs
+        and snapshot.cluster_stats is None
+    ):
+        has_inline_ap_throughput = any(
+            ap.online and (ap.throughput_in_bps is not None or ap.throughput_out_bps is not None)
+            for ap in snapshot.access_points
+        )
+        if not has_inline_ap_throughput:
+            return snapshot
+
+    updated_aps: list[AccessPoint] = []
+    for ap in snapshot.access_points:
+        ip_key = ap.ip_address.rstrip("*").strip()
+        ap_st = stats_map.get(ip_key)
+        if_st = iface_map.get(ip_key)
+
+        new_ap = ap
+        if ap_st is not None:
+            new_ap = replace(
+                new_ap,
+                cpu_utilization=(
+                    ap_st.cpu_utilization
+                    if ap_st.cpu_utilization is not None
+                    else new_ap.cpu_utilization
+                ),
+                memory_free_mb=(
+                    ap_st.memory_free_mb
+                    if ap_st.memory_free_mb is not None
+                    else new_ap.memory_free_mb
+                ),
+                throughput_in_bps=(
+                    ap_st.throughput_in_bps
+                    if ap_st.throughput_in_bps is not None
+                    else new_ap.throughput_in_bps
+                ),
+                throughput_out_bps=(
+                    ap_st.throughput_out_bps
+                    if ap_st.throughput_out_bps is not None
+                    else new_ap.throughput_out_bps
+                ),
+                interfering_aps=(
+                    ap_st.interfering_aps
+                    if ap_st.interfering_aps is not None
+                    else new_ap.interfering_aps
+                ),
+                rogue_aps=(
+                    ap_st.rogue_aps if ap_st.rogue_aps is not None else new_ap.rogue_aps
+                ),
+            )
+        if if_st:
+            port_val = if_st.get("uplink_port")
+            spd_val = if_st.get("uplink_speed_mbps")
+            dup_val = if_st.get("uplink_duplex")
+            line_up_val = if_st.get("uplink_line_up")
+            rx_val = if_st.get("rx_bytes")
+            tx_val = if_st.get("tx_bytes")
+            crc_val = if_st.get("rx_crc_errors")
+            new_ap = replace(
+                new_ap,
+                uplink_port=str(port_val) if port_val else new_ap.uplink_port,
+                uplink_speed_mbps=int(spd_val) if isinstance(spd_val, int) else new_ap.uplink_speed_mbps,
+                uplink_duplex=str(dup_val) if isinstance(dup_val, str) else new_ap.uplink_duplex,
+                uplink_line_up=bool(line_up_val) if isinstance(line_up_val, bool) else new_ap.uplink_line_up,
+                rx_bytes=int(rx_val) if isinstance(rx_val, int) else new_ap.rx_bytes,
+                tx_bytes=int(tx_val) if isinstance(tx_val, int) else new_ap.tx_bytes,
+                rx_crc_errors=int(crc_val) if isinstance(crc_val, int) else new_ap.rx_crc_errors,
+            )
+        updated_aps.append(new_ap)
+
+    effective_cluster_stats = cluster_stats if cluster_stats is not None else snapshot.cluster_stats
+    if effective_cluster_stats is None:
+        ap_in = [a.throughput_in_bps for a in updated_aps if a.online and a.throughput_in_bps is not None]
+        ap_out = [a.throughput_out_bps for a in updated_aps if a.online and a.throughput_out_bps is not None]
+        if ap_in or ap_out:
+            effective_cluster_stats = ClusterTrafficStats(
+                throughput_in_bps=sum(ap_in) if ap_in else None,
+                throughput_out_bps=sum(ap_out) if ap_out else None,
+            )
+
+    return replace(
+        snapshot,
+        access_points=updated_aps,
+        cluster_stats=effective_cluster_stats,
+        ssid_configs=ssid_configs if ssid_configs is not None else snapshot.ssid_configs,
     )

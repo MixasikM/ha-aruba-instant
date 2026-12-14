@@ -125,6 +125,8 @@
           "exclude_macs": "Ausgeschlossene MAC-Adressen",
           "enable_roaming_sensors": "Client-Roaming-Sensoren erstellen (AP & SSID)",
           "enable_write_controls": "AP- & SSID-Schreibsteuerung aktivieren",
+          "show_guest_password": "Gast-WLAN-Passwort im Klartext auf QR-Code anzeigen",
+          "qr_ssids": "Zusätzliche SSIDs für WLAN-QR-Codes",
           "scan_interval": "Abfrageintervall (Sekunden)",
           "consider_home": "Nachlaufzeit „Zu Hause“ (Sekunden)"
         },
@@ -138,7 +140,9 @@
           "min_signal": "Schwache Nachbar-Assoziationen unterhalb dieses SNR-Werts ignorieren (0 deaktiviert den Filter).",
           "exclude_macs": "Kommagetrennte Liste auszuschließender MAC-Adressen.",
           "enable_roaming_sensors": "Erstellt zusätzliche Diagnose-Sensoren für Access Point und SSID je Client (standardmäßig aus).",
-          "enable_write_controls": "Optionale Steuerschalter, AP-Neustart-Buttons und Firmware-Upgrade-Aktionen. Für reinen Lesebetrieb ausgeschaltet lassen (auf schreibgeschützten Central-/AOS-10-Konten nicht verfügbar).",
+          "enable_write_controls": "Optionale Steuerschalter, AP-Neustart-Buttons, Gast-Passwort-Rotation und Firmware-Upgrade-Aktionen. Für reinen Lesebetrieb ausgeschaltet lassen (auf schreibgeschützten Central-/AOS-10-Konten nicht verfügbar).",
+          "show_guest_password": "Standardmäßig aus Datenschutzgründen deaktiviert. Aktivieren, um SSID und Klartext-Passwort unter dem QR-Bild einzublenden und live als nicht aufgezeichnetes Attribut bereitzustellen.",
+          "qr_ssids": "Netzwerke vom Aruba-Typ „guest“ erhalten automatisch einen WLAN-QR-Code. Wählen Sie hier weitere SSIDs aus, falls Ihr Gastnetz als Typ „employee“ angelegt wurde.",
           "scan_interval": "Wie oft AP- und Client-Daten von Aruba abgerufen werden (5–300 s).",
           "consider_home": "Toleranzzeit, bevor ein schlafendes Smartphone als abwesend markiert wird (verhindert WLAN-Energiespar-Flapping)."
         }
@@ -303,6 +307,8 @@
           "exclude_macs": "Ausgeschlossene MAC-Adressen",
           "enable_roaming_sensors": "Client-Roaming-Sensoren erstellen (AP & SSID)",
           "enable_write_controls": "AP- & SSID-Schreibsteuerung aktivieren",
+          "show_guest_password": "Gast-WLAN-Passwort im Klartext auf QR-Code anzeigen",
+          "qr_ssids": "Zusätzliche SSIDs für WLAN-QR-Codes",
           "scan_interval": "Abfrageintervall (Sekunden)",
           "consider_home": "Nachlaufzeit „Zu Hause“ (Sekunden)"
         },
@@ -316,7 +322,9 @@
           "min_signal": "Schwache Nachbar-Assoziationen unterhalb dieses SNR-Werts ignorieren (0 deaktiviert den Filter).",
           "exclude_macs": "Kommagetrennte Liste auszuschließender MAC-Adressen.",
           "enable_roaming_sensors": "Erstellt zusätzliche Diagnose-Sensoren für Access Point und SSID je Client.",
-          "enable_write_controls": "Optionale Steuerschalter, AP-Neustart-Buttons und Firmware-Upgrade-Aktionen. Für reinen Lesebetrieb ausgeschaltet lassen (auf schreibgeschützten Central-/AOS-10-Konten nicht verfügbar).",
+          "enable_write_controls": "Optionale Steuerschalter, AP-Neustart-Buttons, Gast-Passwort-Rotation und Firmware-Upgrade-Aktionen. Für reinen Lesebetrieb ausgeschaltet lassen (auf schreibgeschützten Central-/AOS-10-Konten nicht verfügbar).",
+          "show_guest_password": "Standardmäßig aus Datenschutzgründen deaktiviert. Aktivieren, um SSID und Klartext-Passwort unter dem QR-Bild einzublenden und live als nicht aufgezeichnetes Attribut bereitzustellen.",
+          "qr_ssids": "Netzwerke vom Aruba-Typ „guest“ erhalten automatisch einen WLAN-QR-Code. Wählen Sie hier weitere SSIDs aus, falls Ihr Gastnetz als Typ „employee“ angelegt wurde.",
           "scan_interval": "Wie oft AP- und Client-Daten von Aruba abgerufen werden (5–300 s).",
           "consider_home": "Toleranzzeit, bevor ein schlafendes Smartphone als abwesend markiert wird (verhindert WLAN-Energiespar-Flapping)."
         }
@@ -348,6 +356,28 @@
     "sensor": {
       "total_clients": {
         "name": "Clients gesamt"
+      },
+      "cluster_throughput_in": {
+        "name": "Durchsatz eingehend",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Durchsatz (bit/s)"
+          },
+          "frames_fps": {
+            "name": "Paketrate (fps)"
+          }
+        }
+      },
+      "cluster_throughput_out": {
+        "name": "Durchsatz ausgehend",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Durchsatz (bit/s)"
+          },
+          "frames_fps": {
+            "name": "Paketrate (fps)"
+          }
+        }
       },
       "master_ap": {
         "name": "Master-AP"
@@ -404,6 +434,74 @@
       },
       "channel_6ghz": {
         "name": "Kanal 6 GHz"
+      },
+      "tx_power_5ghz": {
+        "name": "Sendeleistung 5 GHz"
+      },
+      "tx_power_2_4ghz": {
+        "name": "Sendeleistung 2,4 GHz"
+      },
+      "tx_power_6ghz": {
+        "name": "Sendeleistung 6 GHz"
+      },
+      "noise_floor_5ghz": {
+        "name": "Grundrauschen 5 GHz"
+      },
+      "noise_floor_2_4ghz": {
+        "name": "Grundrauschen 2,4 GHz"
+      },
+      "noise_floor_6ghz": {
+        "name": "Grundrauschen 6 GHz"
+      },
+      "ap_cpu_utilization": {
+        "name": "CPU-Auslastung"
+      },
+      "ap_memory_free": {
+        "name": "Freier Speicher"
+      },
+      "ap_throughput_in": {
+        "name": "Durchsatz eingehend",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Durchsatz (bit/s)"
+          }
+        }
+      },
+      "ap_throughput_out": {
+        "name": "Durchsatz ausgehend",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Durchsatz (bit/s)"
+          }
+        }
+      },
+      "ap_uplink_speed": {
+        "name": "Uplink-Geschwindigkeit",
+        "state_attributes": {
+          "uplink_port": {
+            "name": "Uplink-Port"
+          },
+          "duplex": {
+            "name": "Duplex-Modus"
+          },
+          "rx_crc_errors": {
+            "name": "Empfangs-CRC-Fehler"
+          }
+        }
+      },
+      "ap_rx_total": {
+        "name": "Ethernet empfangen"
+      },
+      "ap_tx_total": {
+        "name": "Ethernet gesendet"
+      },
+      "ap_interfering_aps": {
+        "name": "Benachbarte APs",
+        "state_attributes": {
+          "rogue_aps": {
+            "name": "Fremde APs (Rogue)"
+          }
+        }
       },
       "ap_ip_address": {
         "name": "IP-Adresse"
@@ -499,6 +597,37 @@
     "button": {
       "ap_reboot": {
         "name": "Access Point neu starten"
+      },
+      "regenerate_guest_password": {
+        "name": "Passwort für {ssid} neu generieren"
+      }
+    },
+    "image": {
+      "guest_wifi_qr": {
+        "name": "WLAN-QR-Code {ssid}",
+        "state_attributes": {
+          "essid": {
+            "name": "ESSID"
+          },
+          "profile_name": {
+            "name": "Profilname"
+          },
+          "network_type": {
+            "name": "Netzwerktyp"
+          },
+          "auth_type": {
+            "name": "Authentifizierungstyp"
+          },
+          "hidden": {
+            "name": "Versteckte SSID"
+          },
+          "vlan": {
+            "name": "VLAN"
+          },
+          "password": {
+            "name": "WLAN-Passwort"
+          }
+        }
       }
     },
     "switch": {
@@ -603,6 +732,28 @@
           "description": "Access Points nach dem Flashen automatisch neu starten."
         }
       }
+    },
+    "set_ssid_password": {
+      "name": "SSID-Passwort setzen oder rotieren",
+      "description": "Setzt ein neues WPA2/WPA3-Passwort für ein Gast-WLAN (oder erzeugt automatisch ein zufälliges xxxx-xxxx-xxxx-Passwort) und aktualisiert sofort den QR-Code.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Integrationseintrag",
+          "description": "Zu aktualisierender Aruba-Instant-Hub-Eintrag (erforderlich bei mehreren Hubs)."
+        },
+        "ssid": {
+          "name": "SSID oder Profilname",
+          "description": "Ziel-WLAN-ESSID oder Aruba-SSID-Profilname."
+        },
+        "password": {
+          "name": "Neues WPA-Passwort",
+          "description": "Optionales ASCII-Passwort (8–63 Zeichen); leer lassen, um automatisch ein zufälliges Passwort zu generieren."
+        },
+        "allow_non_guest": {
+          "name": "Nicht-Gast-SSID erlauben",
+          "description": "Sicherheitsfreigabe zum Ändern von Passwörtern auf Employee-/IoT-SSIDs (standardmäßig deaktiviert)."
+        }
+      }
     }
   },
   "exceptions": {
@@ -623,12 +774,25 @@
     },
     "config_entry_required": {
       "message": "Mehrere Aruba-Instant-Einträge konfiguriert; bitte config_entry_id angeben."
+    },
+    "ssid_not_found": {
+      "message": "SSID bzw. WLAN-Profil „{ssid}“ wurde in diesem Aruba-Eintrag nicht gefunden."
+    },
+    "guest_only_password_rotation": {
+      "message": "Passwortrotation für Nicht-Gast-SSID „{ssid}“ ohne aktiviertes allow_non_guest abgelehnt."
+    },
+    "invalid_wpa_password": {
+      "message": "Ungültiges WPA-Passwort: {error}"
     }
   },
   "issues": {
     "vc_vip_unreachable": {
       "title": "Dedizierte Cluster-IP {vc_ip} ist nicht erreichbar ({site_name})",
       "description": "Der Aruba-Cluster {site_name} meldet eine dedizierte Virtual-Controller-IP ({vc_ip}), die von Home Assistant jedoch nicht erreicht werden kann (z. B. aufgrund von VLAN-, Subnetz- oder Firewall-Einstellungen). Die Abfrage läuft normal über den aktiven Master-Access-Point ({conductor_ip}) weiter, und Home Assistant prüft {vc_ip} regelmäßig im Hintergrund."
+    },
+    "ap_uplink_degraded": {
+      "title": "Gedrosselter Ethernet-Uplink an {ap_name}: {speed} ({site_name})",
+      "description": "Der Access Point {ap_name} in {site_name} hat am Uplink-Port {port} nur {speed} ({duplex}-Duplex) statt Gigabit-Ethernet (1000 Mbit/s+ Vollduplex) ausgehandelt. Prüfen Sie Patchkabel, RJ45-Stecker, PoE-Injektor oder Switch-Port. Diese Warnung verschwindet automatisch, sobald wieder Gigabit-Vollduplex anliegt."
     }
   }
 }

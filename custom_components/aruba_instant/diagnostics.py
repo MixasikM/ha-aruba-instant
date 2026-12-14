@@ -13,6 +13,7 @@ from .const import (
     CONF_EXCLUDE_MACS,
     CONF_HOSTS,
     CONF_NETWORK_NAME,
+    CONF_QR_SSIDS,
     CONF_SITE_NAME,
     CONF_TRACKED_SSIDS,
 )
@@ -21,6 +22,11 @@ from .coordinator import ArubaInstantConfigEntry
 TO_REDACT = {
     "username",
     "password",
+    "passphrase",
+    "wpa_passphrase",
+    "wpa-passphrase",
+    "ssid_configs",
+    CONF_QR_SSIDS,
     "sid",
     "uid-aruba",
     "host",

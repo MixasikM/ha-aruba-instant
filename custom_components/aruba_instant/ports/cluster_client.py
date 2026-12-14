@@ -5,8 +5,16 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
+from typing import Any
 
-from ..engine.models import ClusterSnapshot, FirmwareCheckResult, FirmwareImageInfo
+from ..engine.models import (
+    ApHardwareStats,
+    ClusterSnapshot,
+    ClusterTrafficStats,
+    FirmwareCheckResult,
+    FirmwareImageInfo,
+    SsidSecurityConfig,
+)
 
 
 class ArubaClientError(Exception):
@@ -59,6 +67,21 @@ class BaseArubaClusterClient(ABC):
         """Fetch optional firmware, reboot cause, and image-check details."""
         return (None, None)
 
+    async def async_fetch_telemetry_stats(
+        self,
+        ap_ips: Iterable[str],
+    ) -> tuple[ClusterTrafficStats | None, dict[str, ApHardwareStats]]:
+        """Fetch optional 60s cluster traffic and per-AP CPU/memory/interference stats."""
+        return (None, {})
+
+    async def async_fetch_interface_and_wlan_details(
+        self,
+        ap_ips: Iterable[str],
+        preferred_ports: dict[str, str] | None = None,
+    ) -> tuple[dict[str, dict[str, Any]], tuple[SsidSecurityConfig, ...]]:
+        """Fetch optional 300s Ethernet interface counters and WLAN PSK/QR configs."""
+        return ({}, ())
+
     async def async_reboot_ap(self, ap_ip: str) -> None:
         """Reboot a single Access Point by IP address (opt-in write operation)."""
         raise ArubaReadOnlyCliError("AP reboot is not supported by this transport client")
@@ -66,6 +89,10 @@ class BaseArubaClusterClient(ABC):
     async def async_set_ssid_enabled(self, profile_name: str, enabled: bool) -> None:
         """Enable or disable a WLAN SSID profile (opt-in write operation)."""
         raise ArubaReadOnlyCliError("SSID control is not supported by this transport client")
+
+    async def async_set_ssid_password(self, profile_name: str, passphrase: str) -> None:
+        """Update the WPA passphrase of a WLAN SSID profile (opt-in write operation)."""
+        raise ArubaReadOnlyCliError("SSID password update is not supported by this transport client")
 
     async def async_upgrade_firmware(
         self,

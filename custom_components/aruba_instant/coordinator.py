@@ -26,16 +26,21 @@ from .const import (
     CONF_EXCLUDE_MACS,
     CONF_INCLUDE_WIRED_CLIENTS,
     CONF_MIN_SIGNAL,
+    CONF_QR_SSIDS,
     CONF_REQUIRE_IP,
     CONF_SCAN_INTERVAL,
+    CONF_SHOW_GUEST_PASSWORD,
     CONF_TRACK_NEW_CLIENTS,
     CONF_TRACK_UNNAMED_CLIENTS,
     CONF_TRACKED_SSIDS,
     CONF_UNSELECTED_SSID_MODE,
     DEFAULT_CONSIDER_HOME,
     DEFAULT_FIRMWARE_REFRESH_SECONDS,
+    DEFAULT_INTERFACE_REFRESH_SECONDS,
     DEFAULT_MIN_SIGNAL,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_TELEMETRY_REFRESH_SECONDS,
+    DEGRADED_UPLINK_THRESHOLD_MBPS,
     DOMAIN,
     MAX_TRANSIENT_POLL_FAILURES,
     TOPOLOGY_CLUSTER,
@@ -45,13 +50,17 @@ from .const import (
 from .engine.filters import ClientDecision, FilterConfig, evaluate_client, parse_mac_set
 from .engine.models import (
     AccessPoint,
+    ApHardwareStats,
     ClusterSnapshot,
+    ClusterTrafficStats,
     FirmwareCheckResult,
     FirmwareImageInfo,
+    SsidSecurityConfig,
     WirelessClient,
+    WirelessNetwork,
     normalize_mac,
 )
-from .engine.parsers import enrich_snapshot_with_firmware
+from .engine.parsers import enrich_snapshot_with_firmware, enrich_snapshot_with_telemetry
 from .ports.cluster_client import (
     ArubaAuthError,
     ArubaClientError,
@@ -114,6 +123,13 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
         self._firmware_info: FirmwareImageInfo | None = None
         self._firmware_check: FirmwareCheckResult | None = None
         self._last_firmware_fetch: datetime | None = None
+        self._cluster_stats: ClusterTrafficStats | None = None
+        self._ap_stats_by_ip: dict[str, ApHardwareStats] = {}
+        self._last_telemetry_fetch: datetime | None = None
+        self._interface_by_ip: dict[str, dict[str, Any]] = {}
+        self._ssid_configs: tuple[SsidSecurityConfig, ...] = ()
+        self._last_interface_fetch: datetime | None = None
+        self._active_uplink_issue_ids: set[str] = set()
         self._store: Store[dict[str, Any]] = Store(
             hass,
             version=1,
@@ -137,6 +153,51 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
     def enable_write_controls(self) -> bool:
         """Return True if opt-in write controls (switches, reboot button, firmware install) are enabled."""
         return bool(self.config_entry.options.get(CONF_ENABLE_WRITE_CONTROLS, False))
+
+    @property
+    def show_guest_password(self) -> bool:
+        """Return True if plaintext guest password should be rendered on QR and attributes."""
+        return bool(self.config_entry.options.get(CONF_SHOW_GUEST_PASSWORD, False))
+
+    @property
+    def qr_ssids(self) -> set[str]:
+        """Return additional SSIDs explicitly opted into Wi-Fi QR code entities."""
+        return {
+            str(s).strip()
+            for s in self.config_entry.options.get(CONF_QR_SSIDS, [])
+            if str(s).strip()
+        }
+
+    def is_qr_enabled_for_network(self, net: WirelessNetwork) -> bool:
+        """Return True if a WirelessNetwork should expose a Wi-Fi QR code image entity."""
+        extra = self.qr_ssids
+        return net.is_guest or net.essid in extra or net.profile_name in extra
+
+    def get_ssid_security_config(self, net: WirelessNetwork) -> SsidSecurityConfig | None:
+        """Look up parsed `SsidSecurityConfig` for a `WirelessNetwork`."""
+        configs = self.data.ssid_configs if self.data is not None else self._ssid_configs
+        for cfg in configs:
+            if cfg.profile_name == net.profile_name:
+                return cfg
+        for cfg in configs:
+            if cfg.essid == net.essid:
+                return cfg
+        return None
+
+    @callback
+    def clear_repairs_issues(self) -> None:
+        """Delete all Repairs issues raised for this config entry."""
+        entry_id = self.config_entry.entry_id
+        ir.async_delete_issue(self.hass, DOMAIN, f"vc_vip_unreachable_{entry_id}")
+        candidate_ids = set(self._active_uplink_issue_ids)
+        for sid in self.known_aps:
+            candidate_ids.add(f"ap_uplink_degraded_{entry_id}_{sid}")
+        if self.data is not None:
+            for ap in self.data.access_points:
+                candidate_ids.add(f"ap_uplink_degraded_{entry_id}_{ap.stable_id}")
+        for issue_id in candidate_ids:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+        self._active_uplink_issue_ids.clear()
 
     async def async_load_client_store(self) -> None:
         """Restore persisted per-MAC last_seen timestamps and ESSIDs from HA storage."""
@@ -340,7 +401,9 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                 raw_mac = suffix.removesuffix("_access_point").removesuffix("_ssid")
                 mac = normalize_mac(raw_mac)
 
-            elif reg_entry.domain == Platform.BUTTON and suffix.endswith("_reboot"):
+            elif reg_entry.domain == Platform.BUTTON and (
+                suffix.endswith("_reboot") or suffix.endswith("_regenerate_password")
+            ):
                 if not self.enable_write_controls and reg_entry.disabled_by is None:
                     registry.async_update_entity(
                         reg_entry.entity_id,
@@ -357,6 +420,32 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                     )
                 elif self.enable_write_controls and reg_entry.disabled_by == er.RegistryEntryDisabler.INTEGRATION:
                     registry.async_update_entity(reg_entry.entity_id, disabled_by=None)
+                continue
+            elif (
+                reg_entry.domain == Platform.IMAGE
+                and suffix.startswith("ssid_")
+                and suffix.endswith("_qr")
+            ):
+                if self.data is not None:
+                    prof = suffix.removeprefix("ssid_").removesuffix("_qr")
+                    net = next(
+                        (n for n in self.data.networks if n.profile_name == prof),
+                        None,
+                    )
+                    if net is not None:
+                        qr_on = self.is_qr_enabled_for_network(net)
+                        if not qr_on and reg_entry.disabled_by is None:
+                            registry.async_update_entity(
+                                reg_entry.entity_id,
+                                disabled_by=er.RegistryEntryDisabler.INTEGRATION,
+                            )
+                        elif (
+                            qr_on
+                            and reg_entry.disabled_by == er.RegistryEntryDisabler.INTEGRATION
+                        ):
+                            registry.async_update_entity(
+                                reg_entry.entity_id, disabled_by=None
+                            )
                 continue
 
             if mac is None:
@@ -521,6 +610,81 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                 self._firmware_check,
             )
 
+        online_ap_ips = [
+            ap.ip_address.rstrip("*").strip()
+            for ap in snapshot.access_points
+            if ap.online and ap.ip_address
+        ]
+        preferred_ports = {
+            ap.ip_address.rstrip("*").strip(): ap.uplink_port
+            for ap in snapshot.access_points
+            if ap.online and ap.ip_address and ap.uplink_port
+        }
+
+        if (
+            self._last_telemetry_fetch is None
+            or (now - self._last_telemetry_fetch).total_seconds()
+            >= DEFAULT_TELEMETRY_REFRESH_SECONDS
+        ):
+            fetch_tel = getattr(self.client, "async_fetch_telemetry_stats", None)
+            if callable(fetch_tel):
+                try:
+                    c_stats, ap_stats = await fetch_tel(online_ap_ips)
+                    if c_stats is not None:
+                        self._cluster_stats = c_stats
+                    if ap_stats:
+                        self._ap_stats_by_ip.update(ap_stats)
+                    self._last_telemetry_fetch = now
+                except ArubaAuthError:
+                    self._last_telemetry_fetch = now
+                except ArubaClientError as exc:
+                    self._last_telemetry_fetch = now
+                    _LOGGER.debug(
+                        "Auxiliary telemetry stats refresh skipped for %s: %s",
+                        self.site_name,
+                        exc,
+                    )
+            else:
+                self._last_telemetry_fetch = now
+
+        if (
+            self._last_interface_fetch is None
+            or (now - self._last_interface_fetch).total_seconds()
+            >= DEFAULT_INTERFACE_REFRESH_SECONDS
+        ):
+            fetch_if = getattr(
+                self.client, "async_fetch_interface_and_wlan_details", None
+            )
+            if callable(fetch_if):
+                try:
+                    if_map, ssid_cfgs = await fetch_if(
+                        online_ap_ips, preferred_ports=preferred_ports
+                    )
+                    if if_map:
+                        self._interface_by_ip.update(if_map)
+                    if ssid_cfgs:
+                        self._ssid_configs = ssid_cfgs
+                    self._last_interface_fetch = now
+                except ArubaAuthError:
+                    self._last_interface_fetch = now
+                except ArubaClientError as exc:
+                    self._last_interface_fetch = now
+                    _LOGGER.debug(
+                        "Auxiliary interface/WLAN refresh skipped for %s: %s",
+                        self.site_name,
+                        exc,
+                    )
+            else:
+                self._last_interface_fetch = now
+
+        snapshot = enrich_snapshot_with_telemetry(
+            snapshot,
+            cluster_stats=self._cluster_stats,
+            ap_stats_by_ip=self._ap_stats_by_ip,
+            interface_by_ip=self._interface_by_ip,
+            ssid_configs=self._ssid_configs,
+        )
+
         if missing_ids:
             self._checked_missing_aps.update(missing_ids)
             allowed_macs = {
@@ -542,6 +706,12 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                     # Removed from cluster AP Allowlist -> prune device and cached metadata
                     self.known_aps.pop(sid, None)
                     self._checked_missing_aps.discard(sid)
+                    ir.async_delete_issue(
+                        self.hass, DOMAIN, f"ap_uplink_degraded_{entry_id}_{sid}"
+                    )
+                    self._active_uplink_issue_ids.discard(
+                        f"ap_uplink_degraded_{entry_id}_{sid}"
+                    )
                     old_ip = meta.get("ip_address", "")
                     if old_ip in self.known_cluster_ips:
                         self.known_cluster_ips.remove(old_ip)
@@ -553,6 +723,12 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                     # User explicitly removed offline AP device in Home Assistant UI
                     self.known_aps.pop(sid, None)
                     self._checked_missing_aps.discard(sid)
+                    ir.async_delete_issue(
+                        self.hass, DOMAIN, f"ap_uplink_degraded_{entry_id}_{sid}"
+                    )
+                    self._active_uplink_issue_ids.discard(
+                        f"ap_uplink_degraded_{entry_id}_{sid}"
+                    )
                     clients_updated = True
                     continue
                 snapshot.access_points.append(
@@ -589,6 +765,7 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                 clients_updated = True
 
         self._sync_device_registry_metadata(snapshot)
+        self._sync_uplink_repairs(snapshot)
 
         for ssid in snapshot.all_ssids:
             self.discovered_ssids.add(ssid)
@@ -615,6 +792,58 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
         """Force an immediate firmware & image-check refresh outside normal 30-min cadence."""
         self._last_firmware_fetch = None
         await self.async_refresh()
+
+    async def async_refresh_wlan_details_now(self) -> None:
+        """Force an immediate WLAN & interface security refresh (e.g. after password rotation)."""
+        self._last_interface_fetch = None
+        await self.async_refresh()
+
+    @callback
+    def _sync_uplink_repairs(self, snapshot: ClusterSnapshot) -> None:
+        """Create or auto-clear Repairs warnings for degraded Ethernet AP uplinks."""
+        entry_id = self.config_entry.entry_id
+        current_degraded: set[str] = set()
+
+        for ap in snapshot.access_points:
+            issue_id = f"ap_uplink_degraded_{entry_id}_{ap.stable_id}"
+            is_degraded = False
+            if ap.online and ap.uplink_line_up is not False:
+                if (
+                    ap.uplink_speed_mbps is not None
+                    and 0 < ap.uplink_speed_mbps < DEGRADED_UPLINK_THRESHOLD_MBPS
+                ):
+                    is_degraded = True
+                elif (ap.uplink_duplex or "").strip().lower() == "half":
+                    is_degraded = True
+
+            if is_degraded:
+                current_degraded.add(issue_id)
+                ir.async_create_issue(
+                    self.hass,
+                    DOMAIN,
+                    issue_id,
+                    is_fixable=False,
+                    is_persistent=False,
+                    severity=ir.IssueSeverity.WARNING,
+                    translation_key="ap_uplink_degraded",
+                    translation_placeholders={
+                        "ap_name": ap.name,
+                        "site_name": self.site_name,
+                        "port": ap.uplink_port or "eth0",
+                        "speed": (
+                            f"{ap.uplink_speed_mbps} Mbit/s"
+                            if ap.uplink_speed_mbps is not None
+                            else "unknown"
+                        ),
+                        "duplex": ap.uplink_duplex or "unknown",
+                    },
+                )
+            else:
+                ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+
+        for stale_id in self._active_uplink_issue_ids - current_degraded:
+            ir.async_delete_issue(self.hass, DOMAIN, stale_id)
+        self._active_uplink_issue_ids = current_degraded
 
     @callback
     def _sync_device_registry_metadata(self, snapshot: ClusterSnapshot) -> None:
