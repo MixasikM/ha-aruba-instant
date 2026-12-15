@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.1] - 2026-12-15
+
+### Fixed
+- **HACS / `hassfest` packaging compliance:** Rebuilt release archive (`aruba_instant.zip`) without the redundant `Pillow>=10.0.0` manifest requirement (already provided by Home Assistant Core) and with `hassfest`-compliant ICU `{ssid}` placeholders in `strings.json` and `translations/en.json`.
+
+### Changed
+- Reorganized `README.md` into clear sections for Presence Tracking, AP Telemetry, Management Controls, and Built-in Lovelace Cards.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added
