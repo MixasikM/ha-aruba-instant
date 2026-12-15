@@ -15,6 +15,7 @@ import re
 import sys
 import types
 from typing import Any
+import uuid
 
 import pytest
 import voluptuous as vol
@@ -191,14 +192,19 @@ def _install_ha_stubs() -> None:
             self.config = types.SimpleNamespace(components={"http", "frontend"})
             self.services = _FakeServices()
             self.states = _FakeStates()
+            self._test_entries_reloads: list[str] = []
             self.config_entries = types.SimpleNamespace(
                 _entries=[],
+                scheduled_reloads=self._test_entries_reloads,
                 async_entries=lambda domain=None: (
                     [e for e in self.config_entries._entries if domain is None or e.domain == domain]
                 ),
                 async_forward_entry_setups=self._async_noop,
                 async_unload_platforms=self._async_true,
                 async_update_entry=self._async_update_entry,
+                async_add_subentry=self._async_add_subentry,
+                async_update_subentry=self._async_update_subentry,
+                async_schedule_reload=self._async_schedule_reload,
             )
 
         def _async_update_entry(self, entry: Any, **kwargs: Any) -> bool:
@@ -207,6 +213,31 @@ def _install_ha_stubs() -> None:
             if "options" in kwargs:
                 entry.options = dict(kwargs["options"])
             return True
+
+        def _async_add_subentry(self, entry: Any, subentry: Any) -> bool:
+            entry.subentries[subentry.subentry_id] = subentry
+            return True
+
+        def _async_update_subentry(
+            self,
+            entry: Any,
+            subentry: Any,
+            *,
+            title: str | None = None,
+            data: Any = None,
+        ) -> bool:
+            updated = ce_mod.ConfigSubentry(
+                data=subentry.data if data is None else data,
+                subentry_id=subentry.subentry_id,
+                subentry_type=subentry.subentry_type,
+                title=subentry.title if title is None else title,
+                unique_id=subentry.unique_id,
+            )
+            entry.subentries[subentry.subentry_id] = updated
+            return True
+
+        def _async_schedule_reload(self, entry_id: str) -> None:
+            self._test_entries_reloads.append(entry_id)
 
         async def _async_noop(self, *args: Any, **kwargs: Any) -> None:
             return None
@@ -281,6 +312,14 @@ def _install_ha_stubs() -> None:
     ce_mod.SOURCE_REAUTH = "reauth"  # type: ignore[attr-defined]
     ce_mod.SOURCE_RECONFIGURE = "reconfigure"  # type: ignore[attr-defined]
 
+    @dataclass(frozen=True, kw_only=True)
+    class ConfigSubentry:
+        data: Any = field(default_factory=dict)
+        subentry_id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
+        subentry_type: str = ""
+        title: str = ""
+        unique_id: str | None = None
+
     class ConfigEntry:
         __class_getitem__ = classmethod(lambda cls, item: cls)
 
@@ -300,12 +339,23 @@ def _install_ha_stubs() -> None:
             self.options = dict(options or {})
             self.unique_id = unique_id
             self.domain = domain
+            self.subentries: dict[str, ConfigSubentry] = {}
             self.runtime_data: Any = None
             self.reauth_calls: list[dict[str, Any]] = []
             self.unload_callbacks: list[Callable[[], Any]] = []
+            self.update_listeners: list[Callable[..., Any]] = []
 
         def async_on_unload(self, cb: Callable[[], Any]) -> None:
             self.unload_callbacks.append(cb)
+
+        def add_update_listener(self, cb: Callable[..., Any]) -> Callable[[], None]:
+            self.update_listeners.append(cb)
+
+            def _unsub() -> None:
+                if cb in self.update_listeners:
+                    self.update_listeners.remove(cb)
+
+            return _unsub
 
         def async_get_active_flows(
             self, hass: Any, sources: set[str] | None = None
@@ -432,6 +482,7 @@ def _install_ha_stubs() -> None:
         automatic_reload = True
 
     ce_mod.ConfigEntry = ConfigEntry  # type: ignore[attr-defined]
+    ce_mod.ConfigSubentry = ConfigSubentry  # type: ignore[attr-defined]
     ce_mod.ConfigFlow = ConfigFlow  # type: ignore[attr-defined]
     ce_mod.ConfigFlowResult = dict  # type: ignore[attr-defined]
     ce_mod.OptionsFlow = OptionsFlow  # type: ignore[attr-defined]
@@ -471,6 +522,8 @@ def _install_ha_stubs() -> None:
         identifiers: set[tuple[str, str]] = field(default_factory=set)
         connections: set[tuple[str, str]] = field(default_factory=set)
         config_entries: set[str] = field(default_factory=set)
+        config_subentry_id: str | None = None
+        area_id: str | None = None
         name: str | None = None
         name_by_user: str | None = None
         via_device_id: str | None = None
@@ -479,8 +532,9 @@ def _install_ha_stubs() -> None:
         serial_number: str | None = None
 
     class FakeDeviceRegistry:
-        def __init__(self) -> None:
+        def __init__(self, hass: Any = None) -> None:
             self.devices: dict[str, DeviceEntry] = {}
+            self.hass = hass
 
         def async_get(self, device_id: str) -> DeviceEntry | None:
             return self.devices.get(device_id)
@@ -494,9 +548,11 @@ def _install_ha_stubs() -> None:
                     # Mirror real HA DeviceRegistry behavior updating metadata when supplied
                     if cfg_id:
                         dev.config_entries.add(cfg_id)
+                    if "config_subentry_id" in kwargs:
+                        dev.config_subentry_id = kwargs["config_subentry_id"]
                     if kwargs.get("name"):
                         dev.name = kwargs["name"]
-                    for field_name in ("sw_version", "hw_version", "serial_number"):
+                    for field_name in ("sw_version", "hw_version", "serial_number", "via_device_id"):
                         if kwargs.get(field_name) is not None:
                             setattr(dev, field_name, kwargs[field_name])
                     return dev
@@ -506,7 +562,10 @@ def _install_ha_stubs() -> None:
                 identifiers=idents,
                 connections=conns,
                 config_entries={cfg_id} if cfg_id else set(),
+                config_subentry_id=kwargs.get("config_subentry_id"),
+                area_id=kwargs.get("area_id"),
                 name=kwargs.get("name"),
+                name_by_user=kwargs.get("name_by_user"),
                 via_device_id=kwargs.get("via_device_id"),
                 sw_version=kwargs.get("sw_version"),
                 hw_version=kwargs.get("hw_version"),
@@ -524,7 +583,29 @@ def _install_ha_stubs() -> None:
                 if not dev.config_entries:
                     self.devices.pop(device_id, None)
                     return None
-            for field_name in ("sw_version", "hw_version", "serial_number", "name"):
+            if "new_config_subentry_id" in kwargs:
+                old_sub = dev.config_subentry_id
+                new_sub = kwargs["new_config_subentry_id"]
+                if new_sub != old_sub and any(
+                    other.via_device_id == device_id
+                    for other in self.devices.values()
+                ):
+                    raise HomeAssistantError(f"Can't move device {device_id}: it has child devices")
+                dev.config_subentry_id = new_sub
+                if (
+                    new_sub != old_sub
+                    and self.hass is not None
+                    and (ent_reg := self.hass.data.get("_er")) is not None
+                ):
+                    for eid, ent in list(ent_reg.entities.items.items()):
+                        if (
+                            ent.device_id == device_id
+                            and ent.config_entry_id in dev.config_entries
+                            and ent.config_subentry_id == old_sub
+                            and ent.config_subentry_id != new_sub
+                        ):
+                            ent_reg.entities.items.pop(eid, None)
+            for field_name in ("sw_version", "hw_version", "serial_number", "name", "via_device_id", "area_id"):
                 if field_name in kwargs:
                     setattr(dev, field_name, kwargs[field_name])
             return dev
@@ -549,7 +630,12 @@ def _install_ha_stubs() -> None:
     dr_mod.format_mac = format_mac  # type: ignore[attr-defined]
     dr_mod.DeviceInfo = DeviceInfo  # type: ignore[attr-defined]
     dr_mod.DeviceEntry = DeviceEntry  # type: ignore[attr-defined]
-    dr_mod.async_get = lambda hass: hass.data.setdefault("_dr", FakeDeviceRegistry())  # type: ignore[attr-defined]
+    dr_mod.async_get = lambda hass: hass.data.setdefault("_dr", FakeDeviceRegistry(hass))  # type: ignore[attr-defined]
+    dr_mod.async_entries_for_config_entry = (  # type: ignore[attr-defined]
+        lambda dev_reg, entry_id: [
+            dev for dev in dev_reg.devices.values() if entry_id in dev.config_entries
+        ]
+    )
 
     er_mod = types.ModuleType("homeassistant.helpers.entity_registry")
 
@@ -567,6 +653,7 @@ def _install_ha_stubs() -> None:
         disabled_by: RegistryEntryDisabler | None = None
         original_name: str | None = None
         device_id: str | None = None
+        config_subentry_id: str | None = None
 
     class FakeEntityCollection:
         def __init__(self) -> None:
@@ -613,6 +700,8 @@ def _install_ha_stubs() -> None:
                 entry.unique_id = new_uid
             if "disabled_by" in kwargs:
                 entry.disabled_by = kwargs["disabled_by"]
+            if "config_subentry_id" in kwargs:
+                entry.config_subentry_id = kwargs["config_subentry_id"]
             return entry
 
         def async_remove(self, entity_id: str) -> None:
@@ -645,6 +734,9 @@ def _install_ha_stubs() -> None:
     er_mod.async_get = lambda hass: hass.data.setdefault("_er", FakeEntityRegistry())  # type: ignore[attr-defined]
     er_mod.async_migrate_entries = async_migrate_entries  # type: ignore[attr-defined]
     er_mod.async_entries_for_device = async_entries_for_device  # type: ignore[attr-defined]
+    er_mod.async_entries_for_config_entry = (  # type: ignore[attr-defined]
+        lambda ent_reg, entry_id: ent_reg.entities.get_entries_for_config_entry_id(entry_id)
+    )
 
     ep_mod = types.ModuleType("homeassistant.helpers.entity_platform")
     ep_mod.AddConfigEntryEntitiesCallback = Callable[[list[Any]], None]  # type: ignore[attr-defined]

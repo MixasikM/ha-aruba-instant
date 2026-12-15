@@ -18,7 +18,12 @@ from .const import DOMAIN
 from .coordinator import ArubaDataUpdateCoordinator, ArubaInstantConfigEntry
 from .engine.models import AccessPoint, WirelessNetwork
 from .engine.qr import generate_guest_passphrase
-from .entity import ArubaCoordinatorEntity, build_ap_device_info, build_hub_device_info
+from .entity import (
+    ArubaCoordinatorEntity,
+    build_ap_device_info,
+    build_hub_device_info,
+    resolve_active_subentry_id,
+)
 from .ports.cluster_client import ArubaClientError
 
 PARALLEL_UPDATES = 0
@@ -67,7 +72,12 @@ async def async_setup_entry(
             new_entities.append(btn)
 
         if new_entities:
-            async_add_entities(new_entities)
+            async_add_entities(
+                new_entities,
+                config_subentry_id=resolve_active_subentry_id(
+                    entry, getattr(runtime_data, "infrastructure_subentry_id", None)
+                ),
+            )
 
     entry.async_on_unload(coordinator.async_add_listener(_async_discover_buttons))
     _async_discover_buttons()

@@ -13,6 +13,7 @@ from PIL import Image
 import pytest
 
 from custom_components.aruba_instant import (
+    _async_subentry_guard_listener,
     async_remove_config_entry_device,
     async_remove_entry,
     async_setup,
@@ -128,6 +129,21 @@ from custom_components.aruba_instant.engine.parsers import (
     parse_image_check_xml,
 )
 
+
+def _collect(
+    bucket: list[Any], subentry_calls: list[tuple[str | None, int]] | None = None
+):
+    """Build an async_add_entities callback accepting config_subentry_id."""
+
+    def _add(
+        entities: list[Any], *, config_subentry_id: str | None = None, **_kw: Any
+    ) -> None:
+        bucket.extend(entities)
+        if subentry_calls is not None:
+            subentry_calls.append((config_subentry_id, len(entities)))
+
+    return _add
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 INTEGRATION_DIR = REPO_ROOT / "custom_components" / "aruba_instant"
 
@@ -170,7 +186,7 @@ def test_manifest_hacs_brand_and_i18n_parity() -> None:
     assert keys[1] == "name"
     assert keys[2:] == sorted(keys[2:]), "manifest.json keys after name must be alphabetical"
     assert manifest["integration_type"] == "hub"
-    assert manifest["version"] == "0.4.1"
+    assert manifest["version"] == "0.4.2"
     assert manifest["after_dependencies"] == ["frontend", "http"]
     assert manifest["connectivity"] == ["network"]
     assert manifest["requirements"] == [
@@ -561,7 +577,7 @@ async def test_coordinator_consider_home_reauth_entities_and_diagnostics() -> No
     entry.runtime_data = type(
         "Runtime", (), {"coordinator": coord, "client": mock_client, "cluster_device_id": "dev_1", "site_name": "MainCluster", "topology_mode": TOPOLOGY_CLUSTER}
     )()
-    await async_setup_dt(hass, entry, added_dt.extend)  # type: ignore[arg-type]
+    await async_setup_dt(hass, entry, _collect(added_dt))  # type: ignore[arg-type]
 
     by_eid = {e.entity_id: e for e in added_dt}
     assert "device_tracker.aruba_alice_phone" in by_eid
@@ -585,7 +601,7 @@ async def test_coordinator_consider_home_reauth_entities_and_diagnostics() -> No
 
     # Sensors: master_ap in cluster mode + 6ghz util on AP-Lobby + uptime 120s drift guard
     added_sensors: list[Any] = []
-    await async_setup_sensor(hass, entry, added_sensors.extend)  # type: ignore[arg-type]
+    await async_setup_sensor(hass, entry, _collect(added_sensors))  # type: ignore[arg-type]
     sensor_eids = {s.entity_id: s for s in added_sensors}
     assert "sensor.aruba_maincluster_total_clients" in sensor_eids
     assert "sensor.aruba_maincluster_master_ap" in sensor_eids
@@ -699,7 +715,7 @@ async def test_options_flow_registry_sync_and_multi_ap_omits_master_ap() -> None
 
     # Multi-AP omits Master AP sensor
     added_sensors: list[Any] = []
-    await async_setup_sensor(hass, entry, added_sensors.extend)  # type: ignore[arg-type]
+    await async_setup_sensor(hass, entry, _collect(added_sensors))  # type: ignore[arg-type]
     assert not any(isinstance(s, ArubaClusterMasterApSensor) for s in added_sensors)
 
     # User-disabled entity must never be overwritten by sync_registry_filters
@@ -821,7 +837,7 @@ async def test_integration_setup_unload_binary_sensors_roaming_and_enable_rest(
     assert reg_pre.entities.items["device_tracker.aruba_alice_phone_dup"].unique_id == "aa:bb:cc:11:22:33"
 
     dt_entities: list[ArubaClientScannerEntity] = []
-    await async_setup_dt(hass, entry, dt_entities.extend)  # type: ignore[arg-type]
+    await async_setup_dt(hass, entry, _collect(dt_entities))  # type: ignore[arg-type]
     dt_by_eid = {e.entity_id: e for e in dt_entities}
     restored_bare = dt_by_eid["device_tracker.aruba_bare_away_phone"]
     assert restored_bare.unique_id == "cluster_init_aa:bb:cc:77:88:99"
@@ -858,7 +874,7 @@ async def test_integration_setup_unload_binary_sensors_roaming_and_enable_rest(
 
     # Binary sensor & roaming sensor assertions
     bin_entities: list[Any] = []
-    await async_setup_binary_sensor(hass, entry, bin_entities.extend)  # type: ignore[arg-type]
+    await async_setup_binary_sensor(hass, entry, _collect(bin_entities))  # type: ignore[arg-type]
     assert {b.entity_id for b in bin_entities} == {
         "binary_sensor.aruba_ap_lobby_online",
         "binary_sensor.aruba_ap_lab_desk_online",
@@ -871,7 +887,7 @@ async def test_integration_setup_unload_binary_sensors_roaming_and_enable_rest(
     assert any(isinstance(b, ArubaApConductorBinarySensor) and b.is_on is True for b in bin_entities)
 
     sensors: list[Any] = []
-    await async_setup_sensor(hass, entry, sensors.extend)  # type: ignore[arg-type]
+    await async_setup_sensor(hass, entry, _collect(sensors))  # type: ignore[arg-type]
     ap_roam = [s for s in sensors if isinstance(s, ArubaClientAccessPointSensor)]
     ssid_roam = [s for s in sensors if isinstance(s, ArubaClientSsidSensor)]
     assert any(s.entity_id == "sensor.aruba_alice_phone_access_point" and s.native_value == "AP-Lab Desk" for s in ap_roam)
@@ -1073,7 +1089,7 @@ async def test_v020_firmware_channels_write_controls_and_purge_service() -> None
 
     # 1. Binary sensors: conductor + AP hardware attributes (MAC, Serial, IP, Class)
     bs_list: list[Any] = []
-    await async_setup_binary_sensor(hass, entry, bs_list.extend)  # type: ignore[arg-type]
+    await async_setup_binary_sensor(hass, entry, _collect(bs_list))  # type: ignore[arg-type]
     bs_by_eid = {b.entity_id: b for b in bs_list}
     online_lobby = bs_by_eid["binary_sensor.aruba_ap_lobby_online"]
     assert isinstance(online_lobby, ArubaApOnlineBinarySensor)
@@ -1088,7 +1104,7 @@ async def test_v020_firmware_channels_write_controls_and_purge_service() -> None
 
     # 2. Sensors: radio channels, AP/cluster firmware, last_reboot_cause
     sensors: list[Any] = []
-    await async_setup_sensor(hass, entry, sensors.extend)  # type: ignore[arg-type]
+    await async_setup_sensor(hass, entry, _collect(sensors))  # type: ignore[arg-type]
     s_by_eid = {s.entity_id: s for s in sensors}
     assert s_by_eid["sensor.aruba_ap_lobby_5ghz_channel"].native_value == "36E"
     assert s_by_eid["sensor.aruba_ap_lobby_2_4ghz_channel"].native_value == "1"
@@ -1105,7 +1121,7 @@ async def test_v020_firmware_channels_write_controls_and_purge_service() -> None
 
     # 3. UpdateEntity 3-state contract + RELEASE_NOTES / release_summary / release-train release_url
     updates: list[Any] = []
-    await async_setup_update(hass, entry, updates.extend)  # type: ignore[arg-type]
+    await async_setup_update(hass, entry, _collect(updates))  # type: ignore[arg-type]
     upd = updates[0]
     assert isinstance(upd, ArubaClusterFirmwareUpdateEntity)
     assert UpdateEntityFeature.PROGRESS in upd.supported_features
@@ -1199,8 +1215,8 @@ async def test_v020_firmware_channels_write_controls_and_purge_service() -> None
     # 4. Write controls: button + switch, and auto-disable when turned off
     buttons: list[Any] = []
     switches: list[Any] = []
-    await async_setup_button(hass, entry, buttons.extend)  # type: ignore[arg-type]
-    await async_setup_switch(hass, entry, switches.extend)  # type: ignore[arg-type]
+    await async_setup_button(hass, entry, _collect(buttons))  # type: ignore[arg-type]
+    await async_setup_switch(hass, entry, _collect(switches))  # type: ignore[arg-type]
     btn_map = {b.entity_id: b for b in buttons}
     sw_map = {s.entity_id: s for s in switches}
     reboot_btn = btn_map["button.aruba_ap_lab_desk_reboot"]
@@ -1555,9 +1571,9 @@ async def test_v040_telemetry_tiers_guest_qr_password_rotation_and_uplink_repair
     sensors: list[Any] = []
     images: list[Any] = []
     buttons: list[Any] = []
-    await async_setup_sensor(hass, entry, sensors.extend)
-    await async_setup_image(hass, entry, images.extend)
-    await async_setup_button(hass, entry, buttons.extend)
+    await async_setup_sensor(hass, entry, _collect(sensors))
+    await async_setup_image(hass, entry, _collect(images))
+    await async_setup_button(hass, entry, _collect(buttons))
 
     for ent in (*sensors, *images, *buttons):
         assert ent.entity_id is not None and ent.entity_id.split(".", 1)[1].startswith("aruba_")
@@ -2163,3 +2179,194 @@ const makeHass = (guestOn = true, showPw = false, lang = "ru", qrReady = guestOn
     )
     assert proc.returncode == 0, f"JS card runtime test failed:\n{proc.stderr}\n{proc.stdout}"
     assert "ALL_CARDS_OK" in proc.stdout
+
+
+async def test_subentry_grouping_and_inplace_migration(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify 2-group ConfigSubentry assignment, lossless in-place migration, and guard reload."""
+    from custom_components.aruba_instant.const import (
+        SUBENTRY_TITLE_CLIENTS,
+        SUBENTRY_TITLE_INFRASTRUCTURE,
+        SUBENTRY_TYPE_CLIENTS,
+        SUBENTRY_TYPE_INFRASTRUCTURE,
+    )
+    from custom_components.aruba_instant.engine.models import (
+        ClusterSnapshot,
+        FirmwareImageInfo,
+    )
+
+    hass = HomeAssistant()
+    entry = ConfigEntry(
+        entry_id="cluster_sub",
+        title="Aruba MainCluster",
+        data={
+            CONF_TOPOLOGY_MODE: TOPOLOGY_CLUSTER,
+            CONF_SITE_NAME: "MainCluster",
+            CONF_NODES: [
+                {
+                    "host": "192.0.2.10",
+                    "transport": "rest",
+                    "username": "admin",
+                    "password": "pw",
+                }
+            ],
+        },
+        options={
+            CONF_ENABLE_ROAMING_SENSORS: True,
+            CONF_ENABLE_WRITE_CONTROLS: True,
+        },
+    )
+
+    snap = build_snapshot(
+        SHOW_SUMMARY_OUTPUT,
+        SHOW_NETWORK_OUTPUT,
+        SHOW_APS_OUTPUT,
+        SHOW_CLIENTS_OUTPUT,
+    )
+
+    class _FakeSubClient:
+        async def async_close(self) -> None:
+            return None
+
+        async def async_fetch_snapshot(self, **kwargs: Any) -> ClusterSnapshot:
+            return snap
+
+        async def async_fetch_firmware_status(self) -> tuple[FirmwareImageInfo | None, None]:
+            return FirmwareImageInfo(primary_version="8.10.0.24_97188"), None
+
+        async def async_fetch_telemetry(self) -> tuple[None, dict[str, Any]]:
+            return None, {}
+
+        async def async_fetch_interface_and_ssid_configs(self) -> tuple[dict[str, Any], tuple[Any, ...]]:
+            return {}, ()
+
+    monkeypatch.setattr(
+        "custom_components.aruba_instant.build_cluster_client",
+        lambda *a, **kw: _FakeSubClient(),
+    )
+
+    # Pre-seed legacy (pre-subentry) devices & entities with area_id + custom name
+    dev_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+    pre_hub = dev_reg.async_get_or_create(
+        config_entry_id="cluster_sub",
+        identifiers={(DOMAIN, "hub_cluster_sub")},
+        name="Aruba MainCluster",
+    )
+    pre_ap = dev_reg.async_get_or_create(
+        config_entry_id="cluster_sub",
+        identifiers={(DOMAIN, "ap_cluster_sub_SN00000001")},
+        via_device_id=pre_hub.id,
+        name="Aruba AP-Lobby",
+        area_id="lobby_area",
+        name_by_user="Lobby AP Custom",
+    )
+    pre_client = dev_reg.async_get_or_create(
+        config_entry_id="cluster_sub",
+        connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:11:22:33")},
+        name="Alex-Phone",
+        area_id="alex_room",
+    )
+    pre_offline_client = dev_reg.async_get_or_create(
+        config_entry_id="cluster_sub",
+        connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:11:22:44")},
+        name="Tablet-Offline",
+    )
+    ent_reg.entities.items["sensor.aruba_maincluster_total_clients"] = er.RegistryEntry(
+        entity_id="sensor.aruba_maincluster_total_clients",
+        domain="sensor",
+        platform=DOMAIN,
+        unique_id="cluster_sub_total_clients",
+        config_entry_id="cluster_sub",
+        device_id=pre_hub.id,
+    )
+    ent_reg.entities.items["device_tracker.aruba_alex_phone"] = er.RegistryEntry(
+        entity_id="device_tracker.aruba_alex_phone",
+        domain="device_tracker",
+        platform=DOMAIN,
+        unique_id="cluster_sub_aa:bb:cc:11:22:33",
+        config_entry_id="cluster_sub",
+        device_id=pre_client.id,
+    )
+    ent_reg.entities.items["device_tracker.aruba_tablet_offline"] = er.RegistryEntry(
+        entity_id="device_tracker.aruba_tablet_offline",
+        domain="device_tracker",
+        platform=DOMAIN,
+        unique_id="cluster_sub_aa:bb:cc:11:22:44",
+        config_entry_id="cluster_sub",
+        device_id=pre_offline_client.id,
+    )
+    ent_reg.entities.items["sensor.aruba_alex_phone_access_point"] = er.RegistryEntry(
+        entity_id="sensor.aruba_alex_phone_access_point",
+        domain="sensor",
+        platform=DOMAIN,
+        unique_id="cluster_sub_aa:bb:cc:11:22:33_access_point",
+        config_entry_id="cluster_sub",
+        device_id=pre_client.id,
+    )
+
+    assert await async_setup_entry(hass, entry) is True  # type: ignore[arg-type]
+
+    infra_sub = entry.runtime_data.infrastructure_subentry_id
+    clients_sub = entry.runtime_data.clients_subentry_id
+    assert infra_sub is not None and clients_sub is not None
+    assert infra_sub != clients_sub
+    assert entry.subentries[infra_sub].subentry_type == SUBENTRY_TYPE_INFRASTRUCTURE
+    assert entry.subentries[infra_sub].title == SUBENTRY_TITLE_INFRASTRUCTURE
+    assert entry.subentries[clients_sub].subentry_type == SUBENTRY_TYPE_CLIENTS
+    assert entry.subentries[clients_sub].title == SUBENTRY_TITLE_CLIENTS
+
+    # Existing devices were moved cleanly without violating HA parent/child rules and kept IDs/areas
+    assert dev_reg.async_get(pre_hub.id).config_subentry_id == infra_sub
+    migrated_ap = dev_reg.async_get(pre_ap.id)
+    assert migrated_ap is not None
+    assert migrated_ap.config_subentry_id == infra_sub
+    assert migrated_ap.via_device_id == pre_hub.id
+    assert migrated_ap.area_id == "lobby_area"
+    assert migrated_ap.name_by_user == "Lobby AP Custom"
+    migrated_client = dev_reg.async_get(pre_client.id)
+    assert migrated_client is not None
+    assert migrated_client.config_subentry_id == clients_sub
+    assert migrated_client.area_id == "alex_room"
+
+    # Existing entities (including offline client trackers) moved cleanly without being deleted
+    assert ent_reg.entities.items["sensor.aruba_maincluster_total_clients"].config_subentry_id == infra_sub
+    assert ent_reg.entities.items["device_tracker.aruba_alex_phone"].config_subentry_id == clients_sub
+    assert ent_reg.entities.items["device_tracker.aruba_tablet_offline"].config_subentry_id == clients_sub
+    assert ent_reg.entities.items["sensor.aruba_alex_phone_access_point"].config_subentry_id == clients_sub
+
+    # Platform entity registration routes infra platforms vs client platforms to the right subentry
+    dt_list: list[Any] = []
+    dt_calls: list[tuple[str | None, int]] = []
+    await async_setup_dt(hass, entry, _collect(dt_list, dt_calls))  # type: ignore[arg-type]
+    assert dt_calls and all(sub == clients_sub for sub, _ in dt_calls)
+
+    s_list: list[Any] = []
+    s_calls: list[tuple[str | None, int]] = []
+    await async_setup_sensor(hass, entry, _collect(s_list, s_calls))  # type: ignore[arg-type]
+    assert any(sub == infra_sub for sub, _ in s_calls)
+    assert any(sub == clients_sub for sub, _ in s_calls)
+
+    bs_list: list[Any] = []
+    bs_calls: list[tuple[str | None, int]] = []
+    await async_setup_binary_sensor(hass, entry, _collect(bs_list, bs_calls))  # type: ignore[arg-type]
+    assert bs_calls and all(sub == infra_sub for sub, _ in bs_calls)
+
+    upd_list: list[Any] = []
+    upd_calls: list[tuple[str | None, int]] = []
+    await async_setup_update(hass, entry, _collect(upd_list, upd_calls))  # type: ignore[arg-type]
+    assert upd_calls and all(sub == infra_sub for sub, _ in upd_calls)
+
+    img_list: list[Any] = []
+    img_calls: list[tuple[str | None, int]] = []
+    await async_setup_image(hass, entry, _collect(img_list, img_calls))  # type: ignore[arg-type]
+    assert img_calls and all(sub == infra_sub for sub, _ in img_calls)
+
+    # Guard listener does NOT reload on normal updates while both subentries exist
+    await _async_subentry_guard_listener(hass, entry)  # type: ignore[arg-type]
+    assert hass.config_entries.scheduled_reloads == []
+
+    # Deleting a subentry triggers guard reload & clears stale ID
+    del entry.subentries[clients_sub]
+    await _async_subentry_guard_listener(hass, entry)  # type: ignore[arg-type]
+    assert entry.runtime_data.clients_subentry_id is None
+    assert hass.config_entries.scheduled_reloads == ["cluster_sub"]

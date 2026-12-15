@@ -32,7 +32,12 @@ from .const import (
 from .coordinator import ArubaDataUpdateCoordinator, ArubaInstantConfigEntry
 from .engine.filters import ClientDecision, evaluate_client
 from .engine.models import AccessPoint, WirelessClient, normalize_mac
-from .entity import ArubaCoordinatorEntity, build_ap_device_info, build_hub_device_info
+from .entity import (
+    ArubaCoordinatorEntity,
+    build_ap_device_info,
+    build_hub_device_info,
+    resolve_active_subentry_id,
+)
 
 PARALLEL_UPDATES = 0
 
@@ -61,7 +66,12 @@ async def async_setup_entry(
                 ArubaClusterFirmwareSensor(coordinator, site_name, hub_info),
             ]
         )
-    async_add_entities(static_entities)
+    async_add_entities(
+        static_entities,
+        config_subentry_id=resolve_active_subentry_id(
+            entry, getattr(runtime_data, "infrastructure_subentry_id", None)
+        ),
+    )
 
     added_ssids: set[str] = set()
     added_ap_keys: set[str] = set()
@@ -111,7 +121,12 @@ async def async_setup_entry(
                 ent.async_on_remove(lambda k=key: added_roaming_keys.discard(k))
                 restored_roaming.append(ent)
         if restored_roaming:
-            async_add_entities(restored_roaming)
+            async_add_entities(
+                restored_roaming,
+                config_subentry_id=resolve_active_subentry_id(
+                    entry, getattr(runtime_data, "clients_subentry_id", None)
+                ),
+            )
 
     @callback
     def _async_discover_dynamic_sensors() -> None:
@@ -119,7 +134,8 @@ async def async_setup_entry(
         snapshot = coordinator.data
         if snapshot is None:
             return
-        new_entities: list[SensorEntity] = []
+        new_infra_entities: list[SensorEntity] = []
+        new_client_entities: list[SensorEntity] = []
 
         # 1. Per-SSID client count sensors
         for ssid in snapshot.all_ssids:
@@ -128,7 +144,7 @@ async def async_setup_entry(
             added_ssids.add(ssid)
             ent = ArubaSsidClientsSensor(coordinator, site_name, ssid, hub_info)
             ent.async_on_remove(lambda s=ssid: added_ssids.discard(s))
-            new_entities.append(ent)
+            new_infra_entities.append(ent)
 
         # 2. Per-AP telemetry sensors
         for ap in snapshot.access_points:
@@ -162,7 +178,7 @@ async def async_setup_entry(
                     added_ap_keys.add(uid_key)
                     ent = cls(coordinator, ap, ap_info)  # type: ignore[call-arg]
                     ent.async_on_remove(lambda k=uid_key: added_ap_keys.discard(k))
-                    new_entities.append(ent)
+                    new_infra_entities.append(ent)
 
             if (
                 ap.radio_6ghz_channel
@@ -181,7 +197,7 @@ async def async_setup_entry(
                         added_ap_keys.add(uid_6g)
                         ent_6g = cls_6g(coordinator, ap, ap_info)  # type: ignore[call-arg]
                         ent_6g.async_on_remove(lambda k=uid_6g: added_ap_keys.discard(k))
-                        new_entities.append(ent_6g)
+                        new_infra_entities.append(ent_6g)
 
         # 3. Opt-in diagnostic client roaming sensors
         if coordinator.enable_roaming_sensors:
@@ -201,10 +217,22 @@ async def async_setup_entry(
                         added_roaming_keys.add(rkey)
                         r_ent = cls(coordinator, client, enabled)
                         r_ent.async_on_remove(lambda k=rkey: added_roaming_keys.discard(k))
-                        new_entities.append(r_ent)
+                        new_client_entities.append(r_ent)
 
-        if new_entities:
-            async_add_entities(new_entities)
+        if new_infra_entities:
+            async_add_entities(
+                new_infra_entities,
+                config_subentry_id=resolve_active_subentry_id(
+                    entry, getattr(runtime_data, "infrastructure_subentry_id", None)
+                ),
+            )
+        if new_client_entities:
+            async_add_entities(
+                new_client_entities,
+                config_subentry_id=resolve_active_subentry_id(
+                    entry, getattr(runtime_data, "clients_subentry_id", None)
+                ),
+            )
 
     entry.async_on_unload(coordinator.async_add_listener(_async_discover_dynamic_sensors))
     _async_discover_dynamic_sensors()

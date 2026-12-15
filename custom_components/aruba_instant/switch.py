@@ -15,7 +15,11 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import DOMAIN
 from .coordinator import ArubaDataUpdateCoordinator, ArubaInstantConfigEntry
 from .engine.models import WirelessNetwork
-from .entity import ArubaCoordinatorEntity, build_hub_device_info
+from .entity import (
+    ArubaCoordinatorEntity,
+    build_hub_device_info,
+    resolve_active_subentry_id,
+)
 from .ports.cluster_client import ArubaClientError
 
 PARALLEL_UPDATES = 0
@@ -54,7 +58,12 @@ async def async_setup_entry(
             ent.async_on_remove(lambda p=profile: added_profiles.discard(p))
             new_entities.append(ent)
         if new_entities:
-            async_add_entities(new_entities)
+            async_add_entities(
+                new_entities,
+                config_subentry_id=resolve_active_subentry_id(
+                    entry, getattr(runtime_data, "infrastructure_subentry_id", None)
+                ),
+            )
 
     entry.async_on_unload(coordinator.async_add_listener(_async_discover_switches))
     _async_discover_switches()

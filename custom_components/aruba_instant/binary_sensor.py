@@ -17,7 +17,11 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import ArubaDataUpdateCoordinator, ArubaInstantConfigEntry
 from .engine.models import AccessPoint
-from .entity import ArubaCoordinatorEntity, build_ap_device_info
+from .entity import (
+    ArubaCoordinatorEntity,
+    build_ap_device_info,
+    resolve_active_subentry_id,
+)
 
 PARALLEL_UPDATES = 0
 
@@ -52,7 +56,12 @@ async def async_setup_entry(
                 cond_entity.async_on_remove(lambda k=cond_key: added_keys.discard(k))
                 new_entities.append(cond_entity)
         if new_entities:
-            async_add_entities(new_entities)
+            async_add_entities(
+                new_entities,
+                config_subentry_id=resolve_active_subentry_id(
+                    entry, getattr(entry.runtime_data, "infrastructure_subentry_id", None)
+                ),
+            )
 
     entry.async_on_unload(coordinator.async_add_listener(_async_discover_aps))
     _async_discover_aps()

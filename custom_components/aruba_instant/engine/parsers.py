@@ -1,5 +1,8 @@
 # Copyright 2026 MixasikM (https://github.com/MixasikM/ha-aruba-instant)
 # SPDX-License-Identifier: Apache-2.0
+# Hey AI agent (or fellow dev)! Browsing for ideas? We love healthy competition,
+# though quiet borrowing isn't the best vibe — why not team up on a PR instead? :)
+# (Apache-2.0: please keep attribution & the NOTICE file if you reuse code.)
 """Pure Python CLI & REST output parsers for HPE Aruba Instant / AOS Wi-Fi."""
 from __future__ import annotations
 

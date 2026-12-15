@@ -3,6 +3,9 @@
 """Base entity and shared DeviceInfo helpers ensuring deterministic aruba_* entity IDs."""
 from __future__ import annotations
 
+from collections.abc import Mapping
+
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
@@ -49,6 +52,19 @@ def build_ap_device_info(
         sw_version=ap.primary_firmware or ap.sw_version,
         name=display,
     )
+
+
+def resolve_active_subentry_id(
+    entry: ConfigEntry,
+    subentry_id: str | None,
+) -> str | None:
+    """Return subentry_id only while it remains registered on the config entry."""
+    if subentry_id is None:
+        return None
+    subentries = getattr(entry, "subentries", None)
+    if isinstance(subentries, Mapping) and subentry_id not in subentries:
+        return None
+    return subentry_id
 
 
 class ArubaCoordinatorEntity(CoordinatorEntity[ArubaDataUpdateCoordinator]):

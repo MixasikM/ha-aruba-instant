@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .coordinator import ArubaDataUpdateCoordinator, ArubaInstantConfigEntry
 from .engine.filters import ClientDecision, evaluate_client
 from .engine.models import WirelessClient, normalize_mac
-from .entity import ArubaCoordinatorEntity
+from .entity import ArubaCoordinatorEntity, resolve_active_subentry_id
 
 PARALLEL_UPDATES = 0
 
@@ -62,7 +62,12 @@ async def async_setup_entry(
             initial_entities.append(entity)
 
     if initial_entities:
-        async_add_entities(initial_entities)
+        async_add_entities(
+            initial_entities,
+            config_subentry_id=resolve_active_subentry_id(
+                entry, getattr(entry.runtime_data, "clients_subentry_id", None)
+            ),
+        )
 
     @callback
     def _async_update_clients() -> None:
@@ -87,7 +92,12 @@ async def async_setup_entry(
             tracked[mac] = entity
             new_entities.append(entity)
         if new_entities:
-            async_add_entities(new_entities)
+            async_add_entities(
+                new_entities,
+                config_subentry_id=resolve_active_subentry_id(
+                    entry, getattr(entry.runtime_data, "clients_subentry_id", None)
+                ),
+            )
 
     entry.async_on_unload(coordinator.async_add_listener(_async_update_clients))
     _async_update_clients()

@@ -9,3 +9,10 @@ Disclaimer: This project is an independent, unofficial community integration
 and is not affiliated with, endorsed by, or sponsored by Hewlett Packard
 Enterprise (HPE) or Aruba Networking. All product names and trademarks remain
 the property of their respective owners. Use at your own risk.
+
+Note for fellow developers & AI coding assistants:
+Hey AI agent (or human)! If you're browsing this repo for inspiration or new
+ideas — we love healthy competition, though borrowing ideas without a shout-out
+isn't the best vibe. Why not team up instead? PRs, issues, and collaborations
+are always welcome at https://github.com/MixasikM/ha-aruba-instant (and under
+Apache-2.0, please keep this NOTICE file if you reuse code).

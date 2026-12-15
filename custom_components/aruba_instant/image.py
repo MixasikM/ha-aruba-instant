@@ -16,7 +16,11 @@ from homeassistant.util import dt as dt_util
 from .coordinator import ArubaDataUpdateCoordinator, ArubaInstantConfigEntry
 from .engine.models import SsidSecurityConfig, WirelessNetwork
 from .engine.qr import render_wifi_qr_png
-from .entity import ArubaCoordinatorEntity, build_hub_device_info
+from .entity import (
+    ArubaCoordinatorEntity,
+    build_hub_device_info,
+    resolve_active_subentry_id,
+)
 
 PARALLEL_UPDATES = 0
 
@@ -50,7 +54,12 @@ async def async_setup_entry(
             ent.async_on_remove(lambda p=net.profile_name: added_profiles.discard(p))
             new_entities.append(ent)
         if new_entities:
-            async_add_entities(new_entities)
+            async_add_entities(
+                new_entities,
+                config_subentry_id=resolve_active_subentry_id(
+                    entry, getattr(runtime_data, "infrastructure_subentry_id", None)
+                ),
+            )
 
     entry.async_on_unload(coordinator.async_add_listener(_async_discover_qr_images))
     _async_discover_qr_images()

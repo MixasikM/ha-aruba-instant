@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.2] - 2026-12-15
+
+### Fixed
+- **Cleaner Devices & Services view (`Cluster & Access Points` vs. `Wi-Fi Clients`):** Split the integration page into two separate collapsible groups so your Virtual Controller and Access Points stay front and center instead of getting buried in the list of tracked Wi-Fi clients.
+- **Automatic in-place upgrade & HA 2026.11 cleanup:** Existing setups move into the two groups automatically on reload without touching `entity_id`s, history, or `person.*` links, and resolved a Home Assistant `2026.11` device registry deprecation warning.
+
+### Changed
+- **Updated README & screenshots:** Added fresh Light & Dark screenshots (dashboard, integration view, card picker/editor, setup flow, and firmware/repairs dialogs), a dynamic release badge, and a one-click My Home Assistant **Add Integration** button.
+
 ## [0.4.1] - 2026-12-15
 
 ### Fixed

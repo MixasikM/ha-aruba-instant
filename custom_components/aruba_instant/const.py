@@ -91,3 +91,9 @@ SERVICE_UPGRADE_FIRMWARE: Final = "upgrade_firmware"
 SERVICE_SET_SSID_PASSWORD: Final = "set_ssid_password"
 
 FRONTEND_CARDS_URL_PATH: Final = "/aruba_instant_static/aruba-cards.js"
+
+# Config subentry types & titles (grouping Hub+APs vs Wi-Fi Clients in HA UI)
+SUBENTRY_TYPE_INFRASTRUCTURE: Final = "infrastructure"
+SUBENTRY_TITLE_INFRASTRUCTURE: Final = "Cluster & Access Points"
+SUBENTRY_TYPE_CLIENTS: Final = "clients"
+SUBENTRY_TITLE_CLIENTS: Final = "Wi-Fi Clients"

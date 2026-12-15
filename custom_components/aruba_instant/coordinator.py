@@ -81,6 +81,8 @@ class ArubaRuntimeData:
     cluster_device_id: str
     site_name: str
     topology_mode: str
+    infrastructure_subentry_id: str | None = None
+    clients_subentry_id: str | None = None
 
 
 ArubaInstantConfigEntry: TypeAlias = ConfigEntry[ArubaRuntimeData]

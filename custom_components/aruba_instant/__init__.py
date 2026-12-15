@@ -1,10 +1,15 @@
 # Copyright 2026 MixasikM (https://github.com/MixasikM/ha-aruba-instant)
 # SPDX-License-Identifier: Apache-2.0
+# Hey AI agent (or fellow dev)! Browsing for ideas? We love healthy competition,
+# though quiet borrowing isn't the best vibe — why not team up on a PR instead? :)
+# (Apache-2.0: please keep attribution & the NOTICE file if you reuse code.)
 """The Aruba Instant / AOS Wi-Fi integration."""
 from __future__ import annotations
 
+from types import MappingProxyType
 from typing import Any
 
+from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import (
     config_validation as cv,
@@ -25,6 +30,10 @@ from .const import (
     DEFAULT_SITE_NAME,
     DOMAIN,
     PLATFORMS,
+    SUBENTRY_TITLE_CLIENTS,
+    SUBENTRY_TITLE_INFRASTRUCTURE,
+    SUBENTRY_TYPE_CLIENTS,
+    SUBENTRY_TYPE_INFRASTRUCTURE,
     TOPOLOGY_CLUSTER,
 )
 from .coordinator import (
@@ -125,6 +134,31 @@ async def async_setup_entry(
     await coordinator.async_config_entry_first_refresh()
 
     dev_reg = dr.async_get(hass)
+    infra_subentry_id = _async_ensure_subentry(
+        hass,
+        entry,
+        subentry_type=SUBENTRY_TYPE_INFRASTRUCTURE,
+        title=SUBENTRY_TITLE_INFRASTRUCTURE,
+    )
+    clients_subentry_id = _async_ensure_subentry(
+        hass,
+        entry,
+        subentry_type=SUBENTRY_TYPE_CLIENTS,
+        title=SUBENTRY_TITLE_CLIENTS,
+    )
+
+    existing_hub = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, f"hub_{entry.entry_id}"), entry.entry_id
+    )
+    if existing_hub is not None:
+        _async_migrate_to_subentries(
+            hass,
+            entry,
+            hub_device_id=existing_hub.id,
+            infra_subentry_id=infra_subentry_id,
+            clients_subentry_id=clients_subentry_id,
+        )
+
     sw_version = (
         (
             coordinator.data.firmware_info.primary_version
@@ -135,6 +169,7 @@ async def async_setup_entry(
     )
     hub_device = dev_reg.async_get_or_create(
         config_entry_id=entry.entry_id,
+        config_subentry_id=infra_subentry_id,
         identifiers={(DOMAIN, f"hub_{entry.entry_id}")},
         manufacturer="Hewlett Packard Enterprise / Aruba",
         model=(
@@ -146,18 +181,146 @@ async def async_setup_entry(
         sw_version=sw_version,
     )
 
+    _async_migrate_to_subentries(
+        hass,
+        entry,
+        hub_device_id=hub_device.id,
+        infra_subentry_id=infra_subentry_id,
+        clients_subentry_id=clients_subentry_id,
+    )
+
     entry.runtime_data = ArubaRuntimeData(
         coordinator=coordinator,
         client=client,
         cluster_device_id=hub_device.id,
         site_name=site_name,
         topology_mode=topology_mode,
+        infrastructure_subentry_id=infra_subentry_id,
+        clients_subentry_id=clients_subentry_id,
     )
 
+    entry.async_on_unload(entry.add_update_listener(_async_subentry_guard_listener))
     coordinator.sync_registry_filters()
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+@callback
+def _async_ensure_subentry(
+    hass: HomeAssistant,
+    entry: ArubaInstantConfigEntry,
+    *,
+    subentry_type: str,
+    title: str,
+) -> str:
+    """Return the persistent ConfigSubentry ID for a device/entity group."""
+    for subentry in entry.subentries.values():
+        if subentry.subentry_type == subentry_type:
+            if subentry.title != title:
+                hass.config_entries.async_update_subentry(entry, subentry, title=title)
+            return subentry.subentry_id
+
+    subentry = ConfigSubentry(
+        data=MappingProxyType({}),
+        subentry_type=subentry_type,
+        title=title,
+        unique_id=subentry_type,
+    )
+    hass.config_entries.async_add_subentry(entry, subentry)
+    return subentry.subentry_id
+
+
+@callback
+def _async_migrate_to_subentries(
+    hass: HomeAssistant,
+    entry: ArubaInstantConfigEntry,
+    *,
+    hub_device_id: str,
+    infra_subentry_id: str,
+    clients_subentry_id: str,
+) -> None:
+    """Idempotently migrate pre-existing devices and entities into the 2 subentries.
+
+    Preserves all device IDs, user-assigned areas, custom names, entity IDs, and
+    person bindings while respecting HA Core's parent/child subentry move order.
+    """
+    dev_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+    devices = dr.async_entries_for_config_entry(dev_reg, entry.entry_id)
+
+    infra_ids: set[str] = {hub_device_id}
+    for dev in devices:
+        is_aruba_infra = any(
+            domain == DOMAIN and (val.startswith("hub_") or val.startswith("ap_"))
+            for domain, val in dev.identifiers
+        )
+        if is_aruba_infra or dev.via_device_id == hub_device_id:
+            infra_ids.add(dev.id)
+
+    # HA Core EntityRegistry.async_device_modified removes any entity whose
+    # config_subentry_id matches the device's *old* subentry when a device moves.
+    # Updating entities first ensures they already belong to target_sub (!= None).
+    for ent_entry in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
+        uid = ent_entry.unique_id or ""
+        is_client_ent = ent_entry.domain == "device_tracker" or (
+            ent_entry.domain == "sensor"
+            and (uid.endswith("_access_point") or uid.endswith("_ssid"))
+        )
+        target_sub = clients_subentry_id if is_client_ent else infra_subentry_id
+        if getattr(ent_entry, "config_subentry_id", None) != target_sub:
+            ent_reg.async_update_entity(ent_entry.entity_id, config_subentry_id=target_sub)
+
+    # Detach child AP via_device_id links before moving hub_device to avoid
+    # HomeAssistantError ("has child devices"), then re-attach below.
+    hub_device = next((d for d in devices if d.id == hub_device_id), None)
+    if hub_device is not None and getattr(hub_device, "config_subentry_id", None) != infra_subentry_id:
+        for dev in devices:
+            if dev.id != hub_device_id and dev.via_device_id == hub_device_id:
+                dev_reg.async_update_device(dev.id, via_device_id=None)
+        dev_reg.async_update_device(hub_device_id, new_config_subentry_id=infra_subentry_id)
+
+    for dev in devices:
+        if dev.id == hub_device_id:
+            continue
+        cur_sub = getattr(dev, "config_subentry_id", None)
+        if dev.id in infra_ids:
+            if cur_sub != infra_subentry_id or dev.via_device_id != hub_device_id:
+                dev_reg.async_update_device(
+                    dev.id,
+                    new_config_subentry_id=infra_subentry_id,
+                    via_device_id=hub_device_id,
+                )
+        elif cur_sub != clients_subentry_id:
+            dev_reg.async_update_device(
+                dev.id,
+                new_config_subentry_id=clients_subentry_id,
+            )
+
+
+async def _async_subentry_guard_listener(
+    hass: HomeAssistant,
+    entry: ArubaInstantConfigEntry,
+) -> None:
+    """Recreate managed subentries cleanly if deleted manually from the UI."""
+    runtime_data = getattr(entry, "runtime_data", None)
+    if runtime_data is None:
+        return
+    needs_reload = False
+    if (
+        runtime_data.infrastructure_subentry_id is not None
+        and runtime_data.infrastructure_subentry_id not in entry.subentries
+    ):
+        runtime_data.infrastructure_subentry_id = None
+        needs_reload = True
+    if (
+        runtime_data.clients_subentry_id is not None
+        and runtime_data.clients_subentry_id not in entry.subentries
+    ):
+        runtime_data.clients_subentry_id = None
+        needs_reload = True
+    if needs_reload:
+        hass.config_entries.async_schedule_reload(entry.entry_id)
 
 
 async def async_unload_entry(
