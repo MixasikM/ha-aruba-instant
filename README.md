@@ -18,6 +18,7 @@ A UI-configured Home Assistant integration replacing the removed built-in `aruba
 [![GitHub Release](https://img.shields.io/github/v/release/MixasikM/ha-aruba-instant?color=blue)](https://github.com/MixasikM/ha-aruba-instant/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 <!-- ha-marketplace:exclude-end -->
+[![Home Assistant Community](https://img.shields.io/badge/Home%20Assistant-Community%20Forum-41BDF5.svg?logo=home-assistant&logoColor=white)](https://community.home-assistant.io/t/1036287)
 
 > **Disclaimer:** This is an independent, unofficial community integration and is not affiliated with, endorsed by, or sponsored by Hewlett Packard Enterprise (HPE) or Aruba Networking. *Aruba*, *Aruba Instant*, *ArubaOS*, and related product names are trademarks of Hewlett Packard Enterprise Development LP. Use at your own risk.
 
@@ -285,7 +286,7 @@ All built-in dashboard cards automatically match Home Assistant's **Light** (sho
 
 ## Support & Feedback
 
-Found **Aruba Instant / AOS Wi-Fi** helpful for your Home Assistant setup? Leaving a ⭐ on [GitHub](https://github.com/MixasikM/ha-aruba-instant) helps other Aruba owners find it, and bug reports or feature ideas are always welcome in [GitHub Issues](https://github.com/MixasikM/ha-aruba-instant/issues).
+Found **Aruba Instant / AOS Wi-Fi** helpful for your Home Assistant setup? Leaving a ⭐ on [GitHub](https://github.com/MixasikM/ha-aruba-instant) helps other Aruba owners find it! Join the discussion and ask setup questions on the [Home Assistant Community Forum](https://community.home-assistant.io/t/1036287), or report bugs and feature requests in [GitHub Issues](https://github.com/MixasikM/ha-aruba-instant/issues).
 
 <!-- ha-marketplace:exclude-start -->
 Want to contribute or extend the integration? Pull requests, CLI/REST output samples from additional InstantOS / `AOS 10` builds, and discussions are always welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
