@@ -127,8 +127,20 @@ All entities use a deterministic **`aruba_`** entity ID prefix (`device_tracker.
   `sensor.aruba_<client>_access_point`, `sensor.aruba_<client>_ssid`
 
 > **Two-stage departure timing (Aruba WLAN aging + HA `consider_home`):** When a Wi-Fi client leaves without sending an explicit 802.11 deauth frame, departure detection runs in two stages: (1) Aruba InstantOS retains the association in its active client table until the WLAN SSID profile's station inactivity timer expires (`inactivity-timeout` under `wlan ssid-profile`, `1000s` factory default in InstantOS), and (2) Home Assistant's **Consider home duration** (`180s` default in **Configure**) adds a sleep-hysteresis buffer after the client leaves the AP client table. Both stages can be tuned independently depending on how quickly you want `not_home` transitions.
->
-> **iOS / Android MAC Randomization Tip:** Modern phones often generate a different **Private / Randomized Wi-Fi MAC** per SSID (or rotate MACs). Disable private MAC randomization (**Use Device / Phone MAC**) for your home SSID(s) so `device_tracker.aruba_*` stays bound cleanly to your `person.*` entity.
+
+#### Handling Private / Randomized Wi-Fi MAC Addresses
+
+Wi-Fi presence tracking identifies clients by MAC address. Modern mobile and desktop OSes often generate a separate **private (randomized) MAC** for each SSID—or periodically rotate it—which can cause the same phone to appear as multiple `device_tracker.aruba_*` entities when switching between home SSIDs (for example, a main `5 GHz` SSID and a separate `2.4 GHz` SSID).
+
+For reliable single-tracker presence on your trusted home network(s), disable MAC randomization for each tracked home SSID:
+- **iOS / iPadOS:** **Settings -> Wi-Fi** -> tap **`ⓘ`** next to the network -> **Private Wi-Fi Address** -> **Off** *(or **Fixed** if the device only ever uses one home SSID)*
+- **Android:** **Settings -> Wi-Fi** -> open your network's settings -> **Privacy** -> **Use device MAC** *(wording varies slightly by vendor)*
+- **Windows / macOS:** Turn off **Random hardware addresses** (Windows) or **Private Wi-Fi Address** (macOS) for your home Wi-Fi profile
+
+**Tips with this integration:**
+- Leave Guest and IoT SSIDs unchecked in **Tracked SSIDs** so visitor devices with rotating MACs never clutter your trackers.
+- If you prefer keeping per-SSID fixed private MACs on two home SSIDs, link both `device_tracker.aruba_*` entities to the same Home Assistant **`person.*`** (a person stays `home` as long as any linked tracker is `home`).
+- Any unwanted rotating MAC can be filtered out in **Configure -> Excluded MAC addresses**.
 
 ### Cluster & Access Point Monitoring (Read-Only)
 
@@ -233,6 +245,12 @@ allow_non_guest: false   # default: false (set true if Guest Wi-Fi uses Aruba ty
 
 1. Go to **Settings -> Devices & Services -> Aruba Instant / AOS Wi-Fi** and delete the integration entry (entries). Home Assistant removes all associated devices, entities, and stored config entry data automatically.
 2. Open **Settings -> Marketplace** (or **HACS -> Integrations**), select **Aruba Instant / AOS Wi-Fi**, click the menu -> **Remove**, and restart Home Assistant if prompted (for manual installs, delete `/config/custom_components/aruba_instant` and restart).
+
+---
+
+## Support & Feedback
+
+Found **Aruba Instant / AOS Wi-Fi** helpful for your Home Assistant setup? Leave a ⭐ on [GitHub](https://github.com/MixasikM/ha-aruba-instant) — it helps other Aruba owners discover the integration. Bug reports, firmware samples, and feature ideas are always welcome in [GitHub Issues](https://github.com/MixasikM/ha-aruba-instant/issues).
 
 ---
 
