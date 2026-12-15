@@ -1,14 +1,14 @@
-# Aruba Instant / AOS Wi-Fi for Home Assistant
+# HPE Aruba Instant (IAP) & AOS 10 Wi-Fi for Home Assistant
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="custom_components/aruba_instant/brand/dark_logo@2x.png">
     <source media="(prefers-color-scheme: light)" srcset="custom_components/aruba_instant/brand/logo@2x.png">
-    <img alt="Aruba Instant / AOS Wi-Fi for Home Assistant" src="custom_components/aruba_instant/brand/logo@2x.png" width="560">
+    <img alt="HPE Aruba Instant and AOS 10 Wi-Fi integration logo for Home Assistant" src="custom_components/aruba_instant/brand/logo@2x.png" width="560">
   </picture>
 </p>
 
-A UI-configured Home Assistant integration replacing the removed built-in `aruba` tracker — made for HPE Aruba Instant (`200 / 300 / 500 / 600 / 700 Series`, such as `IAP-205`, `IAP-315`, `IAP-325`, `AP-505`, `AP-515`, `AP-635`, `AP-735`) clusters and `AOS 10` access points. Provides fast local Wi-Fi presence detection, live AP radio & Ethernet telemetry, and Guest Wi-Fi QR sharing.
+**Aruba Instant / AOS Wi-Fi** is a local, UI-configured Home Assistant integration replacing the removed built-in `aruba` `device_tracker` — built for **HPE Aruba Networking** Virtual Controller clusters (`IAP` / `AOS 8`) and standalone or pooled `AOS 10` access points (`200`–`700 Series`). It polls directly over HTTPS REST or SSH (no Aruba Central cloud required) for fast Wi-Fi presence detection, live AP radio & Ethernet telemetry, Guest Wi-Fi QR sharing, and built-in Lovelace dashboard cards.
 
 <!-- ha-marketplace:exclude-start -->
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MixasikM&repository=ha-aruba-instant&category=integration)
@@ -23,7 +23,7 @@ A UI-configured Home Assistant integration replacing the removed built-in `aruba
 > **Disclaimer:** This is an independent, unofficial community integration and is not affiliated with, endorsed by, or sponsored by Hewlett Packard Enterprise (HPE) or Aruba Networking. *Aruba*, *Aruba Instant*, *ArubaOS*, and related product names are trademarks of Hewlett Packard Enterprise Development LP. Use at your own risk.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/dashboard-light.png" alt="Aruba Instant / AOS Wi-Fi Light Mode Dashboard in Home Assistant" width="880" />
+  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/dashboard-light.png" alt="Home Assistant Lovelace light mode dashboard showing Aruba Instant cluster throughput, AP RF telemetry, and Guest Wi-Fi QR code" width="880" />
 </p>
 
 ---
@@ -50,16 +50,16 @@ A UI-configured Home Assistant integration replacing the removed built-in `aruba
 
 ---
 
-## Supported Hardware
+## Supported Aruba Hardware & Firmware
 
-| Topology / Mode | Supported Software | Transport Options |
-| :--- | :--- | :--- |
-| **Virtual Controller Cluster (IAP)** | InstantOS `8.4 – 8.13` | `Auto` (prefers HTTPS REST `:4343`, falls back to SSH `:22`) |
-| **Single Standalone Instant AP** | InstantOS `8.4 – 8.13` | `Auto`, HTTPS REST `:4343`, or SSH `:22` |
-| **Older Instant Clusters** | InstantOS `6.4 / 6.5 / 8.0–8.3` | SSH `:22` (`asyncssh` with automatic SHA-1 KEX fallback) |
-| **Multi-AP Standalone / `AOS 10`** | `AOS 8` / `AOS 10` APs (no Virtual Controller) | Parallel Multi-AP polling across AP hosts (supports shared or per-AP credentials and mixed REST/SSH nodes) |
+| Topology / Mode | Supported Software | Example AP Models | Transport Options |
+| :--- | :--- | :--- | :--- |
+| **Virtual Controller Cluster (IAP)** | InstantOS `8.4 – 8.13` | `IAP-205`, `IAP-215`, `IAP-225`, `IAP-305`, `IAP-315`, `IAP-325`, `IAP-335`, `AP-505`, `AP-515`, `AP-535`, `AP-615`, `AP-635`, `AP-655` | `Auto` (prefers HTTPS REST `:4343`, falls back to SSH `:22`) |
+| **Single Standalone Instant AP** | InstantOS `8.4 – 8.13` | Any standalone `200` / `300` / `500` / `600` / `700 Series` Instant AP | `Auto`, HTTPS REST `:4343`, or SSH `:22` |
+| **Older Instant Clusters** | InstantOS `6.4 / 6.5 / 8.0–8.3` | Legacy `IAP-1xx` / `IAP-2xx` (e.g., `IAP-205`, `IAP-215`, `IAP-225`) | SSH `:22` (`asyncssh` with automatic SHA-1 KEX fallback) |
+| **Multi-AP Standalone / `AOS 10`** | `AOS 8` / `AOS 10` APs (no Virtual Controller) | `AP-505`, `AP-515`, `AP-535`, `AP-615`, `AP-635`, `AP-655`, `AP-735` | Parallel Multi-AP polling across AP hosts (shared or per-AP credentials, mixed REST/SSH nodes) |
 
-> **Note — Not for Aruba *Instant On*:** This integration targets enterprise/campus **HPE Aruba Instant (`AOS 8.x`)** and **`AOS 10`** access points exposing a local HTTPS REST API (`:4343`) or SSH CLI (`:22`). Cloud-managed **Aruba Instant On** SMB devices do not expose these local interfaces.
+> **Local Only (No Aruba Central Cloud Needed) — Not for *Instant On*:** This integration connects directly to campus/enterprise **HPE Aruba Instant (`AOS 8.x`)** and **`AOS 10`** APs over local HTTPS REST (`:4343`) or SSH (`:22`), with no **Aruba Central** cloud dependency. On Central-managed `AOS 10` APs where local config changes are locked, select **SSH Read-Only (`:22`)**. Cloud-managed **Aruba Instant On** SMB APs do not expose these local interfaces and are not supported.
 >
 > **Safe alongside Aruba IoT & BLE Telemetry:** Polling is strictly read-only and never alters IoT radio profiles or BLE WebSocket telemetry streams configured on your APs.
 
@@ -116,19 +116,19 @@ Or install it from the default catalog in the Home Assistant UI:
    - **Consider home duration (seconds)** — default `180s` (range `0–1800s`)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/setup-consent-multi-ap.png" alt="Explicit Consent REST API Dialog and Multi-AP AOS 10 Config Flow" width="860" />
+  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/setup-consent-multi-ap.png" alt="Home Assistant Aruba Instant setup dialog for explicit allow-rest-api consent and Multi-AP AOS 10 configuration" width="860" />
 </p>
 
 ---
 
-## Entities & Attributes
+## Entities, Sensors & Device Tracker Attributes
 
 All entities start with an **`aruba_`** prefix (`device_tracker.aruba_*`, `sensor.aruba_*`, `binary_sensor.aruba_*`, `image.aruba_*`, `update.aruba_*`, `button.aruba_*`, `switch.aruba_*`) so they never collide with other trackers or area-prefixed entities.
 
 On the **Devices & Services** page, the hub and Access Points are grouped under **Cluster & Access Points**, while tracked Wi-Fi devices stay neatly separated in a collapsible **Wi-Fi Clients** section:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/integration-subentries.png" alt="Home Assistant Integration Page grouped into Cluster & Access Points and Wi-Fi Clients" width="860" />
+  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/integration-subentries.png" alt="Home Assistant Aruba Instant integration devices grouped into Cluster & Access Points and Wi-Fi Clients" width="860" />
 </p>
 
 ### Presence & Client Tracking (`device_tracker.aruba_<client>`)
@@ -183,7 +183,7 @@ For reliable single-tracker presence on your trusted home network(s), disable MA
 - `sensor.aruba_<ap>_uptime` — AP last boot timestamp (`timestamp`, diagnostic; suppresses up to `120s` drift, includes `last_reboot_cause` attribute)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/firmware-update-repairs.png" alt="Cluster Firmware Update Dialog and Automatic Repairs Issues" width="860" />
+  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/firmware-update-repairs.png" alt="Home Assistant Aruba InstantOS firmware update dialog and automatic Ethernet uplink Repairs notification" width="860" />
 </p>
 
 ### AP & Guest Wi-Fi Management (QR, Opt-In Controls & Services)
@@ -207,11 +207,11 @@ Once the integration is loaded, four native cards are registered automatically i
 4. **Aruba Guest Wi-Fi Control Card** (`custom:aruba-guest-control-card`) — Admin dashboard card providing an On/Off Guest Wi-Fi toggle, connected guest counter, compact QR preview with 1-click password copy, 2-step confirmed random `xxxx-xxxx-xxxx` password rotation, and a custom WPA password form.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/cards-guest-wifi.png" alt="Aruba Guest Wi-Fi QR Kiosk Card and Guest Wi-Fi Control Card in Home Assistant" width="840" />
+  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/cards-guest-wifi.png" alt="Aruba Guest Wi-Fi QR Kiosk Lovelace card and Guest Wi-Fi Control card in Home Assistant" width="840" />
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/card-picker-editor.png" alt="Home Assistant Add Card Picker and Visual Card Editor" width="880" />
+  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/card-picker-editor.png" alt="Home Assistant Lovelace Add Card picker and visual editor for Aruba Instant dashboard cards" width="880" />
 </p>
 
 ```yaml
@@ -256,20 +256,28 @@ All built-in dashboard cards automatically match Home Assistant's **Light** (sho
 
 - **Dark Theme — Full Wi-Fi Dashboard**
 <p align="center">
-  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/dashboard-dark.png" alt="Full Home Assistant Dark Mode Wi-Fi Dashboard" width="880" />
+  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/dashboard-dark.png" alt="Home Assistant dark mode Lovelace dashboard for Aruba Instant Wi-Fi cluster and access points" width="880" />
 </p>
 
 - **Cluster & Access Point Telemetry Cards**
 <p align="center">
-  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/cards-cluster-ap.png" alt="Aruba Cluster Card and Read-Only Access Point RF/Uplink Card in Home Assistant" width="860" />
+  <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/cards-cluster-ap.png" alt="Aruba Instant Cluster overview card and read-only Access Point RF and uplink telemetry card in Home Assistant" width="860" />
 </p>
 
 ---
 
 ## Troubleshooting
 
+### Migrating from legacy `platform: aruba` (`aruba integration removed` / `Platform error device_tracker.aruba`)
+The built-in Home Assistant `aruba` `device_tracker` YAML platform was deprecated and removed. To migrate cleanly:
+1. Remove `platform: aruba` from `configuration.yaml` (and retire old Aruba entries in `known_devices.yaml` once migrated).
+2. Add **Aruba Instant / AOS Wi-Fi** via the UI (**Auto** transport prefers fast `:4343` REST and uses **SSH fallback** automatically if REST is unavailable).
+3. Re-link the new `device_tracker.aruba_*` entities to your Home Assistant `person.*` profiles.
+
+### Common Connection & Polling Issues
+- **HTTP `503` — `REST API Service is not enabled`:** By default, Instant APs disable the `:4343` API until `allow-rest-api` is configured. During setup, accept the explicit prompt to apply `allow-rest-api`, run `configure terminal` -> `allow-rest-api` -> `end` -> `commit apply` -> `write memory` manually, or switch **Transport mode** to **SSH Read-Only (`:22`)**.
 - **Self-signed certificate errors on `:4343`:** Keep **Verify SSL certificate** disabled (`false`) unless you uploaded a trusted CA certificate to your Aruba Virtual Controller or AP.
-- **HTTP `503` even when REST API is enabled:** Aruba Instant APs limit concurrent REST sessions (typically 5–8 slots). Avoid sharing one admin login across multiple external polling scripts; the integration caches one session and logs out cleanly on reload or unload.
+- **HTTP `503` even when `allow-rest-api` is enabled:** Aruba Instant APs limit concurrent REST sessions (typically 5–8 slots). Avoid sharing one admin login across multiple external polling scripts; the integration caches one session and logs out cleanly on reload or unload.
 - **Phones flapping `not_home` during brief Wi-Fi sleep:** Increase **Consider home duration (seconds)** in **Configure** (e.g., `240`–`300` seconds; default is `180`). Conversely, decrease to `60` or `0` if Aruba's AP aging already provides enough buffer.
 - **Older InstantOS 6.x / early 8.x SSH handshake errors:** Enable **Legacy SSH algorithm fallback** in **Advanced network settings** (`Auto` / `SSH` also retries SHA-1 KEX negotiation automatically).
 - **Changed password on one AP in a Multi-AP pool:** Use **Reauth** to update credentials only for the failing AP (or apply across all nodes) without losing entities or `person.*` links.
