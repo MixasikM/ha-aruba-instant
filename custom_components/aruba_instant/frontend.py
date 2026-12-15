@@ -12,21 +12,26 @@ from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL, add_extra_j
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, FRONTEND_CARDS_URL_PATH
+from .const import DOMAIN, FRONTEND_CARDS_URL_PATH, FRONTEND_I18N_URL_PATH
 
 _LOGGER = logging.getLogger(__name__)
 _FRONTEND_LOCK_KEY = f"{DOMAIN}_frontend_lock"
 _FRONTEND_REGISTERED_KEY = f"{DOMAIN}_frontend_cards_url"
 _FRONTEND_EXTRA_JS_KEY = f"{DOMAIN}_frontend_extra_js_registered"
 _BUNDLE_PATH = Path(__file__).resolve().parent / "frontend" / "aruba-cards.js"
+_I18N_DIR = Path(__file__).resolve().parent / "frontend" / "i18n"
 
 
 def _compute_bundle_info() -> tuple[Path, str] | None:
     """Verify JS bundle exists and compute a 10-hex-char SHA-256 cache-busting tag."""
     if not _BUNDLE_PATH.is_file():
         return None
-    digest = hashlib.sha256(_BUNDLE_PATH.read_bytes()).hexdigest()[:10]
-    return (_BUNDLE_PATH, digest)
+    hasher = hashlib.sha256(_BUNDLE_PATH.read_bytes())
+    if _I18N_DIR.is_dir():
+        for i18n_file in sorted(_I18N_DIR.glob("*.json")):
+            hasher.update(i18n_file.name.encode("utf-8"))
+            hasher.update(i18n_file.read_bytes())
+    return (_BUNDLE_PATH, hasher.hexdigest()[:10])
 
 
 async def async_register_frontend(hass: HomeAssistant) -> str | None:
@@ -56,15 +61,22 @@ async def async_register_frontend(hass: HomeAssistant) -> str | None:
             js_path, digest = bundle_info
             versioned_url = f"{FRONTEND_CARDS_URL_PATH}?v={digest}"
 
-            await register_paths(
-                [
+            static_configs = [
+                StaticPathConfig(
+                    FRONTEND_CARDS_URL_PATH,
+                    str(js_path),
+                    cache_headers=True,
+                )
+            ]
+            if _I18N_DIR.is_dir():
+                static_configs.append(
                     StaticPathConfig(
-                        FRONTEND_CARDS_URL_PATH,
-                        str(js_path),
+                        FRONTEND_I18N_URL_PATH,
+                        str(_I18N_DIR),
                         cache_headers=True,
                     )
-                ]
-            )
+                )
+            await register_paths(static_configs)
             hass.data[_FRONTEND_REGISTERED_KEY] = versioned_url
 
         if hass.data.get(_FRONTEND_EXTRA_JS_KEY) is not True:

@@ -186,7 +186,7 @@ def test_manifest_hacs_brand_and_i18n_parity() -> None:
     assert keys[1] == "name"
     assert keys[2:] == sorted(keys[2:]), "manifest.json keys after name must be alphabetical"
     assert manifest["integration_type"] == "hub"
-    assert manifest["version"] == "0.4.2"
+    assert manifest["version"] == "0.4.3"
     assert manifest["after_dependencies"] == ["frontend", "http"]
     assert manifest["connectivity"] == ["network"]
     assert manifest["requirements"] == [
@@ -249,7 +249,7 @@ def test_manifest_hacs_brand_and_i18n_parity() -> None:
             f"Single-quoted placeholder rejected by hassfest at {key_path}: {text_val}"
         )
 
-    for lang in ("de", "ru"):
+    for lang in ("de", "ru", "nl", "fr", "pl", "es", "it"):
         lang_json = json.loads(
             (INTEGRATION_DIR / "translations" / f"{lang}.json").read_text(encoding="utf-8")
         )
@@ -262,6 +262,19 @@ def test_manifest_hacs_brand_and_i18n_parity() -> None:
             assert not _SINGLE_QUOTED_PLACEHOLDER_RE.search(text_val), (
                 f"Single-quoted placeholder rejected by hassfest at {lang}:{key_path}: {text_val}"
             )
+            assert not ("{" in text_val and "'" in text_val), (
+                f"ASCII apostrophe alongside placeholder breaks hassfest ICU at {lang}:{key_path}: {text_val}"
+            )
+
+    frontend_i18n_dir = INTEGRATION_DIR / "frontend" / "i18n"
+    fe_en = json.loads((frontend_i18n_dir / "en.json").read_text(encoding="utf-8"))
+    fe_en_keys = set(fe_en.keys())
+    assert fe_en_keys
+    for lang in ("de", "ru", "nl", "fr", "pl", "es", "it"):
+        fe_lang = json.loads((frontend_i18n_dir / f"{lang}.json").read_text(encoding="utf-8"))
+        assert set(fe_lang.keys()) == fe_en_keys, f"Frontend i18n key mismatch in {lang}.json"
+        for k, v in fe_lang.items():
+            assert isinstance(v, str) and v.strip(), f"Empty frontend i18n value at {lang}:{k}"
 
 
 def test_public_release_files_zero_private_leaks() -> None:
@@ -1755,22 +1768,24 @@ async def test_v040_frontend_static_registration_and_lovelace_cards_runtime() ->
     import shutil
     import subprocess
     from homeassistant.core import HomeAssistant
-    from custom_components.aruba_instant.const import FRONTEND_CARDS_URL_PATH
+    from custom_components.aruba_instant.const import FRONTEND_CARDS_URL_PATH, FRONTEND_I18N_URL_PATH
     from custom_components.aruba_instant.frontend import async_register_frontend
 
     hass = HomeAssistant()
     url1 = await async_register_frontend(hass)
     assert url1 is not None
     assert url1.startswith(f"{FRONTEND_CARDS_URL_PATH}?v=")
-    assert len(hass.http.static_paths) == 1
+    assert len(hass.http.static_paths) == 2
     assert hass.http.static_paths[0].url_path == FRONTEND_CARDS_URL_PATH
     assert hass.http.static_paths[0].cache_headers is True
+    assert hass.http.static_paths[1].url_path == FRONTEND_I18N_URL_PATH
+    assert hass.http.static_paths[1].cache_headers is True
     assert url1 in hass.data["frontend_extra_module_url"]
 
     # Calling a second time (e.g. entry reload or 2nd hub) must be idempotent and not duplicate route
     url2 = await async_register_frontend(hass)
     assert url2 == url1
-    assert len(hass.http.static_paths) == 1
+    assert len(hass.http.static_paths) == 2
 
     # Concurrent callers (asyncio.gather across async_setup + multiple entries) must serialize via lock
     import asyncio
@@ -1781,7 +1796,7 @@ async def test_v040_frontend_static_registration_and_lovelace_cards_runtime() ->
         async_register_frontend(hass_race),
     )
     assert r1 == r2 == r3 == url1
-    assert len(hass_race.http.static_paths) == 1
+    assert len(hass_race.http.static_paths) == 2
 
     # Staged startup: http ready before frontend initializes DATA_EXTRA_MODULE_URL
     hass_staged = HomeAssistant()
@@ -1789,14 +1804,14 @@ async def test_v040_frontend_static_registration_and_lovelace_cards_runtime() ->
     hass_staged.config.components = {"http"}
     staged_url1 = await async_register_frontend(hass_staged)
     assert staged_url1 == url1
-    assert len(hass_staged.http.static_paths) == 1
+    assert len(hass_staged.http.static_paths) == 2
     assert "frontend_extra_module_url" not in hass_staged.data
     # Now frontend finishes setup; next call registers extra JS URL without re-registering static route
     hass_staged.config.components.add("frontend")
     hass_staged.data["frontend_extra_module_url"] = set()
     staged_url2 = await async_register_frontend(hass_staged)
     assert staged_url2 == url1
-    assert len(hass_staged.http.static_paths) == 1
+    assert len(hass_staged.http.static_paths) == 2
     assert url1 in hass_staged.data["frontend_extra_module_url"]
 
     # Headless HA without http/frontend degrades cleanly without error
@@ -1925,8 +1940,18 @@ global.customElements = {
   define: (tag, cls) => registry.set(tag, cls),
 };
 
+const path = require("path");
+const i18nDir = path.join(path.dirname(process.argv[1]), "i18n");
+global.fetch = async (url) => {
+  const m = String(url).match(/\/([a-z]{2})\.json(?:\?.*)?$/);
+  if (!m) return { ok: false, status: 404 };
+  const fp = path.join(i18nDir, `${m[1]}.json`);
+  if (!fs.existsSync(fp)) return { ok: false, status: 404 };
+  return { ok: true, json: async () => JSON.parse(fs.readFileSync(fp, "utf8")) };
+};
+
 const code = fs.readFileSync(process.argv[1], "utf8");
-require("vm").runInThisContext(code + "\nglobal.__TEST_I18N = I18N;\n");
+require("vm").runInThisContext(code + "\nglobal.__TEST_EN_FALLBACK = EN_FALLBACK; global.__TEST_RESOLVE_LANG = resolveLang; global.__TEST_I18N_LISTENERS = I18N_LISTENERS;\n");
 
 // 1. Verify customCards catalog (no "custom:" prefix in window.customCards)
 const cardTypes = window.customCards.map((c) => c.type);
@@ -1940,18 +1965,22 @@ if (JSON.stringify(cardTypes) !== JSON.stringify(expected)) {
   throw new Error("Unexpected customCards: " + JSON.stringify(cardTypes));
 }
 
-// 2. Verify EN / DE / RU I18N key parity and zero unused keys inside aruba-cards.js
-const enKeys = Object.keys(global.__TEST_I18N.en).sort();
-for (const lang of ["de", "ru"]) {
-  const k = Object.keys(global.__TEST_I18N[lang]).sort();
-  if (JSON.stringify(k) !== JSON.stringify(enKeys)) {
-    throw new Error(`JS I18N key mismatch in ${lang}`);
-  }
+// 2. Verify EN_FALLBACK matches frontend/i18n/en.json and all keys are used in aruba-cards.js
+const enKeys = Object.keys(global.__TEST_EN_FALLBACK).sort();
+const enJsonKeys = Object.keys(JSON.parse(fs.readFileSync(path.join(i18nDir, "en.json"), "utf8"))).sort();
+if (JSON.stringify(enKeys) !== JSON.stringify(enJsonKeys)) {
+  throw new Error("EN_FALLBACK key mismatch vs frontend/i18n/en.json");
 }
 for (const key of enKeys) {
   if (!code.includes(`"${key}"`)) {
     throw new Error(`Unused I18N key in aruba-cards.js: ${key}`);
   }
+}
+if (global.__TEST_RESOLVE_LANG({ language: "../../etc/passwd" }) !== "en") {
+  throw new Error("resolveLang failed path traversal guard");
+}
+if (global.__TEST_RESOLVE_LANG({ language: "nl-BE" }) !== "nl") {
+  throw new Error("resolveLang failed regional subtag normalization");
 }
 
 const serviceCalls = [];
@@ -2165,6 +2194,34 @@ const makeHass = (guestOn = true, showPw = false, lang = "ru", qrReady = guestOn
       throw new Error(`Focused <input> was destroyed on keystroke echo in ${tag}-editor`);
     }
   }
+  // Verify lazy i18n fetch + re-render + listener cleanup on disconnect
+  const nlCard = document.createElement("aruba-cluster-card");
+  nlCard.connectedCallback();
+  nlCard.setConfig(registry.get("aruba-cluster-card").getStubConfig(hass1));
+  nlCard.hass = makeHass(true, false, "nl");
+  await new Promise((r) => setTimeout(r, 20));
+  if (!nlCard.shadowRoot.innerHTML.includes("Draadloze netwerken")) {
+    throw new Error("Lazy i18n fetch/re-render failed for nl");
+  }
+  nlCard.disconnectedCallback();
+  if (nlCard._unsubI18n !== null) {
+    throw new Error("disconnectedCallback did not unsubscribe i18n listener");
+  }
+
+  // Pre-connect race: hass set BEFORE connectedCallback(), fetch resolves while detached, then connectedCallback() runs
+  const plApCard = document.createElement("aruba-ap-card");
+  plApCard.setConfig(registry.get("aruba-ap-card").getStubConfig(hass1));
+  plApCard.hass = makeHass(true, false, "pl");
+  await new Promise((r) => setTimeout(r, 20));
+  plApCard.connectedCallback();
+  if (!plApCard.shadowRoot.innerHTML.includes("Zajętość kanału")) {
+    throw new Error("Pre-connectedCallback i18n race left card in EN fallback");
+  }
+  plApCard.disconnectedCallback();
+  if (global.__TEST_I18N_LISTENERS.size !== 0) {
+    throw new Error("I18N_LISTENERS leaked listeners after disconnect: " + global.__TEST_I18N_LISTENERS.size);
+  }
+
   console.log("ALL_CARDS_OK");
 })().catch((e) => {
   console.error(e);

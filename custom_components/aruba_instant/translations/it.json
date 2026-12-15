@@ -1,0 +1,798 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Seleziona la topologia di distribuzione Aruba",
+        "description": "Scegli se connetterti a un Virtual Controller Instant / singolo AP oppure interrogare più Access Point Standalone / AOS 10 come un'unica rete Wi-Fi unificata.",
+        "menu_options": {
+          "cluster": "Cluster Virtual Controller o singolo AP",
+          "multi_ap": "Più AP Standalone / AOS 10 (senza Virtual Controller)"
+        }
+      },
+      "cluster": {
+        "title": "Virtual Controller / Singolo AP",
+        "description": "Inserisci l'indirizzo IP del Virtual Controller (consigliato per i cluster Instant) o l'indirizzo di un Access Point standalone.",
+        "data": {
+          "host": "Host o indirizzo IP",
+          "username": "Nome utente",
+          "password": "Password",
+          "transport": "Modalità di trasporto"
+        },
+        "data_description": {
+          "host": "VIP del Virtual Controller oppure IP/hostname dell'AP standalone.",
+          "transport": "Automatica preferisce HTTPS REST veloce (:4343) e ripiega su SSH (:22)."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Impostazioni di rete avanzate",
+            "description": "Porte personalizzate, verifica del certificato TLS e compatibilità SSH legacy.",
+            "data": {
+              "rest_port": "Porta HTTPS REST",
+              "ssh_port": "Porta SSH",
+              "verify_ssl": "Verifica certificato SSL",
+              "legacy_ssh": "Fallback algoritmi SSH legacy"
+            },
+            "data_description": {
+              "rest_port": "La porta predefinita dell'API REST Aruba Instant è 4343.",
+              "ssh_port": "La porta SSH predefinita è 22.",
+              "verify_ssl": "Mantieni disabilitato per i certificati Aruba autofirmati predefiniti.",
+              "legacy_ssh": "Abilita per i vecchi AP InstantOS 6.x / primi 8.x che richiedono KEX SHA-1."
+            }
+          }
+        }
+      },
+      "multi_ap": {
+        "title": "Più AP Standalone / AOS 10",
+        "description": "Aggiungi l'IP o l'hostname di ciascun Access Point. I client in roaming tra gli AP vengono uniti in un'unica entità device_tracker.",
+        "data": {
+          "network_name": "Nome rete / sito",
+          "hosts": "Host / IP degli Access Point",
+          "separate_credentials_per_ap": "Gli Access Point usano credenziali diverse",
+          "username": "Nome utente predefinito",
+          "password": "Password predefinita",
+          "transport": "Modalità di trasporto predefinita"
+        },
+        "data_description": {
+          "network_name": "Nome visualizzato per questo hub Wi-Fi unificato (usato nelle entità 'Sito' di Aruba).",
+          "hosts": "Inserisci uno o più indirizzi IP o hostname di AP.",
+          "separate_credentials_per_ap": "Abilita se ogni AP ha il proprio nome utente o password (come le password di fabbrica basate sul numero di serie).",
+          "password": "Obbligatoria a meno che le credenziali per singolo AP non siano abilitate sopra."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Impostazioni di rete avanzate",
+            "description": "Porte predefinite, verifica TLS e compatibilità SSH legacy per gli AP aggiunti.",
+            "data": {
+              "rest_port": "Porta HTTPS REST",
+              "ssh_port": "Porta SSH",
+              "verify_ssl": "Verifica certificato SSL",
+              "legacy_ssh": "Fallback algoritmi SSH legacy"
+            },
+            "data_description": {
+              "rest_port": "La porta predefinita dell'API REST Aruba Instant è 4343.",
+              "ssh_port": "La porta SSH predefinita è 22.",
+              "verify_ssl": "Mantieni disabilitato per i certificati Aruba autofirmati predefiniti.",
+              "legacy_ssh": "Abilita per i vecchi AP InstantOS 6.x / primi 8.x che richiedono KEX SHA-1."
+            }
+          }
+        }
+      },
+      "ap_credentials": {
+        "title": "Credenziali per Access Point ({index}/{total})",
+        "description": "Inserisci le credenziali per l’Access Point **{host}**.",
+        "data": {
+          "username": "Nome utente",
+          "password": "Password",
+          "transport": "Modalità di trasporto"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Impostazioni di rete avanzate",
+            "description": "Opzioni di porta, TLS e SSH per {host}.",
+            "data": {
+              "rest_port": "Porta HTTPS REST",
+              "ssh_port": "Porta SSH",
+              "verify_ssl": "Verifica certificato SSL",
+              "legacy_ssh": "Fallback algoritmi SSH legacy"
+            },
+            "data_description": {
+              "rest_port": "La porta predefinita dell'API REST Aruba Instant è 4343.",
+              "ssh_port": "La porta SSH predefinita è 22.",
+              "verify_ssl": "Mantieni disabilitato per i certificati Aruba autofirmati predefiniti.",
+              "legacy_ssh": "Abilita per i vecchi AP InstantOS 6.x / primi 8.x che richiedono KEX SHA-1."
+            }
+          }
+        }
+      },
+      "confirm_enable_rest": {
+        "title": "API REST disabilitata su {host}",
+        "description": "L’API HTTPS REST (:4343) su **{host}** ha restituito HTTP 503 (`REST API Service is not enabled`).\n\nL’abilitazione dell’API REST eseguirà esattamente questi comandi CLI tramite SSH (`:22`):\n`configure terminal` -> `allow-rest-api` -> `end` -> `commit apply` -> `write memory`\n\nScegli se applicare questa modifica alla configurazione oppure lasciare l’AP invariato e operare rigorosamente in sola lettura tramite SSH.",
+        "data": {
+          "confirm_action": "Azione"
+        }
+      },
+      "filters": {
+        "title": "Filtri SSID e tracciamento client",
+        "description": "Seleziona quali SSID e client Wi-Fi devono creare entità in Home Assistant.",
+        "data": {
+          "tracked_ssids": "SSID tracciati",
+          "unselected_ssid_mode": "Comportamento SSID non selezionati",
+          "track_new_clients": "Traccia automaticamente i nuovi client rilevati",
+          "track_unnamed_clients": "Traccia i client senza hostname",
+          "include_wired_clients": "Includi client cablati su downlink AP",
+          "require_ip": "Richiedi indirizzo IPv4 assegnato",
+          "min_signal": "Soglia minima segnale SNR",
+          "exclude_macs": "Indirizzi MAC esclusi",
+          "enable_roaming_sensors": "Crea sensori di roaming per client (AP e SSID)",
+          "enable_write_controls": "Abilita controlli di scrittura AP e SSID",
+          "show_guest_password": "Mostra password Wi-Fi ospiti in chiaro sul codice QR",
+          "qr_ssids": "SSID aggiuntivi per i codici QR Wi-Fi",
+          "scan_interval": "Intervallo di polling (secondi)",
+          "consider_home": "Durata stato In casa (secondi)"
+        },
+        "data_description": {
+          "tracked_ssids": "Gli SSID selezionati creano tracker abilitati; lascia vuoto per tracciare tutti gli SSID rilevati. Puoi anche digitare SSID personalizzati o pianificati.",
+          "unselected_ssid_mode": "Ignora salta completamente gli SSID non selezionati; Disabilita li registra come disabilitati nel Registro delle entità.",
+          "track_new_clients": "Disabilita per creare i nuovi client rilevati come disabilitati finché non vengono abilitati manualmente.",
+          "track_unnamed_clients": "Disabilita per ignorare i client con hostname vuoto (comune per i dispositivi IoT).",
+          "include_wired_clients": "Mantieni disattivato a meno che tu non voglia includere dispositivi Ethernet cablati collegati alle porte downlink dell'AP.",
+          "require_ip": "Ignora i client che mostrano 0.0.0.0 durante l'autenticazione.",
+          "min_signal": "Ignora le associazioni deboli di dispositivi vicini sotto questo valore SNR (0 disabilita).",
+          "exclude_macs": "Elenco separato da virgole di indirizzi MAC da escludere completamente.",
+          "enable_roaming_sensors": "Aggiunge sensori diagnostici di Access Point e SSID per ciascun client (disabilitati per impostazione predefinita per ridurre il numero di entità).",
+          "enable_write_controls": "Abilita interruttori di controllo, pulsanti di riavvio AP, rotazione password Wi-Fi ospiti e azioni di aggiornamento firmware. Mantieni disattivato per un funzionamento al 100% in sola lettura (non supportato su AOS 10 gestito da Central in sola lettura).",
+          "show_guest_password": "Disattivato per impostazione predefinita per motivi di privacy. Abilita per stampare SSID e password in chiaro sotto l'immagine QR Wi-Fi ed esporla come attributo live non registrato nella cronologia mentre è attiva.",
+          "qr_ssids": "Le reti con tipo Aruba 'guest' creano automaticamente un'entità codice QR Wi-Fi. Seleziona qui SSID aggiuntivi se la tua rete ospiti è stata configurata con tipo 'employee'.",
+          "scan_interval": "Frequenza con cui interrogare Aruba per aggiornamenti su AP e client (5–300 s).",
+          "consider_home": "Periodo di grazia prima di contrassegnare come fuori casa uno smartphone in sospensione (previene oscillazioni dovute al risparmio energetico Wi-Fi)."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Riautentica Access Point Aruba",
+        "description": "Autenticazione non riuscita su **{host}**. Inserisci le credenziali aggiornate.",
+        "data": {
+          "target_host": "Access Point di destinazione",
+          "username": "Nome utente",
+          "password": "Password",
+          "apply_to_all_nodes": "Applica credenziali a tutti gli Access Point"
+        },
+        "data_description": {
+          "apply_to_all_nodes": "Aggiorna ogni AP configurato in questo sito Multi-AP con queste credenziali."
+        }
+      },
+      "reconfigure": {
+        "title": "Gestisci nodi Multi-AP",
+        "description": "Aggiungi, modifica o rimuovi Access Point Standalone / AOS 10 senza perdere le entità client tracciate.",
+        "menu_options": {
+          "add_ap": "Aggiungi Access Point",
+          "edit_ap": "Modifica Access Point",
+          "remove_ap": "Rimuovi Access Point"
+        }
+      },
+      "reconfigure_cluster": {
+        "title": "Riconfigura cluster / AP Aruba",
+        "description": "Aggiorna i dettagli di connessione. Lascia vuota la password per mantenere quella esistente.",
+        "data": {
+          "host": "Host o indirizzo IP",
+          "username": "Nome utente",
+          "password": "Password",
+          "transport": "Modalità di trasporto"
+        },
+        "data_description": {
+          "password": "Lascia vuoto per mantenere la password attualmente salvata."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Impostazioni di rete avanzate",
+            "description": "Porte personalizzate, verifica TLS e opzioni SSH legacy.",
+            "data": {
+              "rest_port": "Porta HTTPS REST",
+              "ssh_port": "Porta SSH",
+              "verify_ssl": "Verifica certificato SSL",
+              "legacy_ssh": "Fallback algoritmi SSH legacy"
+            },
+            "data_description": {
+              "rest_port": "La porta predefinita dell'API REST Aruba Instant è 4343.",
+              "ssh_port": "La porta SSH predefinita è 22.",
+              "verify_ssl": "Mantieni disabilitato per i certificati Aruba autofirmati predefiniti.",
+              "legacy_ssh": "Abilita per i vecchi AP InstantOS 6.x / primi 8.x che richiedono KEX SHA-1."
+            }
+          }
+        }
+      },
+      "add_ap": {
+        "title": "Aggiungi Access Point",
+        "description": "Aggiungi un altro Access Point Standalone / AOS 10. Controlla le Opzioni dell'integrazione in seguito se questo AP trasmette nuovi SSID.",
+        "data": {
+          "host": "Host o indirizzo IP",
+          "username": "Nome utente",
+          "password": "Password",
+          "transport": "Modalità di trasporto"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Impostazioni di rete avanzate",
+            "description": "Opzioni di porta, TLS e SSH per il nuovo AP.",
+            "data": {
+              "rest_port": "Porta HTTPS REST",
+              "ssh_port": "Porta SSH",
+              "verify_ssl": "Verifica certificato SSL",
+              "legacy_ssh": "Fallback algoritmi SSH legacy"
+            },
+            "data_description": {
+              "rest_port": "La porta predefinita dell'API REST Aruba Instant è 4343.",
+              "ssh_port": "La porta SSH predefinita è 22.",
+              "verify_ssl": "Mantieni disabilitato per i certificati Aruba autofirmati predefiniti.",
+              "legacy_ssh": "Abilita per i vecchi AP InstantOS 6.x / primi 8.x che richiedono KEX SHA-1."
+            }
+          }
+        }
+      },
+      "edit_ap": {
+        "title": "Seleziona l'Access Point da modificare",
+        "description": "Scegli quale nodo Access Point vuoi aggiornare.",
+        "data": {
+          "target_host": "Access Point"
+        }
+      },
+      "edit_ap_details": {
+        "title": "Modifica Access Point ({host})",
+        "description": "Aggiorna i dettagli di connessione per **{host}**. Lascia vuota la password per mantenere quella esistente.",
+        "data": {
+          "host": "Host o indirizzo IP",
+          "username": "Nome utente",
+          "password": "Password",
+          "transport": "Modalità di trasporto"
+        },
+        "data_description": {
+          "password": "Lascia vuoto per mantenere la password attualmente salvata."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Impostazioni di rete avanzate",
+            "description": "Opzioni di porta, TLS e SSH per {host}.",
+            "data": {
+              "rest_port": "Porta HTTPS REST",
+              "ssh_port": "Porta SSH",
+              "verify_ssl": "Verifica certificato SSL",
+              "legacy_ssh": "Fallback algoritmi SSH legacy"
+            },
+            "data_description": {
+              "rest_port": "La porta predefinita dell'API REST Aruba Instant è 4343.",
+              "ssh_port": "La porta SSH predefinita è 22.",
+              "verify_ssl": "Mantieni disabilitato per i certificati Aruba autofirmati predefiniti.",
+              "legacy_ssh": "Abilita per i vecchi AP InstantOS 6.x / primi 8.x che richiedono KEX SHA-1."
+            }
+          }
+        }
+      },
+      "remove_ap": {
+        "title": "Rimuovi Access Point",
+        "description": "Rimuovi un Access Point da questo sito Multi-AP ed elimina i relativi sensori dell'AP. Le entità dei client Wi-Fi tracciati restano intatte.",
+        "data": {
+          "target_host": "Access Point da rimuovere"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Connessione all'endpoint Aruba non riuscita. Verifica host, porta e raggiungibilità di rete.",
+      "cannot_connect_hosts": "Connessione non riuscita agli Access Point: {failed_hosts}",
+      "invalid_auth": "Nome utente o password non validi, oppure privilegi API/CLI insufficienti.",
+      "invalid_host": "Inserisci un indirizzo IP o un hostname valido.",
+      "duplicate_host": "Questo host Access Point è già configurato in questa voce.",
+      "empty_hosts": "Inserisci almeno un indirizzo IP o hostname di Access Point.",
+      "password_required": "Inserisci una password o abilita le credenziali per singolo AP.",
+      "rest_enable_failed": "Impossibile abilitare l'API REST tramite SSH (l'AP potrebbe essere in sola lettura / AOS 10 gestito da Central). Scegli invece SSH in sola lettura.",
+      "unknown": "Si è verificato un errore imprevisto."
+    },
+    "abort": {
+      "already_configured": "Questo cluster o Access Point Aruba è già configurato.",
+      "reauth_successful": "Riautenticazione riuscita.",
+      "reconfigure_successful": "Configurazione dell'Access Point aggiornata."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni SSID e tracciamento Aruba",
+        "description": "Regola gli SSID tracciati, i filtri client, i sensori di roaming e gli intervalli di polling.",
+        "data": {
+          "tracked_ssids": "SSID tracciati",
+          "unselected_ssid_mode": "Comportamento SSID non selezionati",
+          "track_new_clients": "Traccia automaticamente i nuovi client rilevati",
+          "track_unnamed_clients": "Traccia i client senza hostname",
+          "include_wired_clients": "Includi client cablati su downlink AP",
+          "require_ip": "Richiedi indirizzo IPv4 assegnato",
+          "min_signal": "Soglia minima segnale SNR",
+          "exclude_macs": "Indirizzi MAC esclusi",
+          "enable_roaming_sensors": "Crea sensori di roaming per client (AP e SSID)",
+          "enable_write_controls": "Abilita controlli di scrittura AP e SSID",
+          "show_guest_password": "Mostra password Wi-Fi ospiti in chiaro sul codice QR",
+          "qr_ssids": "SSID aggiuntivi per i codici QR Wi-Fi",
+          "scan_interval": "Intervallo di polling (secondi)",
+          "consider_home": "Durata stato In casa (secondi)"
+        },
+        "data_description": {
+          "tracked_ssids": "Gli SSID selezionati creano tracker abilitati; lascia vuoto per tracciare tutti gli SSID rilevati. Puoi anche digitare SSID personalizzati o pianificati.",
+          "unselected_ssid_mode": "Ignora salta completamente gli SSID non selezionati; Disabilita li registra come disabilitati nel Registro delle entità.",
+          "track_new_clients": "Disabilita per creare i nuovi client rilevati come disabilitati finché non vengono abilitati manualmente.",
+          "track_unnamed_clients": "Disabilita per ignorare i client con hostname vuoto (comune per i dispositivi IoT).",
+          "include_wired_clients": "Mantieni disattivato a meno che tu non voglia includere dispositivi Ethernet cablati collegati alle porte downlink dell'AP.",
+          "require_ip": "Ignora i client che mostrano 0.0.0.0 durante l'autenticazione.",
+          "min_signal": "Ignora le associazioni deboli di dispositivi vicini sotto questo valore SNR (0 disabilita).",
+          "exclude_macs": "Elenco separato da virgole di indirizzi MAC da escludere completamente.",
+          "enable_roaming_sensors": "Aggiunge sensori diagnostici di Access Point e SSID per ciascun client.",
+          "enable_write_controls": "Abilita interruttori di controllo, pulsanti di riavvio AP, rotazione password Wi-Fi ospiti e azioni di aggiornamento firmware. Mantieni disattivato per un funzionamento al 100% in sola lettura (non supportato su AOS 10 gestito da Central in sola lettura).",
+          "show_guest_password": "Disattivato per impostazione predefinita per motivi di privacy. Abilita per stampare SSID e password in chiaro sotto l'immagine QR Wi-Fi ed esporla come attributo live non registrato nella cronologia mentre è attiva.",
+          "qr_ssids": "Le reti con tipo Aruba 'guest' creano automaticamente un'entità codice QR Wi-Fi. Seleziona qui SSID aggiuntivi se la tua rete ospiti è stata configurata con tipo 'employee'.",
+          "scan_interval": "Frequenza con cui interrogare Aruba per aggiornamenti su AP e client (5–300 s).",
+          "consider_home": "Periodo di grazia prima di contrassegnare come fuori casa uno smartphone in sospensione (previene oscillazioni dovute al risparmio energetico Wi-Fi)."
+        }
+      }
+    }
+  },
+  "selector": {
+    "transport": {
+      "options": {
+        "auto": "Automatica (HTTPS REST :4343 -> fallback SSH :22)",
+        "rest": "API HTTPS REST (:4343)",
+        "ssh": "SSH in sola lettura (:22)"
+      }
+    },
+    "confirm_action": {
+      "options": {
+        "enable_rest": "Abilita allow-rest-api tramite SSH e usa HTTPS REST (:4343)",
+        "ssh_readonly": "Mantieni invariata la config dell'AP e usa SSH in sola lettura (:22)"
+      }
+    },
+    "unselected_ssid_mode": {
+      "options": {
+        "ignore": "Ignora completamente (non creare entità)",
+        "disable": "Crea disabilitato nel Registro delle entità"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "total_clients": {
+        "name": "Client totali"
+      },
+      "cluster_throughput_in": {
+        "name": "Throughput in ingresso",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Throughput (bit/s)"
+          },
+          "frames_fps": {
+            "name": "Frequenza frame (fps)"
+          }
+        }
+      },
+      "cluster_throughput_out": {
+        "name": "Throughput in uscita",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Throughput (bit/s)"
+          },
+          "frames_fps": {
+            "name": "Frequenza frame (fps)"
+          }
+        }
+      },
+      "master_ap": {
+        "name": "AP Master"
+      },
+      "cluster_firmware": {
+        "name": "Firmware cluster",
+        "state_attributes": {
+          "backup_firmware": {
+            "name": "Firmware partizione di backup"
+          },
+          "primary_build_time": {
+            "name": "Data compilazione primaria"
+          },
+          "backup_build_time": {
+            "name": "Data compilazione di backup"
+          },
+          "image_classes": {
+            "name": "Classi immagine AP"
+          },
+          "model_version": {
+            "name": "Linea versione ArubaOS"
+          },
+          "last_reboot_cause": {
+            "name": "Causa ultimo riavvio"
+          },
+          "upgrade_in_progress": {
+            "name": "Aggiornamento in corso"
+          },
+          "drt_version": {
+            "name": "Versione DRT disponibile"
+          }
+        }
+      },
+      "ssid_clients": {
+        "name": "Client SSID {ssid}"
+      },
+      "ap_clients": {
+        "name": "Client"
+      },
+      "utilization_5ghz": {
+        "name": "Utilizzo 5 GHz"
+      },
+      "utilization_2_4ghz": {
+        "name": "Utilizzo 2,4 GHz"
+      },
+      "utilization_6ghz": {
+        "name": "Utilizzo 6 GHz"
+      },
+      "channel_5ghz": {
+        "name": "Canale 5 GHz"
+      },
+      "channel_2_4ghz": {
+        "name": "Canale 2,4 GHz"
+      },
+      "channel_6ghz": {
+        "name": "Canale 6 GHz"
+      },
+      "tx_power_5ghz": {
+        "name": "Potenza TX 5 GHz"
+      },
+      "tx_power_2_4ghz": {
+        "name": "Potenza TX 2,4 GHz"
+      },
+      "tx_power_6ghz": {
+        "name": "Potenza TX 6 GHz"
+      },
+      "noise_floor_5ghz": {
+        "name": "Soglia di rumore 5 GHz"
+      },
+      "noise_floor_2_4ghz": {
+        "name": "Soglia di rumore 2,4 GHz"
+      },
+      "noise_floor_6ghz": {
+        "name": "Soglia di rumore 6 GHz"
+      },
+      "ap_cpu_utilization": {
+        "name": "Utilizzo CPU"
+      },
+      "ap_memory_free": {
+        "name": "Memoria libera"
+      },
+      "ap_throughput_in": {
+        "name": "Throughput in ingresso",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Throughput (bit/s)"
+          }
+        }
+      },
+      "ap_throughput_out": {
+        "name": "Throughput in uscita",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Throughput (bit/s)"
+          }
+        }
+      },
+      "ap_uplink_speed": {
+        "name": "Velocità Uplink",
+        "state_attributes": {
+          "uplink_port": {
+            "name": "Porta Uplink"
+          },
+          "duplex": {
+            "name": "Modalità duplex"
+          },
+          "rx_crc_errors": {
+            "name": "Errori CRC in ricezione"
+          }
+        }
+      },
+      "ap_rx_total": {
+        "name": "Ethernet ricevuto"
+      },
+      "ap_tx_total": {
+        "name": "Ethernet trasmesso"
+      },
+      "ap_interfering_aps": {
+        "name": "AP adiacenti",
+        "state_attributes": {
+          "rogue_aps": {
+            "name": "AP non autorizzati"
+          }
+        }
+      },
+      "ap_ip_address": {
+        "name": "Indirizzo IP"
+      },
+      "ap_firmware": {
+        "name": "Firmware",
+        "state_attributes": {
+          "backup_firmware": {
+            "name": "Firmware partizione di backup"
+          },
+          "ap_class": {
+            "name": "Classe immagine AP"
+          },
+          "upgrade_status": {
+            "name": "Stato aggiornamento"
+          },
+          "upgrade_error": {
+            "name": "Errore aggiornamento"
+          },
+          "serial_number": {
+            "name": "Numero di serie"
+          },
+          "mac_address": {
+            "name": "Indirizzo MAC"
+          }
+        }
+      },
+      "uptime": {
+        "name": "Ultimo riavvio",
+        "state_attributes": {
+          "last_reboot_cause": {
+            "name": "Causa ultimo riavvio"
+          }
+        }
+      },
+      "client_access_point": {
+        "name": "Access Point Aruba"
+      },
+      "client_ssid": {
+        "name": "SSID Aruba"
+      }
+    },
+    "binary_sensor": {
+      "ap_online": {
+        "name": "Online",
+        "state_attributes": {
+          "ip_address": {
+            "name": "Indirizzo IP"
+          },
+          "mac_address": {
+            "name": "Indirizzo MAC"
+          },
+          "serial_number": {
+            "name": "Numero di serie"
+          },
+          "model": {
+            "name": "Modello"
+          },
+          "ap_class": {
+            "name": "Classe immagine AP"
+          },
+          "is_conductor": {
+            "name": "Conductor attivo"
+          }
+        }
+      },
+      "ap_conductor": {
+        "name": "Conductor attivo"
+      }
+    },
+    "update": {
+      "cluster_firmware_update": {
+        "name": "Firmware cluster",
+        "state_attributes": {
+          "backup_firmware": {
+            "name": "Firmware partizione di backup"
+          },
+          "image_classes": {
+            "name": "Classi immagine AP"
+          },
+          "image_server_state": {
+            "name": "Stato server immagini"
+          },
+          "image_server_message": {
+            "name": "Messaggio server immagini"
+          },
+          "drt_version": {
+            "name": "Versione DRT disponibile"
+          }
+        }
+      }
+    },
+    "button": {
+      "ap_reboot": {
+        "name": "Riavvia Access Point"
+      },
+      "regenerate_guest_password": {
+        "name": "Rigenera password {ssid}"
+      }
+    },
+    "image": {
+      "guest_wifi_qr": {
+        "name": "Codice QR Wi-Fi {ssid}",
+        "state_attributes": {
+          "essid": {
+            "name": "ESSID"
+          },
+          "profile_name": {
+            "name": "Nome profilo"
+          },
+          "network_type": {
+            "name": "Tipo di rete"
+          },
+          "auth_type": {
+            "name": "Tipo di autenticazione"
+          },
+          "hidden": {
+            "name": "SSID nascosto"
+          },
+          "vlan": {
+            "name": "VLAN"
+          },
+          "password": {
+            "name": "Password Wi-Fi"
+          }
+        }
+      }
+    },
+    "switch": {
+      "ssid_enabled": {
+        "name": "SSID {ssid}",
+        "state_attributes": {
+          "profile_name": {
+            "name": "Nome profilo"
+          },
+          "essid": {
+            "name": "ESSID"
+          },
+          "network_type": {
+            "name": "Tipo di rete"
+          }
+        }
+      }
+    },
+    "device_tracker": {
+      "wifi_client": {
+        "name": "Wi-Fi Aruba",
+        "state_attributes": {
+          "essid": {
+            "name": "ESSID"
+          },
+          "access_point": {
+            "name": "Access Point"
+          },
+          "band": {
+            "name": "Banda di frequenza"
+          },
+          "channel": {
+            "name": "Canale"
+          },
+          "phy_type": {
+            "name": "Modalità PHY"
+          },
+          "signal": {
+            "name": "Segnale (SNR)"
+          },
+          "speed_mbps": {
+            "name": "Velocità collegamento (Mbit/s)"
+          },
+          "os": {
+            "name": "Sistema operativo"
+          },
+          "role": {
+            "name": "Ruolo"
+          },
+          "ipv6": {
+            "name": "Indirizzo IPv6"
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "purge_stale_clients": {
+      "name": "Elimina client obsoleti",
+      "description": "Trova ed eventualmente rimuovi i device tracker Aruba obsoleti non visti entro la finestra di conservazione configurata (saltando per impostazione predefinita i tracker associati alle persone di Home Assistant).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Voce integrazione",
+          "description": "Voce hub Aruba Instant opzionale da analizzare; se omessa analizza tutte le voci caricate."
+        },
+        "stale_days": {
+          "name": "Soglia di inattività (giorni)",
+          "description": "Numero minimo di giorni trascorsi dall'ultima rilevazione di un client prima che sia idoneo alla pulizia."
+        },
+        "ssid": {
+          "name": "Filtra per SSID",
+          "description": "Filtro ESSID opzionale (ad esempio, per ripulire solo i client Wi-Fi ospiti temporanei)."
+        },
+        "skip_person_bound": {
+          "name": "Proteggi tracker delle persone",
+          "description": "Non rimuovere mai i device tracker associati a qualsiasi entità persona di Home Assistant."
+        },
+        "dry_run": {
+          "name": "Simulazione (solo anteprima)",
+          "description": "Restituisce le entità corrispondenti senza eliminare nulla da Home Assistant."
+        }
+      }
+    },
+    "upgrade_firmware": {
+      "name": "Aggiorna firmware del cluster",
+      "description": "Avvia un aggiornamento del firmware InstantOS da un URL immagine HTTP/HTTPS auto-ospitato (richiede che i controlli di scrittura siano abilitati nelle Opzioni).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Voce integrazione",
+          "description": "Voce hub Aruba Instant da aggiornare (obbligatoria quando sono configurati più hub)."
+        },
+        "image_url": {
+          "name": "URL immagine firmware",
+          "description": "URL HTTP o HTTPS in cui è ospitato il file binario dell'immagine AP Aruba."
+        },
+        "ap_class": {
+          "name": "Classe immagine AP",
+          "description": "Classe hardware AP opzionale (come Hercules o Centaurus) quando nel cluster esistono più classi."
+        },
+        "auto_reboot": {
+          "name": "Riavvio automatico dopo l'aggiornamento",
+          "description": "Riavvia automaticamente gli AP una volta scritta l'immagine firmware."
+        }
+      }
+    },
+    "set_ssid_password": {
+      "name": "Imposta o ruota password SSID",
+      "description": "Imposta una nuova passphrase WPA2/WPA3 su un SSID Wi-Fi ospiti (oppure genera una passphrase casuale xxxx-xxxx-xxxx se omessa) e aggiorna immediatamente il relativo codice QR.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Voce integrazione",
+          "description": "Voce hub Aruba Instant da aggiornare (obbligatoria quando sono configurati più hub)."
+        },
+        "ssid": {
+          "name": "SSID o nome profilo",
+          "description": "ESSID WLAN di destinazione o nome profilo SSID Aruba."
+        },
+        "password": {
+          "name": "Nuova passphrase WPA",
+          "description": "Passphrase ASCII opzionale di 8–63 caratteri; lascia vuoto per generare automaticamente una passphrase casuale."
+        },
+        "allow_non_guest": {
+          "name": "Consenti SSID non ospiti",
+          "description": "Esclusione di sicurezza che consente la modifica della password su SSID dipendenti/IoT (disabilitata per impostazione predefinita)."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "ap_auth_failed": {
+      "message": "Autenticazione non riuscita per gli Access Point Aruba: {host}"
+    },
+    "write_controls_disabled": {
+      "message": "Abilita 'Controlli di scrittura AP e SSID' nelle Opzioni di Aruba Instant prima di eseguire azioni di controllo."
+    },
+    "action_failed": {
+      "message": "Azione Aruba Instant non riuscita: {error}"
+    },
+    "ambiguous_ap_class": {
+      "message": "Impossibile determinare automaticamente una classe immagine AP univoca; specifica ap_class in modo esplicito."
+    },
+    "entry_not_loaded": {
+      "message": "La voce di integrazione Aruba Instant selezionata non è caricata."
+    },
+    "config_entry_required": {
+      "message": "Sono configurate più voci Aruba Instant; specifica config_entry_id."
+    },
+    "ssid_not_found": {
+      "message": "L’SSID o profilo WLAN {ssid} non è stato trovato in questa voce Aruba."
+    },
+    "guest_only_password_rotation": {
+      "message": "Rifiuto della rotazione password sull’SSID non ospiti {ssid} senza allow_non_guest abilitato."
+    },
+    "invalid_wpa_password": {
+      "message": "Passphrase WPA non valida: {error}"
+    }
+  },
+  "issues": {
+    "vc_vip_unreachable": {
+      "title": "L’IP dedicato del cluster {vc_ip} non è raggiungibile ({site_name})",
+      "description": "Il cluster Aruba {site_name} annuncia un IP Virtual Controller dedicato ({vc_ip}), ma Home Assistant non riesce a raggiungerlo (ad esempio a causa di VLAN, sottorete o impostazioni firewall). Il polling continua normalmente tramite l’Access Point Master attivo ({conductor_ip}) e Home Assistant ricontrollerà periodicamente {vc_ip} in background."
+    },
+    "ap_uplink_degraded": {
+      "title": "Uplink Ethernet degradato su {ap_name}: {speed} ({site_name})",
+      "description": "L’Access Point {ap_name} in {site_name} ha negoziato {speed} (duplex {duplex}) sulla porta Uplink {port} invece di Gigabit Ethernet (1000 Mbit/s+ full duplex). Controlla il cavo patch Ethernet, la terminazione RJ45, l’iniettore PoE o la porta dello switch. Questo avviso si risolve automaticamente non appena viene ripristinata la velocità di collegamento Gigabit full duplex."
+    }
+  }
+}

@@ -13,223 +13,186 @@
 const DOMAIN = "aruba_instant";
 const UNSAFE_PW_CHARS_RE = /[\r\n"'\\;|?]/;
 
-const I18N = {
-  en: {
-    cluster_card_default: "Aruba Wi-Fi Cluster",
-    guest_qr_default: "Guest Wi-Fi",
-    guest_ctrl_default: "Guest Wi-Fi Control",
-    online: "Online",
-    offline: "Offline",
-    conductor: "Master",
-    clients: "Clients",
-    guests: "Guests",
-    throughput_in: "In",
-    throughput_out: "Out",
-    ssids: "Wireless Networks",
-    access_points: "Access Points",
-    cpu: "CPU",
-    ram_free: "Free RAM",
-    uplink: "Uplink",
-    channel: "Channel",
-    utilization: "Channel utilization",
-    tx_power: "TX",
-    noise_floor: "Noise",
-    interfering: "Neighboring APs",
-    rogue: "Rogue APs",
-    update_available: "Update available",
-    uptime: "Uptime",
-    degraded_uplink: "Degraded Ethernet uplink negotiated",
-    scan_to_connect: "Scan with your phone camera to connect",
-    guest_off_title: "Guest Wi-Fi is turned off",
-    guest_off_sub: "Ask the host to enable Guest Wi-Fi when needed.",
-    network_label: "Network",
-    password_label: "Password",
-    copy: "Copy",
-    copied: "Copied!",
-    wifi_status: "Broadcast",
-    active: "Active",
-    disabled: "Off",
-    toggle_on: "ON",
-    toggle_off: "OFF",
-    rotate_random: "New random password",
-    confirm_rotate: "Confirm rotation?",
-    cancel: "Cancel",
-    rotating: "Updating...",
-    rotated_ok: "Guest Wi-Fi password rotated.",
-    custom_pw_placeholder: "New password (8–63 ASCII chars)",
-    apply_pw: "Save",
-    pw_saved_ok: "Password updated on Aruba.",
-    pw_err_len: "Password must be 8–63 printable ASCII characters.",
-    pw_err_chars: "Avoid quotes, backslash, ; | or ? characters.",
-    write_controls_hint:
-      "Read-only mode: enable 'AP & SSID write controls' in Aruba Instant Options to toggle or rotate Guest Wi-Fi.",
-    non_guest_rotation_hint:
-      "Password rotation is locked for non-guest SSIDs. Enable 'Allow non-guest password rotation' in card settings if this is your guest network.",
-    no_hub_found: "No Aruba Instant hub found in Home Assistant.",
-    no_ap_found: "Select an Aruba Access Point in card settings.",
-    no_qr_found:
-      "No Guest Wi-Fi QR entity found. Ensure a guest SSID exists or select one in Aruba Instant Options.",
-    ed_hub: "Aruba Cluster / Site",
-    ed_ap: "Access Point",
-    ed_qr_entity: "Guest Wi-Fi QR entity",
-    ed_title: "Custom card title (optional)",
-    ed_subtitle: "Custom subtitle (optional)",
-    ed_show_ssids: "Show SSID client breakdown",
-    ed_show_aps: "Show Access Points list",
-    ed_allow_more_info: "Open entity details on click",
-    ed_compact: "Compact layout",
-    ed_show_clients: "Show connected guest counter",
-    ed_show_pw_chip: "Show password badge when enabled in integration options",
-    ed_show_qr_preview: "Show compact QR code preview",
-    ed_allow_non_guest: "Allow non-guest password rotation (for 'employee'-typed guest SSIDs)",
-    ed_auto: "Auto-detect first available",
-  },
-  de: {
-    cluster_card_default: "Aruba WLAN-Cluster",
-    guest_qr_default: "Gast-WLAN",
-    guest_ctrl_default: "Gast-WLAN-Steuerung",
-    online: "Online",
-    offline: "Offline",
-    conductor: "Master",
-    clients: "Clients",
-    guests: "Gäste",
-    throughput_in: "Eingehend",
-    throughput_out: "Ausgehend",
-    ssids: "WLAN-Netzwerke",
-    access_points: "Access Points",
-    cpu: "CPU",
-    ram_free: "Freier RAM",
-    uplink: "Uplink",
-    channel: "Kanal",
-    utilization: "Kanalauslastung",
-    tx_power: "TX",
-    noise_floor: "Rauschen",
-    interfering: "Benachbarte APs",
-    rogue: "Fremde APs",
-    update_available: "Update verfügbar",
-    uptime: "Laufzeit",
-    degraded_uplink: "Gedrosselter Ethernet-Uplink erkannt",
-    scan_to_connect: "Mit der Smartphone-Kamera scannen, um zu verbinden",
-    guest_off_title: "Gast-WLAN ist ausgeschaltet",
-    guest_off_sub: "Bitte den Gastgeber bei Bedarf um Aktivierung bitten.",
-    network_label: "Netzwerk",
-    password_label: "Passwort",
-    copy: "Kopieren",
-    copied: "Kopiert!",
-    wifi_status: "Funknetz",
-    active: "Aktiv",
-    disabled: "Aus",
-    toggle_on: "EIN",
-    toggle_off: "AUS",
-    rotate_random: "Neues Zufallspasswort",
-    confirm_rotate: "Wirklich ändern?",
-    cancel: "Abbrechen",
-    rotating: "Aktualisiere...",
-    rotated_ok: "Gast-WLAN-Passwort wurde neu generiert.",
-    custom_pw_placeholder: "Neues Passwort (8–63 ASCII-Zeichen)",
-    apply_pw: "Speichern",
-    pw_saved_ok: "Passwort auf Aruba gespeichert.",
-    pw_err_len: "Passwort muss 8–63 druckbare ASCII-Zeichen lang sein.",
-    pw_err_chars: "Anführungszeichen, Backslash, ; | oder ? sind nicht erlaubt.",
-    write_controls_hint:
-      "Nur-Lese-Modus: Aktivieren Sie „AP- & SSID-Schreibsteuerung“ in den Aruba-Optionen für Schalter und Passwortrotation.",
-    non_guest_rotation_hint:
-      "Passwortrotation ist für Nicht-Gast-SSIDs gesperrt. Aktivieren Sie „Passwortrotation für Nicht-Gast-SSIDs erlauben“ in den Karteneinstellungen, falls dies Ihr Gastnetz ist.",
-    no_hub_found: "Kein Aruba-Instant-Hub in Home Assistant gefunden.",
-    no_ap_found: "Wählen Sie einen Aruba Access Point in den Karteneinstellungen.",
-    no_qr_found:
-      "Keine Gast-WLAN-QR-Entität gefunden. Stellen Sie sicher, dass eine Gast-SSID existiert oder wählen Sie eine in den Aruba-Instant-Optionen aus.",
-    ed_hub: "Aruba-Cluster / Standort",
-    ed_ap: "Access Point",
-    ed_qr_entity: "Gast-WLAN-QR-Entität",
-    ed_title: "Eigener Kartentitel (optional)",
-    ed_subtitle: "Eigener Untertitel (optional)",
-    ed_show_ssids: "SSID-Übersicht anzeigen",
-    ed_show_aps: "Access-Point-Liste anzeigen",
-    ed_allow_more_info: "Details beim Antippen öffnen",
-    ed_compact: "Kompakte Ansicht",
-    ed_show_clients: "Anzahl verbundener Gäste anzeigen",
-    ed_show_pw_chip: "Passwort-Feld anzeigen (falls in Optionen aktiviert)",
-    ed_show_qr_preview: "Kompakte QR-Vorschau anzeigen",
-    ed_allow_non_guest: "Passwortrotation für Nicht-Gast-SSIDs erlauben (für Gast-SSIDs vom Typ „employee“)",
-    ed_auto: "Automatisch erkennen",
-  },
-  ru: {
-    cluster_card_default: "Кластер Aruba Wi-Fi",
-    guest_qr_default: "Гостевой Wi-Fi",
-    guest_ctrl_default: "Управление гостевым Wi-Fi",
-    online: "В сети",
-    offline: "Не в сети",
-    conductor: "Ведущая",
-    clients: "Клиенты",
-    guests: "Гости",
-    throughput_in: "Входящий",
-    throughput_out: "Исходящий",
-    ssids: "Беспроводные сети",
-    access_points: "Точки доступа",
-    cpu: "CPU",
-    ram_free: "Своб. RAM",
-    uplink: "Аплинк",
-    channel: "Канал",
-    utilization: "Загрузка канала",
-    tx_power: "TX",
-    noise_floor: "Шум",
-    interfering: "Соседние AP",
-    rogue: "Чужие AP",
-    update_available: "Доступно обновление",
-    uptime: "Аптайм",
-    degraded_uplink: "Снижена скорость Ethernet-кабеля",
-    scan_to_connect: "Наведите камеру смартфона, чтобы подключиться",
-    guest_off_title: "Гостевой Wi-Fi сейчас выключен",
-    guest_off_sub: "Обратитесь к хозяевам, чтобы включить гостевую сеть.",
-    network_label: "Сеть",
-    password_label: "Пароль",
-    copy: "Копировать",
-    copied: "Скопировано!",
-    wifi_status: "Вещание",
-    active: "Включён",
-    disabled: "Выключен",
-    toggle_on: "ВКЛ",
-    toggle_off: "ВЫКЛ",
-    rotate_random: "Новый случайный пароль",
-    confirm_rotate: "Сменить пароль?",
-    cancel: "Отмена",
-    rotating: "Обновление...",
-    rotated_ok: "Гостевой пароль успешно обновлён.",
-    custom_pw_placeholder: "Свой пароль (8–63 символа ASCII)",
-    apply_pw: "Сохранить",
-    pw_saved_ok: "Новый пароль сохранён на Aruba.",
-    pw_err_len: "Пароль должен содержать от 8 до 63 печатных ASCII-символов.",
-    pw_err_chars: "Не используйте кавычки, обратный слэш и символы ; | ?",
-    write_controls_hint:
-      "Режим «только чтение»: включите «Управление AP и SSID» в настройках Aruba Instant для тумблера и смены пароля.",
-    non_guest_rotation_hint:
-      "Смена пароля заблокирована для негостевых SSID. Включите «Разрешить смену пароля негостевой сети» в настройках карточки, если это ваша гостевая сеть.",
-    no_hub_found: "Хаб Aruba Instant не найден в Home Assistant.",
-    no_ap_found: "Выберите точку доступа Aruba в настройках карточки.",
-    no_qr_found:
-      "Сущность QR-кода гостевого Wi-Fi не найдена. Убедитесь, что гостевая сеть существует, или выберите SSID в настройках Aruba Instant.",
-    ed_hub: "Кластер / объект Aruba",
-    ed_ap: "Точка доступа",
-    ed_qr_entity: "Сущность QR-кода гостевого Wi-Fi",
-    ed_title: "Свой заголовок карточки (необязательно)",
-    ed_subtitle: "Свой подзаголовок (необязательно)",
-    ed_show_ssids: "Показывать список SSID",
-    ed_show_aps: "Показывать список точек доступа",
-    ed_allow_more_info: "Открывать карточку объекта по нажатию",
-    ed_compact: "Компактный вид",
-    ed_show_clients: "Показывать счётчик подключённых гостей",
-    ed_show_pw_chip: "Показывать плашку пароля (если включено в настройках)",
-    ed_show_qr_preview: "Показывать мини-превью QR-кода",
-    ed_allow_non_guest: "Разрешить смену пароля негостевой сети (для гостевых SSID типа «employee»)",
-    ed_auto: "Автовыбор первого доступного",
-  },
+const EN_FALLBACK = {
+  cluster_card_default: "Aruba Wi-Fi Cluster",
+  guest_qr_default: "Guest Wi-Fi",
+  guest_ctrl_default: "Guest Wi-Fi Control",
+  online: "Online",
+  offline: "Offline",
+  conductor: "Master",
+  clients: "Clients",
+  guests: "Guests",
+  throughput_in: "In",
+  throughput_out: "Out",
+  ssids: "Wireless Networks",
+  access_points: "Access Points",
+  cpu: "CPU",
+  ram_free: "Free RAM",
+  uplink: "Uplink",
+  channel: "Channel",
+  utilization: "Channel utilization",
+  tx_power: "TX",
+  noise_floor: "Noise",
+  interfering: "Neighboring APs",
+  rogue: "Rogue APs",
+  update_available: "Update available",
+  uptime: "Uptime",
+  unit_day: "d",
+  unit_hour: "h",
+  unit_min: "m",
+  degraded_uplink: "Degraded Ethernet uplink negotiated",
+  scan_to_connect: "Scan with your phone camera to connect",
+  guest_off_title: "Guest Wi-Fi is turned off",
+  guest_off_sub: "Ask the host to enable Guest Wi-Fi when needed.",
+  network_label: "Network",
+  password_label: "Password",
+  copy: "Copy",
+  copied: "Copied!",
+  wifi_status: "Broadcast",
+  active: "Active",
+  disabled: "Off",
+  toggle_on: "ON",
+  toggle_off: "OFF",
+  rotate_random: "New random password",
+  confirm_rotate: "Confirm rotation?",
+  cancel: "Cancel",
+  rotating: "Updating...",
+  rotated_ok: "Guest Wi-Fi password rotated.",
+  custom_pw_placeholder: "New password (8–63 ASCII chars)",
+  apply_pw: "Save",
+  pw_saved_ok: "Password updated on Aruba.",
+  pw_err_len: "Password must be 8–63 printable ASCII characters.",
+  pw_err_chars: "Avoid quotes, backslash, ; | or ? characters.",
+  write_controls_hint:
+    "Read-only mode: enable 'AP & SSID write controls' in Aruba Instant Options to toggle or rotate Guest Wi-Fi.",
+  non_guest_rotation_hint:
+    "Password rotation is locked for non-guest SSIDs. Enable 'Allow non-guest password rotation' in card settings if this is your guest network.",
+  no_hub_found: "No Aruba Instant hub found in Home Assistant.",
+  no_ap_found: "Select an Aruba Access Point in card settings.",
+  no_qr_found:
+    "No Guest Wi-Fi QR entity found. Ensure a guest SSID exists or select one in Aruba Instant Options.",
+  ed_hub: "Aruba Cluster / Site",
+  ed_ap: "Access Point",
+  ed_qr_entity: "Guest Wi-Fi QR entity",
+  ed_title: "Custom card title (optional)",
+  ed_subtitle: "Custom subtitle (optional)",
+  ed_show_ssids: "Show SSID client breakdown",
+  ed_show_aps: "Show Access Points list",
+  ed_allow_more_info: "Open entity details on click",
+  ed_compact: "Compact layout",
+  ed_show_clients: "Show connected guest counter",
+  ed_show_pw_chip: "Show password badge when enabled in integration options",
+  ed_show_qr_preview: "Show compact QR code preview",
+  ed_allow_non_guest: "Allow non-guest password rotation (for 'employee'-typed guest SSIDs)",
+  ed_auto: "Auto-detect first available",
 };
 
+const SUPPORTED_I18N_LANGS = new Set(["en", "de", "ru", "nl", "fr", "pl", "es", "it"]);
+const I18N_CACHE = { en: EN_FALLBACK };
+const I18N_LOADING = new Map();
+const I18N_LISTENERS = new Set();
+
+function _detectScriptUrl() {
+  try {
+    if (typeof document !== "undefined") {
+      if (document.currentScript && document.currentScript.src) {
+        return document.currentScript.src;
+      }
+      const tag = document.querySelector('script[src*="aruba-cards.js"]');
+      if (tag && tag.src) return tag.src;
+    }
+    if (typeof performance !== "undefined" && typeof performance.getEntriesByType === "function") {
+      const entry = performance
+        .getEntriesByType("resource")
+        .find((item) => item && typeof item.name === "string" && item.name.includes("aruba-cards.js"));
+      if (entry) return entry.name;
+    }
+  } catch (_err) {
+    // Ignore restricted environment lookups and fall back to static path
+  }
+  return "";
+}
+
+const _SCRIPT_SRC = _detectScriptUrl();
+
+function _resolveI18nUrl(lang) {
+  let base = "/aruba_instant_static/i18n/";
+  let query = "";
+  if (_SCRIPT_SRC) {
+    try {
+      const origin = typeof window !== "undefined" && window.location ? window.location.href : undefined;
+      const parsed = new URL(_SCRIPT_SRC, origin);
+      const slashIdx = parsed.pathname.lastIndexOf("/");
+      const dirPath = slashIdx >= 0 ? parsed.pathname.slice(0, slashIdx + 1) : "/";
+      base = `${parsed.origin}${dirPath}i18n/`;
+      query = parsed.search || "";
+    } catch (_err) {
+      base = "/aruba_instant_static/i18n/";
+      query = "";
+    }
+  }
+  return `${base}${lang}.json${query}`;
+}
+
+function resolveLang(hass) {
+  const raw = String(hass?.locale?.language || hass?.language || "en").toLowerCase().trim();
+  const match = raw.match(/^([a-z]{2})(?:$|[-_])/);
+  const code = match ? match[1] : "en";
+  return SUPPORTED_I18N_LANGS.has(code) ? code : "en";
+}
+
+function i18nSig(hass) {
+  const lang = resolveLang(hass);
+  return `${lang}:${Object.prototype.hasOwnProperty.call(I18N_CACHE, lang) ? 1 : 0}`;
+}
+
+function onI18nLoaded(listener) {
+  I18N_LISTENERS.add(listener);
+  return () => {
+    I18N_LISTENERS.delete(listener);
+  };
+}
+
+function ensureLangLoaded(lang) {
+  if (lang === "en" || Object.prototype.hasOwnProperty.call(I18N_CACHE, lang)) {
+    return I18N_CACHE[lang] || EN_FALLBACK;
+  }
+  if (I18N_LOADING.has(lang) || typeof fetch !== "function") {
+    return null;
+  }
+  const promise = fetch(_resolveI18nUrl(lang), { credentials: "same-origin" })
+    .then((resp) => (resp && resp.ok ? resp.json() : null))
+    .then((data) => {
+      if (data && typeof data === "object" && !Array.isArray(data)) {
+        I18N_CACHE[lang] = data;
+      } else {
+        I18N_CACHE[lang] = EN_FALLBACK;
+      }
+      for (const fn of Array.from(I18N_LISTENERS)) {
+        try {
+          fn(lang);
+        } catch (_err) {
+          // Isolate per-card re-render failures
+        }
+      }
+    })
+    .catch(() => {
+      I18N_CACHE[lang] = EN_FALLBACK;
+    })
+    .finally(() => {
+      I18N_LOADING.delete(lang);
+    });
+  I18N_LOADING.set(lang, promise);
+  return null;
+}
+
 function tr(hass, key) {
-  const raw = (hass?.locale?.language || hass?.language || "en").toLowerCase();
-  const lang = raw.startsWith("ru") ? "ru" : raw.startsWith("de") ? "de" : "en";
-  return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+  const lang = resolveLang(hass);
+  if (lang !== "en" && !Object.prototype.hasOwnProperty.call(I18N_CACHE, lang)) {
+    ensureLangLoaded(lang);
+  }
+  const dict = I18N_CACHE[lang];
+  return (dict && typeof dict[key] === "string" && dict[key]) || EN_FALLBACK[key] || key;
 }
 
 function esc(val) {
@@ -261,12 +224,7 @@ function formatUptimeFromIso(isoStr, hass) {
   const d = Math.floor(diffSec / 86400);
   const h = Math.floor((diffSec % 86400) / 3600);
   const m = Math.floor((diffSec % 3600) / 60);
-  const raw = (hass?.locale?.language || hass?.language || "en").toLowerCase();
-  const units = raw.startsWith("ru")
-    ? ["д", "ч", "м"]
-    : raw.startsWith("de")
-      ? ["T", "Std", "Min"]
-      : ["d", "h", "m"];
+  const units = [tr(hass, "unit_day"), tr(hass, "unit_hour"), tr(hass, "unit_min")];
   if (d > 0) return `${d}${units[0]} ${h}${units[1]}`;
   if (h > 0) return `${h}${units[1]} ${m}${units[2]}`;
   return `${m}${units[2]}`;
@@ -842,6 +800,26 @@ class ArubaClusterCard extends HTMLElement {
     this._config = {};
     this._hass = null;
     this._lastSig = "";
+    this._unsubI18n = null;
+  }
+
+  connectedCallback() {
+    if (!this._unsubI18n) {
+      this._unsubI18n = onI18nLoaded(() => {
+        this._lastSig = "";
+        this._render();
+      });
+    }
+    if (this._hass) {
+      this._render();
+    }
+  }
+
+  disconnectedCallback() {
+    if (this._unsubI18n) {
+      this._unsubI18n();
+      this._unsubI18n = null;
+    }
   }
 
   setConfig(config) {
@@ -878,7 +856,7 @@ class ArubaClusterCard extends HTMLElement {
       : hubs[0] || null;
 
     if (!hub) {
-      const emptySig = `empty:${this._hass.language}`;
+      const emptySig = `empty:${i18nSig(this._hass)}`;
       if (this._lastSig === emptySig) return;
       this._lastSig = emptySig;
       this.shadowRoot.innerHTML = `<style>${SHARED_STYLES}</style><ha-card><div class="empty">${esc(tr(this._hass, "no_hub_found"))}</div></ha-card>`;
@@ -904,7 +882,7 @@ class ArubaClusterCard extends HTMLElement {
 
     const sig = JSON.stringify([
       this._config,
-      this._hass.language,
+      i18nSig(this._hass),
       totalClients,
       masterAp,
       tpIn,
@@ -1117,6 +1095,26 @@ class ArubaApCard extends HTMLElement {
     this._config = {};
     this._hass = null;
     this._lastSig = "";
+    this._unsubI18n = null;
+  }
+
+  connectedCallback() {
+    if (!this._unsubI18n) {
+      this._unsubI18n = onI18nLoaded(() => {
+        this._lastSig = "";
+        this._render();
+      });
+    }
+    if (this._hass) {
+      this._render();
+    }
+  }
+
+  disconnectedCallback() {
+    if (this._unsubI18n) {
+      this._unsubI18n();
+      this._unsubI18n = null;
+    }
   }
 
   setConfig(config) {
@@ -1156,7 +1154,7 @@ class ArubaApCard extends HTMLElement {
       : aps[0] || null;
 
     if (!ap) {
-      const emptySig = `empty:${this._hass.language}`;
+      const emptySig = `empty:${i18nSig(this._hass)}`;
       if (this._lastSig === emptySig) return;
       this._lastSig = emptySig;
       this.shadowRoot.innerHTML = `<style>${SHARED_STYLES}</style><ha-card><div class="empty">${esc(tr(this._hass, "no_ap_found"))}</div></ha-card>`;
@@ -1164,7 +1162,7 @@ class ArubaApCard extends HTMLElement {
     }
 
     const uptimeStr = formatUptimeFromIso(ap.uptime_iso, this._hass);
-    const sig = JSON.stringify([this._config, this._hass.language, ap, uptimeStr]);
+    const sig = JSON.stringify([this._config, i18nSig(this._hass), ap, uptimeStr]);
     if (sig === this._lastSig) return;
     this._lastSig = sig;
 
@@ -1359,6 +1357,26 @@ class ArubaGuestQrCard extends HTMLElement {
     this._config = {};
     this._hass = null;
     this._lastSig = "";
+    this._unsubI18n = null;
+  }
+
+  connectedCallback() {
+    if (!this._unsubI18n) {
+      this._unsubI18n = onI18nLoaded(() => {
+        this._lastSig = "";
+        this._render();
+      });
+    }
+    if (this._hass) {
+      this._render();
+    }
+  }
+
+  disconnectedCallback() {
+    if (this._unsubI18n) {
+      this._unsubI18n();
+      this._unsubI18n = null;
+    }
   }
 
   setConfig(config) {
@@ -1396,7 +1414,7 @@ class ArubaGuestQrCard extends HTMLElement {
     const qrEid = hasExplicitEntity ? this._config.entity : bundle?.qr_entity_id || null;
     const st = qrEid ? this._hass.states[qrEid] : null;
     if (!st) {
-      const emptySig = `empty:${this._hass.language}`;
+      const emptySig = `empty:${i18nSig(this._hass)}`;
       if (this._lastSig === emptySig) return;
       this._lastSig = emptySig;
       this.shadowRoot.innerHTML = `<style>${SHARED_STYLES}</style><ha-card><div class="empty">${esc(tr(this._hass, "no_qr_found"))}</div></ha-card>`;
@@ -1421,7 +1439,7 @@ class ArubaGuestQrCard extends HTMLElement {
 
     const sig = JSON.stringify([
       this._config,
-      this._hass.language,
+      i18nSig(this._hass),
       active,
       safePic,
       essid,
@@ -1562,9 +1580,27 @@ class ArubaGuestControlCard extends HTMLElement {
     this._feedback = null;
     this._lastMainSig = "";
     this._lastRotateSig = "";
+    this._unsubI18n = null;
+  }
+
+  connectedCallback() {
+    if (!this._unsubI18n) {
+      this._unsubI18n = onI18nLoaded(() => {
+        this._lastMainSig = "";
+        this._lastRotateSig = "";
+        this._updateView();
+      });
+    }
+    if (this._hass) {
+      this._updateView();
+    }
   }
 
   disconnectedCallback() {
+    if (this._unsubI18n) {
+      this._unsubI18n();
+      this._unsubI18n = null;
+    }
     if (this._confirmTimer) {
       clearTimeout(this._confirmTimer);
       this._confirmTimer = null;
@@ -1870,7 +1906,7 @@ class ArubaGuestControlCard extends HTMLElement {
 
     const bundle = this._resolveBundle();
     if (!bundle) {
-      const emptySig = `empty:${this._hass.language}`;
+      const emptySig = `empty:${i18nSig(this._hass)}`;
       if (this._lastMainSig !== emptySig) {
         this._lastMainSig = emptySig;
         mainSlot.innerHTML = `<div class="empty">${esc(tr(this._hass, "no_qr_found"))}</div>`;
@@ -1906,7 +1942,7 @@ class ArubaGuestControlCard extends HTMLElement {
 
     const mainSig = JSON.stringify([
       this._config,
-      this._hass.language,
+      i18nSig(this._hass),
       this._busy,
       bundle.qr_entity_id,
       bundle.essid,
@@ -1992,7 +2028,7 @@ class ArubaGuestControlCard extends HTMLElement {
     ctrlWrap.style.display = canRotatePassword ? "block" : "none";
     if (canRotatePassword) {
       const rotateSig = JSON.stringify([
-        this._hass.language,
+        i18nSig(this._hass),
         this._confirmingRotate,
         this._busy,
         bundle.qr_entity_id,
@@ -2074,24 +2110,58 @@ class _BaseArubaCardEditor extends HTMLElement {
     this._config = {};
     this._hass = null;
     this._renderedOnce = false;
+    this._renderedI18nSig = "";
+    this._unsubI18n = null;
+  }
+
+  connectedCallback() {
+    if (!this._unsubI18n) {
+      this._unsubI18n = onI18nLoaded(() => {
+        if (this._hass) {
+          this._render();
+          this._renderedOnce = true;
+          this._renderedI18nSig = i18nSig(this._hass);
+        }
+      });
+    }
+    if (this._hass && this._renderedI18nSig !== i18nSig(this._hass)) {
+      this._render();
+      this._renderedOnce = true;
+      this._renderedI18nSig = i18nSig(this._hass);
+    }
+  }
+
+  disconnectedCallback() {
+    if (this._unsubI18n) {
+      this._unsubI18n();
+      this._unsubI18n = null;
+    }
   }
 
   setConfig(config) {
     const next = { ...config };
-    if (this._renderedOnce && JSON.stringify(next) === JSON.stringify(this._config)) {
+    if (
+      this._renderedOnce &&
+      JSON.stringify(next) === JSON.stringify(this._config) &&
+      (!this._hass || this._renderedI18nSig === i18nSig(this._hass))
+    ) {
       return;
     }
     this._config = next;
     this._render();
-    if (this._hass) this._renderedOnce = true;
+    if (this._hass) {
+      this._renderedOnce = true;
+      this._renderedI18nSig = i18nSig(this._hass);
+    }
   }
 
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
-    if (first) {
+    if (first || (hass && this._renderedI18nSig !== i18nSig(hass))) {
       this._render();
       this._renderedOnce = true;
+      this._renderedI18nSig = i18nSig(hass);
     }
   }
 

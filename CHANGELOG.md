@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.3] - 2026-12-15
+
+### Added
+- **5 new languages across UI and dashboard cards (8 languages total):** Added full **Dutch (`nl`)**, **French (`fr`)**, **Polish (`pl`)**, **Spanish (`es`)**, and **Italian (`it`)** translations alongside English, German, and Russian — covering setup/options flows, entity & state names, Repairs notices, and all 4 Lovelace cards.
+
+### Changed
+- **Modular lazy-loaded card translations (`frontend/i18n/`):** Extracted dashboard card translations out of `aruba-cards.js` into standalone `frontend/i18n/<lang>.json` files loaded on demand for the user's active Home Assistant language (with instant English fallback and automatic cache-busting), making future community translations as easy as adding two JSON files.
+
 ## [0.4.2] - 2026-12-15
 
 ### Fixed

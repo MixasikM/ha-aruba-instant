@@ -19,7 +19,7 @@ Please keep changes aligned with the project architecture and Home Assistant `20
 - **Hexagonal boundaries:** `custom_components/aruba_instant/engine/` and `custom_components/aruba_instant/ports/` must remain pure Python with zero `homeassistant` imports.
 - **Read-only hardware safety:** Polling must strictly use read-only `show` commands; any configuration action (such as enabling `allow-rest-api`) must require explicit user confirmation in `ConfigFlow`.
 - **Entity isolation & HA compliance:** Preserve the `aruba_` entity ID prefix, explicit `DeviceInfo` with `via_device_id`, and `_unrecorded_attributes` on high-churn telemetry (`signal`, `speed_mbps`).
-- **Localization parity:** Keep 100% key and `{placeholder}` parity across `strings.json` (must match `translations/en.json`), `translations/de.json`, and `translations/ru.json`, with no HTML angle-bracket tags (`hassfest`).
+- **Localization parity:** Keep 100% key and `{placeholder}` parity across `strings.json` (must match `translations/en.json`), `translations/<lang>.json` (`de`, `ru`, `nl`, `fr`, `pl`, `es`, `it`), and `frontend/i18n/<lang>.json`, with no HTML angle-bracket tags (`hassfest`). Adding a new language only requires adding the two JSON files and registering the language code in `aruba-cards.js` (`SUPPORTED_I18N_LANGS`).
 - **License & SPDX header:** Add the standard two-line copyright and `SPDX-License-Identifier: Apache-2.0` header to every Python file under `custom_components/aruba_instant/` and `tests/`:
   ```python
   # Copyright 2026 MixasikM (https://github.com/MixasikM/ha-aruba-instant)

@@ -45,8 +45,8 @@
 - **Read-only by default, opt-in write controls:** Standard polling never changes your AP config. Enabling **Enable AP & SSID write controls** adds per-SSID broadcast switches (`switch.aruba_*_enabled`), 1-click random `xxxx-xxxx-xxxx` or custom Guest Wi-Fi password rotation (`button.aruba_*_regenerate_password` and `aruba_instant.set_ssid_password`), AP reboot buttons (`button.aruba_*_reboot`), and self-hosted firmware upgrades (`aruba_instant.upgrade_firmware`).
 
 ### Built-in Lovelace Cards & Home Assistant UX
-- **4 auto-registered dashboard cards (`EN` / `DE` / `RU`):** Ready out of the box in **`+ Add Card`** with visual editors and no manual YAML resources — **Aruba Cluster Card**, read-only **Aruba Access Point Card**, read-only hallway-kiosk **Aruba Guest Wi-Fi QR Card**, and admin **Aruba Guest Wi-Fi Control Card**.
-- **Full UI & multi-language support:** Guided UI setup, live **Configure** options, per-AP **Reauth**, Multi-AP **Reconfigure**, and anonymized **Download diagnostics** in **English**, **Deutsch**, and **Русский**.
+- **4 auto-registered dashboard cards (8 languages):** Ready out of the box in **`+ Add Card`** with visual editors and no manual YAML resources — **Aruba Cluster Card**, read-only **Aruba Access Point Card**, read-only hallway-kiosk **Aruba Guest Wi-Fi QR Card**, and admin **Aruba Guest Wi-Fi Control Card**.
+- **Full UI & multi-language support:** Guided UI setup, live **Configure** options, per-AP **Reauth**, Multi-AP **Reconfigure**, and anonymized **Download diagnostics** in **8 languages** (**English**, **Deutsch**, **Русский**, **Nederlands**, **Français**, **Polski**, **Español**, **Italiano**).
 
 ---
 
@@ -199,7 +199,7 @@ For reliable single-tracker presence on your trusted home network(s), disable MA
 
 ## Built-in Dashboard Cards (Lovelace)
 
-Once the integration is loaded, four native cards are registered automatically in Home Assistant's **`+ Add Card`** picker (localized in **English**, **Deutsch**, and **Русский**, with visual configuration editors and automatic entity discovery):
+Once the integration is loaded, four native cards are registered automatically in Home Assistant's **`+ Add Card`** picker (localized in **8 languages**: `EN`, `DE`, `RU`, `NL`, `FR`, `PL`, `ES`, `IT`, with visual configuration editors and automatic entity discovery):
 
 1. **Aruba Cluster Card** (`custom:aruba-cluster-card`) — Cluster/site overview showing active Conductor / Master AP, firmware & update badge, live inbound/outbound throughput (`Mbit/s`), per-SSID client chips, and an Access Point health list (`1G` / `2.5G` vs degraded `100M` uplink indicator, CPU `%`, radio channels, and client counts).
 2. **Aruba Access Point Card** (`custom:aruba-ap-card`) — Strictly read-only physical AP telemetry card (no dangerous toggles or reboot buttons): online/role status, uptime, degraded Ethernet cable alert banner, Clients, CPU `%`, Free RAM (`MB`), Uplink speed (`port`, `duplex`, `CRC`), and a `2.4 / 5 / 6 GHz` RF table (`Channel`, `Channel utilization %`, `TX dBm`, `Noise dBm`, `Neighboring / Rogue APs`).

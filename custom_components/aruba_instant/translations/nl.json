@@ -1,0 +1,798 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Aruba-implementatietopologie selecteren",
+        "description": "Kies of je verbinding wilt maken met een Instant Virtual Controller / enkel Access Point, of meerdere zelfstandige / AOS 10 Access Points wilt pollen als één uniform wifi-netwerk.",
+        "menu_options": {
+          "cluster": "Virtual Controller-cluster of enkel Access Point",
+          "multi_ap": "Meerdere zelfstandige / AOS 10 AP's (geen Virtual Controller)"
+        }
+      },
+      "cluster": {
+        "title": "Virtual Controller / Enkel Access Point",
+        "description": "Voer het IP-adres van de Virtual Controller (aanbevolen voor Instant-clusters) of een zelfstandig Access Point in.",
+        "data": {
+          "host": "Host of IP-adres",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord",
+          "transport": "Transportmodus"
+        },
+        "data_description": {
+          "host": "Virtual Controller-VIP of IP/hostnaam van een zelfstandig AP.",
+          "transport": "Automatisch geeft de voorkeur aan snelle HTTPS REST (:4343) en valt terug op SSH (:22)."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Geavanceerde netwerkinstellingen",
+            "description": "Aangepaste poorten, TLS-certificaatverificatie en oudere SSH-compatibiliteit.",
+            "data": {
+              "rest_port": "HTTPS REST-poort",
+              "ssh_port": "SSH-poort",
+              "verify_ssl": "SSL-certificaat verifiëren",
+              "legacy_ssh": "Fallback voor verouderde SSH-algoritmen"
+            },
+            "data_description": {
+              "rest_port": "Standaardpoort voor de Aruba Instant REST API is 4343.",
+              "ssh_port": "Standaard SSH-poort is 22.",
+              "verify_ssl": "Uitgeschakeld laten voor standaard zelfondertekende Aruba-certificaten.",
+              "legacy_ssh": "Inschakelen voor oudere InstantOS 6.x / vroege 8.x AP's die SHA-1 KEX vereisen."
+            }
+          }
+        }
+      },
+      "multi_ap": {
+        "title": "Meerdere zelfstandige / AOS 10 AP's",
+        "description": "Voeg het IP-adres of de hostnaam van elk Access Point toe. Clients die tussen AP's roamen worden samengevoegd tot één device_tracker-entiteit.",
+        "data": {
+          "network_name": "Netwerk- / locatienaam",
+          "hosts": "Access Point-hosts / IP's",
+          "separate_credentials_per_ap": "Access Points gebruiken verschillende inloggegevens",
+          "username": "Standaard gebruikersnaam",
+          "password": "Standaard wachtwoord",
+          "transport": "Standaard transportmodus"
+        },
+        "data_description": {
+          "network_name": "Weergavenaam voor deze uniforme wifi-hub (gebruikt in Aruba-locatie-entiteiten).",
+          "hosts": "Voer een of meer AP IP-adressen of hostnamen in.",
+          "separate_credentials_per_ap": "Inschakelen als elk AP een eigen gebruikersnaam of wachtwoord heeft (zoals fabriekswachtwoorden op basis van het serienummer).",
+          "password": "Vereist tenzij hierboven inloggegevens per AP zijn ingeschakeld."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Geavanceerde netwerkinstellingen",
+            "description": "Standaardpoorten, TLS-verificatie en oudere SSH-compatibiliteit voor toegevoegde AP's.",
+            "data": {
+              "rest_port": "HTTPS REST-poort",
+              "ssh_port": "SSH-poort",
+              "verify_ssl": "SSL-certificaat verifiëren",
+              "legacy_ssh": "Fallback voor verouderde SSH-algoritmen"
+            },
+            "data_description": {
+              "rest_port": "Standaardpoort voor de Aruba Instant REST API is 4343.",
+              "ssh_port": "Standaard SSH-poort is 22.",
+              "verify_ssl": "Uitgeschakeld laten voor standaard zelfondertekende Aruba-certificaten.",
+              "legacy_ssh": "Inschakelen voor oudere InstantOS 6.x / vroege 8.x AP's die SHA-1 KEX vereisen."
+            }
+          }
+        }
+      },
+      "ap_credentials": {
+        "title": "Inloggegevens voor Access Point ({index}/{total})",
+        "description": "Voer de inloggegevens in voor Access Point **{host}**.",
+        "data": {
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord",
+          "transport": "Transportmodus"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Geavanceerde netwerkinstellingen",
+            "description": "Poort-, TLS- en SSH-opties voor {host}.",
+            "data": {
+              "rest_port": "HTTPS REST-poort",
+              "ssh_port": "SSH-poort",
+              "verify_ssl": "SSL-certificaat verifiëren",
+              "legacy_ssh": "Fallback voor verouderde SSH-algoritmen"
+            },
+            "data_description": {
+              "rest_port": "Standaardpoort voor de Aruba Instant REST API is 4343.",
+              "ssh_port": "Standaard SSH-poort is 22.",
+              "verify_ssl": "Uitgeschakeld laten voor standaard zelfondertekende Aruba-certificaten.",
+              "legacy_ssh": "Inschakelen voor oudere InstantOS 6.x / vroege 8.x AP's die SHA-1 KEX vereisen."
+            }
+          }
+        }
+      },
+      "confirm_enable_rest": {
+        "title": "REST API uitgeschakeld op {host}",
+        "description": "HTTPS REST API (:4343) op **{host}** gaf HTTP 503 terug (`REST API Service is not enabled`).\n\nBij het inschakelen van de REST API worden exact deze CLI-opdrachten via SSH (`:22`) uitgevoerd:\n`configure terminal` -> `allow-rest-api` -> `end` -> `commit apply` -> `write memory`\n\nKies of je deze configuratiewijziging wilt toepassen of het AP ongemoeid wilt laten en strikt alleen-lezen via SSH wilt gebruiken.",
+        "data": {
+          "confirm_action": "Actie"
+        }
+      },
+      "filters": {
+        "title": "SSID- en client-trackingfilters",
+        "description": "Selecteer welke SSID's en wifi-clients Home Assistant-entiteiten moeten aanmaken.",
+        "data": {
+          "tracked_ssids": "Gevolgde SSID's",
+          "unselected_ssid_mode": "Gedrag bij niet-geselecteerde SSID's",
+          "track_new_clients": "Nieuw ontdekte clients automatisch volgen",
+          "track_unnamed_clients": "Clients zonder hostnaam volgen",
+          "include_wired_clients": "Bekabelde AP-downlink-clients meenemen",
+          "require_ip": "Toegewezen IPv4-adres vereisen",
+          "min_signal": "Minimale SNR-signaaldrempel",
+          "exclude_macs": "Uitgesloten MAC-adressen",
+          "enable_roaming_sensors": "Roaming-sensoren per client aanmaken (AP & SSID)",
+          "enable_write_controls": "Schrijfbediening voor AP & SSID inschakelen",
+          "show_guest_password": "Gast-wifi-wachtwoord in leesbare tekst op QR-code tonen",
+          "qr_ssids": "Extra SSID's voor wifi-QR-codes",
+          "scan_interval": "Polling-interval (seconden)",
+          "consider_home": "Duur 'thuis beschouwen' (seconden)"
+        },
+        "data_description": {
+          "tracked_ssids": "Geselecteerde SSID's maken ingeschakelde trackers aan; laat leeg om alle ontdekte SSID's te volgen. Je kunt ook aangepaste of geplande SSID's invoeren.",
+          "unselected_ssid_mode": "Negeren slaat niet-geselecteerde SSID's volledig over; Uitschakelen registreert ze als uitgeschakeld in het entiteitenregister.",
+          "track_new_clients": "Schakel uit om nieuw geziene clients uitgeschakeld aan te maken totdat ze handmatig worden ingeschakeld.",
+          "track_unnamed_clients": "Schakel uit om clients met een lege hostnaam te negeren (komt vaak voor bij IoT-apparaten).",
+          "include_wired_clients": "Laat uitgeschakeld tenzij je bekabelde Ethernet-apparaten op AP-downlinkpoorten wilt volgen.",
+          "require_ip": "Negeer clients die 0.0.0.0 tonen tijdens het authenticeren.",
+          "min_signal": "Negeer zwakke buur-associaties onder deze SNR-waarde (0 schakelt dit uit).",
+          "exclude_macs": "Kommagescheiden lijst van MAC-adressen om volledig uit te sluiten.",
+          "enable_roaming_sensors": "Voegt diagnostische Access Point- en SSID-sensoren per client toe (standaard uitgeschakeld om het aantal entiteiten te beperken).",
+          "enable_write_controls": "Optionele bedieningsschakelaars, knoppen om AP's te herstarten, Gast-wifi-wachtwoordrotatie en firmware-upgrade-acties. Laat uitgeschakeld voor 100% alleen-lezen werking (niet ondersteund op door Central beheerde alleen-lezen AOS 10).",
+          "show_guest_password": "Standaard uitgeschakeld voor privacy. Schakel in om de SSID en het wachtwoord in leesbare tekst onder de wifi-QR-afbeelding af te drukken en als live niet-opgeslagen attribuut weer te geven.",
+          "qr_ssids": "Netwerken met Aruba-type 'guest' maken automatisch een wifi-QR-code-entiteit aan. Selecteer hier extra SSID's als je gastnetwerk is geconfigureerd onder het type 'employee'.",
+          "scan_interval": "Hoe vaak Aruba wordt gepolld voor AP- en client-updates (5–300 s).",
+          "consider_home": "Respijtperiode voordat een slapende smartphone als afwezig wordt gemarkeerd (voorkomt klapperen door wifi-energiebesparing)."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Aruba Access Point opnieuw authenticeren",
+        "description": "Authenticatie mislukt op **{host}**. Voer bijgewerkte inloggegevens in.",
+        "data": {
+          "target_host": "Doel-Access Point",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord",
+          "apply_to_all_nodes": "Inloggegevens toepassen op alle Access Points"
+        },
+        "data_description": {
+          "apply_to_all_nodes": "Werk elk geconfigureerd AP op deze Multi-AP-locatie bij met deze inloggegevens."
+        }
+      },
+      "reconfigure": {
+        "title": "Multi-AP-knooppunten beheren",
+        "description": "Voeg zelfstandige / AOS 10 Access Points toe, bewerk of verwijder ze zonder gevolgde client-entiteiten te verliezen.",
+        "menu_options": {
+          "add_ap": "Access Point toevoegen",
+          "edit_ap": "Access Point bewerken",
+          "remove_ap": "Access Point verwijderen"
+        }
+      },
+      "reconfigure_cluster": {
+        "title": "Aruba-cluster / AP opnieuw configureren",
+        "description": "Werk verbindingsgegevens bij. Laat het wachtwoord leeg om het huidige wachtwoord te behouden.",
+        "data": {
+          "host": "Host of IP-adres",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord",
+          "transport": "Transportmodus"
+        },
+        "data_description": {
+          "password": "Laat leeg om het momenteel opgeslagen wachtwoord te behouden."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Geavanceerde netwerkinstellingen",
+            "description": "Aangepaste poorten, TLS-verificatie en oudere SSH-opties.",
+            "data": {
+              "rest_port": "HTTPS REST-poort",
+              "ssh_port": "SSH-poort",
+              "verify_ssl": "SSL-certificaat verifiëren",
+              "legacy_ssh": "Fallback voor verouderde SSH-algoritmen"
+            },
+            "data_description": {
+              "rest_port": "Standaardpoort voor de Aruba Instant REST API is 4343.",
+              "ssh_port": "Standaard SSH-poort is 22.",
+              "verify_ssl": "Uitgeschakeld laten voor standaard zelfondertekende Aruba-certificaten.",
+              "legacy_ssh": "Inschakelen voor oudere InstantOS 6.x / vroege 8.x AP's die SHA-1 KEX vereisen."
+            }
+          }
+        }
+      },
+      "add_ap": {
+        "title": "Access Point toevoegen",
+        "description": "Voeg nog een zelfstandig / AOS 10 Access Point toe. Controleer daarna de integratieopties als dit AP nieuwe SSID's uitzendt.",
+        "data": {
+          "host": "Host of IP-adres",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord",
+          "transport": "Transportmodus"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Geavanceerde netwerkinstellingen",
+            "description": "Poort-, TLS- en SSH-opties voor het nieuwe AP.",
+            "data": {
+              "rest_port": "HTTPS REST-poort",
+              "ssh_port": "SSH-poort",
+              "verify_ssl": "SSL-certificaat verifiëren",
+              "legacy_ssh": "Fallback voor verouderde SSH-algoritmen"
+            },
+            "data_description": {
+              "rest_port": "Standaardpoort voor de Aruba Instant REST API is 4343.",
+              "ssh_port": "Standaard SSH-poort is 22.",
+              "verify_ssl": "Uitgeschakeld laten voor standaard zelfondertekende Aruba-certificaten.",
+              "legacy_ssh": "Inschakelen voor oudere InstantOS 6.x / vroege 8.x AP's die SHA-1 KEX vereisen."
+            }
+          }
+        }
+      },
+      "edit_ap": {
+        "title": "Access Point selecteren om te bewerken",
+        "description": "Kies welk Access Point-knooppunt je wilt bijwerken.",
+        "data": {
+          "target_host": "Access Point"
+        }
+      },
+      "edit_ap_details": {
+        "title": "Access Point bewerken ({host})",
+        "description": "Werk verbindingsgegevens bij voor **{host}**. Laat het wachtwoord leeg om het huidige wachtwoord te behouden.",
+        "data": {
+          "host": "Host of IP-adres",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord",
+          "transport": "Transportmodus"
+        },
+        "data_description": {
+          "password": "Laat leeg om het momenteel opgeslagen wachtwoord te behouden."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Geavanceerde netwerkinstellingen",
+            "description": "Poort-, TLS- en SSH-opties voor {host}.",
+            "data": {
+              "rest_port": "HTTPS REST-poort",
+              "ssh_port": "SSH-poort",
+              "verify_ssl": "SSL-certificaat verifiëren",
+              "legacy_ssh": "Fallback voor verouderde SSH-algoritmen"
+            },
+            "data_description": {
+              "rest_port": "Standaardpoort voor de Aruba Instant REST API is 4343.",
+              "ssh_port": "Standaard SSH-poort is 22.",
+              "verify_ssl": "Uitgeschakeld laten voor standaard zelfondertekende Aruba-certificaten.",
+              "legacy_ssh": "Inschakelen voor oudere InstantOS 6.x / vroege 8.x AP's die SHA-1 KEX vereisen."
+            }
+          }
+        }
+      },
+      "remove_ap": {
+        "title": "Access Point verwijderen",
+        "description": "Verwijder een Access Point van deze Multi-AP-locatie en wis de bijbehorende AP-sensoren. Gevolgde wifi-client-entiteiten blijven behouden.",
+        "data": {
+          "target_host": "Te verwijderen Access Point"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbinding met het Aruba-eindpunt mislukt. Controleer host, poort en netwerkbereikbaarheid.",
+      "cannot_connect_hosts": "Verbinding met Access Point(s) mislukt: {failed_hosts}",
+      "invalid_auth": "Ongeldige gebruikersnaam of wachtwoord, of onvoldoende API/CLI-rechten.",
+      "invalid_host": "Voer een geldig IP-adres of een geldige hostnaam in.",
+      "duplicate_host": "Deze Access Point-host is al geconfigureerd in deze integratie.",
+      "empty_hosts": "Voer ten minste één IP-adres of hostnaam van een Access Point in.",
+      "password_required": "Voer een wachtwoord in of schakel inloggegevens per AP in.",
+      "rest_enable_failed": "Kan de REST API niet inschakelen via SSH (het AP is mogelijk alleen-lezen / beheerd door AOS 10 Central). Kies in plaats daarvan voor alleen-lezen SSH.",
+      "unknown": "Onverwachte fout opgetreden."
+    },
+    "abort": {
+      "already_configured": "Dit Aruba-cluster of Access Point is al geconfigureerd.",
+      "reauth_successful": "Opnieuw authenticeren geslaagd.",
+      "reconfigure_successful": "Access Point-configuratie bijgewerkt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Aruba SSID- & trackingopties",
+        "description": "Pas gevolgde SSID's, clientfilters, roaming-sensoren en polling-timers aan.",
+        "data": {
+          "tracked_ssids": "Gevolgde SSID's",
+          "unselected_ssid_mode": "Gedrag bij niet-geselecteerde SSID's",
+          "track_new_clients": "Nieuw ontdekte clients automatisch volgen",
+          "track_unnamed_clients": "Clients zonder hostnaam volgen",
+          "include_wired_clients": "Bekabelde AP-downlink-clients meenemen",
+          "require_ip": "Toegewezen IPv4-adres vereisen",
+          "min_signal": "Minimale SNR-signaaldrempel",
+          "exclude_macs": "Uitgesloten MAC-adressen",
+          "enable_roaming_sensors": "Roaming-sensoren per client aanmaken (AP & SSID)",
+          "enable_write_controls": "Schrijfbediening voor AP & SSID inschakelen",
+          "show_guest_password": "Gast-wifi-wachtwoord in leesbare tekst op QR-code tonen",
+          "qr_ssids": "Extra SSID's voor wifi-QR-codes",
+          "scan_interval": "Polling-interval (seconden)",
+          "consider_home": "Duur 'thuis beschouwen' (seconden)"
+        },
+        "data_description": {
+          "tracked_ssids": "Geselecteerde SSID's maken ingeschakelde trackers aan; laat leeg om alle ontdekte SSID's te volgen. Je kunt ook aangepaste of geplande SSID's invoeren.",
+          "unselected_ssid_mode": "Negeren slaat niet-geselecteerde SSID's volledig over; Uitschakelen registreert ze als uitgeschakeld in het entiteitenregister.",
+          "track_new_clients": "Schakel uit om nieuw geziene clients uitgeschakeld aan te maken totdat ze handmatig worden ingeschakeld.",
+          "track_unnamed_clients": "Schakel uit om clients met een lege hostnaam te negeren (komt vaak voor bij IoT-apparaten).",
+          "include_wired_clients": "Laat uitgeschakeld tenzij je bekabelde Ethernet-apparaten op AP-downlinkpoorten wilt volgen.",
+          "require_ip": "Negeer clients die 0.0.0.0 tonen tijdens het authenticeren.",
+          "min_signal": "Negeer zwakke buur-associaties onder deze SNR-waarde (0 schakelt dit uit).",
+          "exclude_macs": "Kommagescheiden lijst van MAC-adressen om volledig uit te sluiten.",
+          "enable_roaming_sensors": "Voegt diagnostische Access Point- en SSID-sensoren per client toe.",
+          "enable_write_controls": "Optionele bedieningsschakelaars, knoppen om AP's te herstarten, Gast-wifi-wachtwoordrotatie en firmware-upgrade-acties. Laat uitgeschakeld voor 100% alleen-lezen werking (niet ondersteund op door Central beheerde alleen-lezen AOS 10).",
+          "show_guest_password": "Standaard uitgeschakeld voor privacy. Schakel in om de SSID en het wachtwoord in leesbare tekst onder de wifi-QR-afbeelding af te drukken en als live niet-opgeslagen attribuut weer te geven.",
+          "qr_ssids": "Netwerken met Aruba-type 'guest' maken automatisch een wifi-QR-code-entiteit aan. Selecteer hier extra SSID's als je gastnetwerk is geconfigureerd onder het type 'employee'.",
+          "scan_interval": "Hoe vaak Aruba wordt gepolld voor AP- en client-updates (5–300 s).",
+          "consider_home": "Respijtperiode voordat een slapende smartphone als afwezig wordt gemarkeerd (voorkomt klapperen door wifi-energiebesparing)."
+        }
+      }
+    }
+  },
+  "selector": {
+    "transport": {
+      "options": {
+        "auto": "Automatisch (HTTPS REST :4343 -> SSH :22 fallback)",
+        "rest": "HTTPS REST API (:4343)",
+        "ssh": "SSH Alleen-lezen (:22)"
+      }
+    },
+    "confirm_action": {
+      "options": {
+        "enable_rest": "allow-rest-api inschakelen via SSH en HTTPS REST (:4343) gebruiken",
+        "ssh_readonly": "AP-configuratie ongemoeid laten en alleen-lezen SSH (:22) gebruiken"
+      }
+    },
+    "unselected_ssid_mode": {
+      "options": {
+        "ignore": "Volledig negeren (geen entiteiten aanmaken)",
+        "disable": "Uitgeschakeld aanmaken in entiteitenregister"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "total_clients": {
+        "name": "Totaal aantal clients"
+      },
+      "cluster_throughput_in": {
+        "name": "Doorvoer inkomend",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Doorvoer (bit/s)"
+          },
+          "frames_fps": {
+            "name": "Framesnelheid (fps)"
+          }
+        }
+      },
+      "cluster_throughput_out": {
+        "name": "Doorvoer uitgaand",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Doorvoer (bit/s)"
+          },
+          "frames_fps": {
+            "name": "Framesnelheid (fps)"
+          }
+        }
+      },
+      "master_ap": {
+        "name": "Master-AP"
+      },
+      "cluster_firmware": {
+        "name": "Cluster-firmware",
+        "state_attributes": {
+          "backup_firmware": {
+            "name": "Back-uppartitie firmware"
+          },
+          "primary_build_time": {
+            "name": "Bouwtijd primair"
+          },
+          "backup_build_time": {
+            "name": "Bouwtijd back-up"
+          },
+          "image_classes": {
+            "name": "AP-imageklassen"
+          },
+          "model_version": {
+            "name": "ArubaOS-versiereeks"
+          },
+          "last_reboot_cause": {
+            "name": "Oorzaak laatste herstart"
+          },
+          "upgrade_in_progress": {
+            "name": "Upgrade bezig"
+          },
+          "drt_version": {
+            "name": "Beschikbare DRT-versie"
+          }
+        }
+      },
+      "ssid_clients": {
+        "name": "SSID {ssid}-clients"
+      },
+      "ap_clients": {
+        "name": "Clients"
+      },
+      "utilization_5ghz": {
+        "name": "5 GHz kanaalgebruik"
+      },
+      "utilization_2_4ghz": {
+        "name": "2,4 GHz kanaalgebruik"
+      },
+      "utilization_6ghz": {
+        "name": "6 GHz kanaalgebruik"
+      },
+      "channel_5ghz": {
+        "name": "5 GHz kanaal"
+      },
+      "channel_2_4ghz": {
+        "name": "2,4 GHz kanaal"
+      },
+      "channel_6ghz": {
+        "name": "6 GHz kanaal"
+      },
+      "tx_power_5ghz": {
+        "name": "5 GHz zendvermogen"
+      },
+      "tx_power_2_4ghz": {
+        "name": "2,4 GHz zendvermogen"
+      },
+      "tx_power_6ghz": {
+        "name": "6 GHz zendvermogen"
+      },
+      "noise_floor_5ghz": {
+        "name": "5 GHz ruisvloer"
+      },
+      "noise_floor_2_4ghz": {
+        "name": "2,4 GHz ruisvloer"
+      },
+      "noise_floor_6ghz": {
+        "name": "6 GHz ruisvloer"
+      },
+      "ap_cpu_utilization": {
+        "name": "CPU-gebruik"
+      },
+      "ap_memory_free": {
+        "name": "Vrij geheugen"
+      },
+      "ap_throughput_in": {
+        "name": "Doorvoer inkomend",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Doorvoer (bit/s)"
+          }
+        }
+      },
+      "ap_throughput_out": {
+        "name": "Doorvoer uitgaand",
+        "state_attributes": {
+          "throughput_bps": {
+            "name": "Doorvoer (bit/s)"
+          }
+        }
+      },
+      "ap_uplink_speed": {
+        "name": "Uplink-snelheid",
+        "state_attributes": {
+          "uplink_port": {
+            "name": "Uplink-poort"
+          },
+          "duplex": {
+            "name": "Duplexmodus"
+          },
+          "rx_crc_errors": {
+            "name": "Ontvangen CRC-fouten"
+          }
+        }
+      },
+      "ap_rx_total": {
+        "name": "Ethernet ontvangen"
+      },
+      "ap_tx_total": {
+        "name": "Ethernet verzonden"
+      },
+      "ap_interfering_aps": {
+        "name": "Naburige AP's",
+        "state_attributes": {
+          "rogue_aps": {
+            "name": "Vreemde AP's (Rogue)"
+          }
+        }
+      },
+      "ap_ip_address": {
+        "name": "IP-adres"
+      },
+      "ap_firmware": {
+        "name": "Firmware",
+        "state_attributes": {
+          "backup_firmware": {
+            "name": "Back-uppartitie firmware"
+          },
+          "ap_class": {
+            "name": "AP-imageklasse"
+          },
+          "upgrade_status": {
+            "name": "Upgrade-status"
+          },
+          "upgrade_error": {
+            "name": "Upgrade-fout"
+          },
+          "serial_number": {
+            "name": "Serienummer"
+          },
+          "mac_address": {
+            "name": "MAC-adres"
+          }
+        }
+      },
+      "uptime": {
+        "name": "Laatste herstart",
+        "state_attributes": {
+          "last_reboot_cause": {
+            "name": "Oorzaak laatste herstart"
+          }
+        }
+      },
+      "client_access_point": {
+        "name": "Aruba Access Point"
+      },
+      "client_ssid": {
+        "name": "Aruba SSID"
+      }
+    },
+    "binary_sensor": {
+      "ap_online": {
+        "name": "Online",
+        "state_attributes": {
+          "ip_address": {
+            "name": "IP-adres"
+          },
+          "mac_address": {
+            "name": "MAC-adres"
+          },
+          "serial_number": {
+            "name": "Serienummer"
+          },
+          "model": {
+            "name": "Model"
+          },
+          "ap_class": {
+            "name": "AP-imageklasse"
+          },
+          "is_conductor": {
+            "name": "Actieve Conductor"
+          }
+        }
+      },
+      "ap_conductor": {
+        "name": "Actieve Conductor"
+      }
+    },
+    "update": {
+      "cluster_firmware_update": {
+        "name": "Cluster-firmware",
+        "state_attributes": {
+          "backup_firmware": {
+            "name": "Back-uppartitie firmware"
+          },
+          "image_classes": {
+            "name": "AP-imageklassen"
+          },
+          "image_server_state": {
+            "name": "Status imageserver"
+          },
+          "image_server_message": {
+            "name": "Melding imageserver"
+          },
+          "drt_version": {
+            "name": "Beschikbare DRT-versie"
+          }
+        }
+      }
+    },
+    "button": {
+      "ap_reboot": {
+        "name": "Access Point herstarten"
+      },
+      "regenerate_guest_password": {
+        "name": "Wachtwoord voor {ssid} opnieuw genereren"
+      }
+    },
+    "image": {
+      "guest_wifi_qr": {
+        "name": "{ssid} wifi-QR-code",
+        "state_attributes": {
+          "essid": {
+            "name": "ESSID"
+          },
+          "profile_name": {
+            "name": "Profielnaam"
+          },
+          "network_type": {
+            "name": "Netwerktype"
+          },
+          "auth_type": {
+            "name": "Authenticatietype"
+          },
+          "hidden": {
+            "name": "Verborgen SSID"
+          },
+          "vlan": {
+            "name": "VLAN"
+          },
+          "password": {
+            "name": "Wifi-wachtwoord"
+          }
+        }
+      }
+    },
+    "switch": {
+      "ssid_enabled": {
+        "name": "SSID {ssid}",
+        "state_attributes": {
+          "profile_name": {
+            "name": "Profielnaam"
+          },
+          "essid": {
+            "name": "ESSID"
+          },
+          "network_type": {
+            "name": "Netwerktype"
+          }
+        }
+      }
+    },
+    "device_tracker": {
+      "wifi_client": {
+        "name": "Aruba-wifi",
+        "state_attributes": {
+          "essid": {
+            "name": "ESSID"
+          },
+          "access_point": {
+            "name": "Access Point"
+          },
+          "band": {
+            "name": "Frequentieband"
+          },
+          "channel": {
+            "name": "Kanaal"
+          },
+          "phy_type": {
+            "name": "PHY-modus"
+          },
+          "signal": {
+            "name": "Signaal (SNR)"
+          },
+          "speed_mbps": {
+            "name": "Verbindingssnelheid (Mbit/s)"
+          },
+          "os": {
+            "name": "Besturingssysteem"
+          },
+          "role": {
+            "name": "Rol"
+          },
+          "ipv6": {
+            "name": "IPv6-adres"
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "purge_stale_clients": {
+      "name": "Verouderde clients opschonen",
+      "description": "Zoekt en verwijdert optioneel verouderde Aruba-apparaattrackers die buiten de ingestelde bewaartermijn niet zijn gezien (trackers gekoppeld aan Home Assistant-personen worden standaard overgeslagen).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Integratie-instantie",
+          "description": "Optionele Aruba Instant-hub-instantie om te scannen; scant alle geladen instanties indien weggelaten."
+        },
+        "stale_days": {
+          "name": "Verouderingsdrempel (dagen)",
+          "description": "Minimum aantal dagen sinds een client voor het laatst is gezien voordat deze in aanmerking komt voor opschoning."
+        },
+        "ssid": {
+          "name": "Filteren op SSID",
+          "description": "Optioneel ESSID-filter (bijvoorbeeld om alleen tijdelijke Gast-wifi-clients op te schonen)."
+        },
+        "skip_person_bound": {
+          "name": "Persoonstrackers beschermen",
+          "description": "Verwijder nooit apparaattrackers die gekoppeld zijn aan een Home Assistant-persoonsentiteit."
+        },
+        "dry_run": {
+          "name": "Proefronde (alleen voorbeeld)",
+          "description": "Geef overeenkomende entiteiten terug zonder iets uit Home Assistant te verwijderen."
+        }
+      }
+    },
+    "upgrade_firmware": {
+      "name": "Cluster-firmware bijwerken",
+      "description": "Start een InstantOS-firmware-upgrade vanaf een zelfgehoste HTTP/HTTPS-image-URL (vereist dat schrijfbediening is ingeschakeld in Opties).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Integratie-instantie",
+          "description": "Bij te werken Aruba Instant-hub-instantie (vereist wanneer meerdere hubs zijn geconfigureerd)."
+        },
+        "image_url": {
+          "name": "Firmware-image-URL",
+          "description": "HTTP- of HTTPS-URL waar het binaire Aruba AP-imagebestand wordt gehost."
+        },
+        "ap_class": {
+          "name": "AP-imageklasse",
+          "description": "Optionele AP-hardwareklasse (zoals Hercules of Centaurus) wanneer er meerdere klassen in het cluster bestaan."
+        },
+        "auto_reboot": {
+          "name": "Automatisch herstarten na upgrade",
+          "description": "Herstart AP's automatisch zodra het firmware-image is geflasht."
+        }
+      }
+    },
+    "set_ssid_password": {
+      "name": "SSID-wachtwoord instellen of roteren",
+      "description": "Stel een nieuw WPA2/WPA3-wachtwoord in voor een Gast-wifi-SSID (of genereer een willekeurig xxxx-xxxx-xxxx-wachtwoord indien weggelaten) en vernieuw de QR-code direct.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Integratie-instantie",
+          "description": "Bij te werken Aruba Instant-hub-instantie (vereist wanneer meerdere hubs zijn geconfigureerd)."
+        },
+        "ssid": {
+          "name": "SSID of profielnaam",
+          "description": "Doel-WLAN ESSID of Aruba SSID-profielnaam."
+        },
+        "password": {
+          "name": "Nieuw WPA-wachtwoord",
+          "description": "Optioneel ASCII-wachtwoord van 8–63 tekens; laat leeg om automatisch een willekeurig wachtwoord te genereren."
+        },
+        "allow_non_guest": {
+          "name": "Niet-gast-SSID toestaan",
+          "description": "Veiligheidsoverschrijving die wachtwoordwijzigingen op employee/IoT-SSID's toestaat (standaard uitgeschakeld)."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "ap_auth_failed": {
+      "message": "Authenticatie mislukt voor Aruba Access Point(s): {host}"
+    },
+    "write_controls_disabled": {
+      "message": "Schakel 'Schrijfbediening voor AP & SSID inschakelen' in bij de opties van Aruba Instant voordat je bedieningsacties uitvoert."
+    },
+    "action_failed": {
+      "message": "Aruba Instant-actie mislukt: {error}"
+    },
+    "ambiguous_ap_class": {
+      "message": "Kon niet automatisch een unieke AP-imageklasse bepalen; geef ap_class expliciet op."
+    },
+    "entry_not_loaded": {
+      "message": "De geselecteerde Aruba Instant-integratie-instantie is niet geladen."
+    },
+    "config_entry_required": {
+      "message": "Meerdere Aruba Instant-instanties zijn geconfigureerd; geef config_entry_id op."
+    },
+    "ssid_not_found": {
+      "message": "SSID of WLAN-profiel {ssid} is niet gevonden op deze Aruba-instantie."
+    },
+    "guest_only_password_rotation": {
+      "message": "Wachtwoordrotatie op niet-gast-SSID {ssid} geweigerd zonder ingeschakelde allow_non_guest."
+    },
+    "invalid_wpa_password": {
+      "message": "Ongeldig WPA-wachtwoord: {error}"
+    }
+  },
+  "issues": {
+    "vc_vip_unreachable": {
+      "title": "Toegewezen cluster-IP {vc_ip} is onbereikbaar ({site_name})",
+      "description": "Aruba-cluster {site_name} adverteert een toegewezen Virtual Controller-IP ({vc_ip}), maar Home Assistant kan dit niet bereiken (bijvoorbeeld door VLAN-, subnet- of firewallinstellingen). Polling gaat normaal door via het actieve Master Access Point ({conductor_ip}), en Home Assistant controleert {vc_ip} periodiek opnieuw op de achtergrond."
+    },
+    "ap_uplink_degraded": {
+      "title": "Verminderde Ethernet-uplink op {ap_name}: {speed} ({site_name})",
+      "description": "Access Point {ap_name} in {site_name} onderhandelde {speed} ({duplex} duplex) op uplink-poort {port} in plaats van Gigabit Ethernet (1000 Mbit/s+ full duplex). Controleer de Ethernet-patchkabel, RJ45-aansluiting, PoE-injector of switchpoort. Deze waarschuwing verdwijnt automatisch zodra de Gigabit full-duplex verbindingssnelheid is hersteld."
+    }
+  }
+}
