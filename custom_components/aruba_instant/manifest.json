@@ -14,6 +14,6 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/MixasikM/ha-aruba-instant/issues",
   "loggers": ["asyncssh"],
-  "requirements": ["Pillow>=10.0.0", "PyQRCode>=1.2.1", "asyncssh>=2.14.2"],
+  "requirements": ["PyQRCode>=1.2.1", "asyncssh>=2.14.2"],
   "version": "0.4.0"
 }

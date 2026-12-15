@@ -135,6 +135,7 @@ _PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z0-9_]+)\}")
 
 
 _HTML_TAG_RE = re.compile(r"<[a-z].*?>", re.IGNORECASE)
+_SINGLE_QUOTED_PLACEHOLDER_RE = re.compile(r"'[^']*\{[a-zA-Z0-9_]+\}[^']*'")
 _SPDX_HEADER = (
     "# Copyright 2026 MixasikM (https://github.com/MixasikM/ha-aruba-instant)\n"
     "# SPDX-License-Identifier: Apache-2.0\n"
@@ -173,10 +174,10 @@ def test_manifest_hacs_brand_and_i18n_parity() -> None:
     assert manifest["after_dependencies"] == ["frontend", "http"]
     assert manifest["connectivity"] == ["network"]
     assert manifest["requirements"] == [
-        "Pillow>=10.0.0",
         "PyQRCode>=1.2.1",
         "asyncssh>=2.14.2",
     ]
+    assert not any(req.lower().startswith("pillow") for req in manifest["requirements"])
     assert manifest["categories"] == [
         "computers_network.routers_network",
         "presence_location.network_presence",
@@ -228,6 +229,9 @@ def test_manifest_hacs_brand_and_i18n_parity() -> None:
     base_map = _flatten_keys_and_placeholders(base_obj)
     for key_path, text_val in _flatten_strings(base_obj):
         assert not _HTML_TAG_RE.search(text_val), f"HTML-like tag rejected by hassfest at {key_path}: {text_val}"
+        assert not _SINGLE_QUOTED_PLACEHOLDER_RE.search(text_val), (
+            f"Single-quoted placeholder rejected by hassfest at {key_path}: {text_val}"
+        )
 
     for lang in ("de", "ru"):
         lang_json = json.loads(
@@ -239,6 +243,9 @@ def test_manifest_hacs_brand_and_i18n_parity() -> None:
             assert lang_map[k] == phs, f"Placeholder mismatch at {lang}:{k}"
         for key_path, text_val in _flatten_strings(lang_json):
             assert not _HTML_TAG_RE.search(text_val), f"HTML-like tag at {lang}:{key_path}: {text_val}"
+            assert not _SINGLE_QUOTED_PLACEHOLDER_RE.search(text_val), (
+                f"Single-quoted placeholder rejected by hassfest at {lang}:{key_path}: {text_val}"
+            )
 
 
 def test_public_release_files_zero_private_leaks() -> None:

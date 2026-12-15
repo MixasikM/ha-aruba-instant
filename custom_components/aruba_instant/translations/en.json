@@ -776,10 +776,10 @@
       "message": "Multiple Aruba Instant entries are configured; specify config_entry_id."
     },
     "ssid_not_found": {
-      "message": "SSID or WLAN profile '{ssid}' was not found on this Aruba entry."
+      "message": "SSID or WLAN profile {ssid} was not found on this Aruba entry."
     },
     "guest_only_password_rotation": {
-      "message": "Refusing to rotate password on non-guest SSID '{ssid}' without allow_non_guest enabled."
+      "message": "Refusing to rotate password on non-guest SSID {ssid} without allow_non_guest enabled."
     },
     "invalid_wpa_password": {
       "message": "Invalid WPA passphrase: {error}"
