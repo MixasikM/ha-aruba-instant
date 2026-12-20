@@ -5,8 +5,8 @@ All notable changes to this project will be documented in this file.
 ## [0.4.4] - 2026-12-20
 
 ### Fixed
-- **Home Assistant `2026.12` compatibility (config entry reload fix):** Removed the redundant `entry.add_update_listener` hook that conflicted with `OptionsFlowWithReload` and `async_update_reload_and_abort` starting in Home Assistant `2026.12`.
-- **Device registry cleanup deprecation:** Replaced deprecated `remove_config_entry_id` usage in stale-client cleanup with single-entry `async_remove_device` checks (Home Assistant `2026.8+` / `2027.8`).
+- **Home Assistant `2026.12` compatibility:** Fixed an error when reloading the integration after saving options, reconfiguring, or re-authenticating on Home Assistant `2026.12+`.
+- **Device cleanup deprecation:** Updated stale client cleanup to remove the Home Assistant device registry deprecation warning.
 
 ## [0.4.3] - 2026-12-15
 
