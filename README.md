@@ -14,7 +14,7 @@
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MixasikM&repository=ha-aruba-instant&category=integration)
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=aruba_instant)
 
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.11.0%2B-18BCF2.svg)](https://www.home-assistant.io/)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.8.0%2B-18BCF2.svg)](https://www.home-assistant.io/)
 [![GitHub Release](https://img.shields.io/github/v/release/MixasikM/ha-aruba-instant?color=blue)](https://github.com/MixasikM/ha-aruba-instant/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 <!-- ha-marketplace:exclude-end -->
@@ -76,7 +76,7 @@ Click the button below to open **Aruba Instant / AOS Wi-Fi** directly in your Ho
 
 Or install it from the default catalog in the Home Assistant UI:
 1. Open **Settings -> Marketplace** (or **HACS -> Integrations**).
-2. Search for **Aruba Instant / AOS Wi-Fi** and install it (`Home Assistant 2026.11.0+`).
+2. Search for **Aruba Instant / AOS Wi-Fi** and install it (`Home Assistant 2026.8.0+`).
 3. Proceed to **Setup & Configuration** below *(restarting Home Assistant is only needed when updating an already loaded version)*.
 
 > **Fallback — Custom Repository:** If your local catalog index has not synced yet, open **Settings -> Marketplace** (or **HACS -> Integrations**) -> top-right menu -> **Custom repositories**, add `https://github.com/MixasikM/ha-aruba-instant` with category **Integration**, and install **Aruba Instant / AOS Wi-Fi**.
@@ -85,7 +85,7 @@ Or install it from the default catalog in the Home Assistant UI:
 
 1. Download the latest release from [GitHub Releases](https://github.com/MixasikM/ha-aruba-instant/releases).
 2. Copy `custom_components/aruba_instant` into your Home Assistant `/config/custom_components/aruba_instant` directory.
-3. Restart Home Assistant (`2026.11.0+`).
+3. Restart Home Assistant (`2026.8.0+`).
 
 ---
 <!-- ha-marketplace:exclude-end -->
