@@ -199,7 +199,6 @@ async def async_setup_entry(
         clients_subentry_id=clients_subentry_id,
     )
 
-    entry.async_on_unload(entry.add_update_listener(_async_subentry_guard_listener))
     coordinator.sync_registry_filters()
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -296,31 +295,6 @@ def _async_migrate_to_subentries(
                 dev.id,
                 new_config_subentry_id=clients_subentry_id,
             )
-
-
-async def _async_subentry_guard_listener(
-    hass: HomeAssistant,
-    entry: ArubaInstantConfigEntry,
-) -> None:
-    """Recreate managed subentries cleanly if deleted manually from the UI."""
-    runtime_data = getattr(entry, "runtime_data", None)
-    if runtime_data is None:
-        return
-    needs_reload = False
-    if (
-        runtime_data.infrastructure_subentry_id is not None
-        and runtime_data.infrastructure_subentry_id not in entry.subentries
-    ):
-        runtime_data.infrastructure_subentry_id = None
-        needs_reload = True
-    if (
-        runtime_data.clients_subentry_id is not None
-        and runtime_data.clients_subentry_id not in entry.subentries
-    ):
-        runtime_data.clients_subentry_id = None
-        needs_reload = True
-    if needs_reload:
-        hass.config_entries.async_schedule_reload(entry.entry_id)
 
 
 async def async_unload_entry(

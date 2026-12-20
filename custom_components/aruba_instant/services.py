@@ -132,16 +132,17 @@ def _detach_or_remove_device(
     entry_id: str,
     ent_reg: er.EntityRegistry,
 ) -> None:
-    """Safely detach a client device from this entry without deleting shared integrations."""
-    if dev_reg.async_get(device_id) is None:
+    """Safely remove an orphaned client device owned solely by this config entry."""
+    device = dev_reg.async_get(device_id)
+    if device is None:
         return
     remaining_for_device = er.async_entries_for_device(
         ent_reg, device_id, include_disabled_entities=True
     )
     if remaining_for_device:
         return
-    if hasattr(dev_reg, "async_update_device"):
-        dev_reg.async_update_device(device_id, remove_config_entry_id=entry_id)
+    config_entries = getattr(device, "config_entries", None)
+    if config_entries and (entry_id not in config_entries or len(config_entries) > 1):
         return
     dev_reg.async_remove_device(device_id)
 

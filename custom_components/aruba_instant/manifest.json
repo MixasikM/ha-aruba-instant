@@ -15,5 +15,5 @@
   "issue_tracker": "https://github.com/MixasikM/ha-aruba-instant/issues",
   "loggers": ["asyncssh"],
   "requirements": ["PyQRCode>=1.2.1", "asyncssh>=2.14.2"],
-  "version": "0.4.3"
+  "version": "0.4.4"
 }

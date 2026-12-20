@@ -13,7 +13,6 @@ from PIL import Image
 import pytest
 
 from custom_components.aruba_instant import (
-    _async_subentry_guard_listener,
     async_remove_config_entry_device,
     async_remove_entry,
     async_setup,
@@ -186,7 +185,7 @@ def test_manifest_hacs_brand_and_i18n_parity() -> None:
     assert keys[1] == "name"
     assert keys[2:] == sorted(keys[2:]), "manifest.json keys after name must be alphabetical"
     assert manifest["integration_type"] == "hub"
-    assert manifest["version"] == "0.4.3"
+    assert manifest["version"] == "0.4.4"
     assert manifest["after_dependencies"] == ["frontend", "http"]
     assert manifest["connectivity"] == ["network"]
     assert manifest["requirements"] == [
@@ -2418,12 +2417,5 @@ async def test_subentry_grouping_and_inplace_migration(monkeypatch: pytest.Monke
     await async_setup_image(hass, entry, _collect(img_list, img_calls))  # type: ignore[arg-type]
     assert img_calls and all(sub == infra_sub for sub, _ in img_calls)
 
-    # Guard listener does NOT reload on normal updates while both subentries exist
-    await _async_subentry_guard_listener(hass, entry)  # type: ignore[arg-type]
-    assert hass.config_entries.scheduled_reloads == []
-
-    # Deleting a subentry triggers guard reload & clears stale ID
-    del entry.subentries[clients_sub]
-    await _async_subentry_guard_listener(hass, entry)  # type: ignore[arg-type]
-    assert entry.runtime_data.clients_subentry_id is None
-    assert hass.config_entries.scheduled_reloads == ["cluster_sub"]
+    # HA 2026.12+: never register an update_listener alongside OptionsFlowWithReload
+    assert getattr(entry, "update_listeners", []) == []
