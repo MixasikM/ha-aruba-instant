@@ -8,6 +8,8 @@
   </picture>
 </p>
 
+**English** | [Deutsch](https://github.com/MixasikM/ha-aruba-instant/blob/main/README.de.md)
+
 **Aruba Instant / AOS Wi-Fi** is a local, UI-configured Home Assistant integration (`2026.8+`, tested on `2026.12`) replacing the removed built-in `aruba` `device_tracker` — built for **HPE Aruba Networking** Virtual Controller clusters (`IAP` / `AOS 8.4–8.13`) and standalone or pooled `AOS 10` access points (`AP-305`, `AP-325`, `AP-505`, `AP-515`, `AP-635`, `200`–`700 Series`). It polls directly over HTTPS REST or SSH (no Aruba Central cloud required) for fast Wi-Fi presence detection, live AP radio & Ethernet telemetry with `100 Mbit/s` cable Repairs alerts, Guest Wi-Fi QR sharing, 4 built-in Lovelace dashboard cards, one-click redacted diagnostics, and 8 languages.
 
 <!-- ha-marketplace:exclude-start -->
