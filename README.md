@@ -1,4 +1,4 @@
-# HPE Aruba Instant (IAP) & AOS 10 Wi-Fi for Home Assistant
+# HPE Aruba Instant (IAP) & AOS 10 Wi-Fi Access Points for Home Assistant
 
 <p align="center">
   <picture>
@@ -8,7 +8,7 @@
   </picture>
 </p>
 
-**Aruba Instant / AOS Wi-Fi** is a local, UI-configured Home Assistant integration replacing the removed built-in `aruba` `device_tracker` — built for **HPE Aruba Networking** Virtual Controller clusters (`IAP` / `AOS 8`) and standalone or pooled `AOS 10` access points (`200`–`700 Series`). It polls directly over HTTPS REST or SSH (no Aruba Central cloud required) for fast Wi-Fi presence detection, live AP radio & Ethernet telemetry, Guest Wi-Fi QR sharing, and built-in Lovelace dashboard cards.
+**Aruba Instant / AOS Wi-Fi** is a local, UI-configured Home Assistant integration (`2026.8+`, tested on `2026.12`) replacing the removed built-in `aruba` `device_tracker` — built for **HPE Aruba Networking** Virtual Controller clusters (`IAP` / `AOS 8.4–8.13`) and standalone or pooled `AOS 10` access points (`AP-305`, `AP-325`, `AP-505`, `AP-515`, `AP-635`, `200`–`700 Series`). It polls directly over HTTPS REST or SSH (no Aruba Central cloud required) for fast Wi-Fi presence detection, live AP radio & Ethernet telemetry with `100 Mbit/s` cable Repairs alerts, Guest Wi-Fi QR sharing, 4 built-in Lovelace dashboard cards, one-click redacted diagnostics, and 8 languages.
 
 <!-- ha-marketplace:exclude-start -->
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MixasikM&repository=ha-aruba-instant&category=integration)
@@ -16,6 +16,7 @@
 
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.8.0%2B-18BCF2.svg)](https://www.home-assistant.io/)
 [![GitHub Release](https://img.shields.io/github/v/release/MixasikM/ha-aruba-instant?color=blue)](https://github.com/MixasikM/ha-aruba-instant/releases)
+[![Validate (pytest, hassfest, HACS)](https://github.com/MixasikM/ha-aruba-instant/actions/workflows/validate.yml/badge.svg)](https://github.com/MixasikM/ha-aruba-instant/actions/workflows/validate.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 <!-- ha-marketplace:exclude-end -->
 [![Home Assistant Community](https://img.shields.io/badge/Home%20Assistant-Community%20Forum-41BDF5.svg?logo=home-assistant&logoColor=white)](https://community.home-assistant.io/t/1036287)

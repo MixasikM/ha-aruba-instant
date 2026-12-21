@@ -2,7 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.4.4] - 2026-12-20
+## [1.0.0] - 2026-12-21
+
+First stable `1.0.0` release of **Aruba Instant / AOS Wi-Fi** for Home Assistant.
+
+### Highlights
+- **Stable graduation of the `0.4.x` series:** Tested on Home Assistant `2026.8` through `2026.12`, supporting Instant Virtual Controller clusters, single standalone APs, and Multi-AP `AOS 8` / `AOS 10` pools over local REST API and SSH (no cloud required).
+- **Full feature set included:** Local Wi-Fi presence tracking, real-time AP & RF telemetry, 100 Mbit/s cable-degradation Repairs notices, 4 built-in Lovelace cards, opt-in AP/SSID/firmware management, one-click redacted diagnostics, and 8 UI/card languages (`EN`, `DE`, `RU`, `NL`, `FR`, `PL`, `ES`, `IT`).
+- **Minimum Home Assistant version:** Lowered to `2026.8.0+` (no breaking changes for existing `0.4.x` users).
 
 ### Fixed
 - **Home Assistant `2026.12` compatibility:** Fixed an error when reloading the integration after saving options, reconfiguring, or re-authenticating on Home Assistant `2026.12+`.
