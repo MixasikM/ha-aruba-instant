@@ -8,7 +8,7 @@
   </picture>
 </p>
 
-[English](https://github.com/MixasikM/ha-aruba-instant/blob/main/README.md) | **Deutsch**
+[English](https://github.com/MixasikM/ha-aruba-instant/blob/main/README.md) | **Deutsch** · [Dokumentations-Website (DE / EN / FR / NL)](https://mixasikm.github.io/ha-aruba-instant/de/)
 
 **Aruba Instant / AOS Wi-Fi** ist eine lokale, über die Home-Assistant-Oberfläche konfigurierbare Integration (`Home Assistant 2026.8+`, getestet mit `2026.12`) als Nachfolger der entfernten integrierten `aruba`-`device_tracker`-Plattform. Sie unterstützt **HPE Aruba Networking** Virtual-Controller-Cluster (`IAP` / `AOS 8.4–8.13`) sowie eigenständige oder gruppierte `AOS 10` Access Points (`IAP-205`, `AP-305`, `AP-315`, `AP-325`, `AP-505`, `AP-515`, `AP-635`, `AP-735`). Die Abfrage erfolgt direkt im lokalen Netzwerk per HTTPS REST (`:4343`) oder SSH (`:22`) — **ohne Aruba Central Cloud**.
 
@@ -19,6 +19,7 @@
 [![GitHub Release](https://img.shields.io/github/v/release/MixasikM/ha-aruba-instant?color=blue)](https://github.com/MixasikM/ha-aruba-instant/releases)
 [![Validate (pytest, hassfest, HACS)](https://github.com/MixasikM/ha-aruba-instant/actions/workflows/validate.yml/badge.svg)](https://github.com/MixasikM/ha-aruba-instant/actions/workflows/validate.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/MixasikM/ha-aruba-instant/blob/main/LICENSE)
+[![Dokumentation](https://img.shields.io/badge/Doku-Website-0F766E.svg)](https://mixasikm.github.io/ha-aruba-instant/de/)
 [![Home Assistant Community](https://img.shields.io/badge/Home%20Assistant-Community%20Forum-41BDF5.svg?logo=home-assistant&logoColor=white)](https://community.home-assistant.io/t/1036287)
 
 > **Hinweis:** Dies ist eine unabhängige, inoffizielle Community-Integration und steht in keiner Verbindung zu Hewlett Packard Enterprise (HPE) oder Aruba Networking. *Aruba*, *Aruba Instant* und *ArubaOS* sind Marken der Hewlett Packard Enterprise Development LP. Nutzung auf eigene Verantwortung.
@@ -108,6 +109,7 @@ Falls zuvor noch die alte YAML-Plattform genutzt wurde: `platform: aruba` aus `c
 
 ## Vollständige Dokumentation & Support
 
+- **Dokumentations-Website (DE / EN / FR / NL):** [mixasikm.github.io/ha-aruba-instant/de/](https://mixasikm.github.io/ha-aruba-instant/de/)
 - **Ausführliche Dokumentation (Englisch):** Die vollständige Liste aller Entitäten, YAML-Beispiele für alle 4 Lovelace-Karten, Screenshots im Dark Mode und ausführliches Troubleshooting findest du in der [englischen README.md](https://github.com/MixasikM/ha-aruba-instant/blob/main/README.md).
 - **Fragen & Austausch:** [Home Assistant Community Forum](https://community.home-assistant.io/t/1036287)
 - **Fehler melden & Ideen:** [GitHub Issues](https://github.com/MixasikM/ha-aruba-instant/issues)

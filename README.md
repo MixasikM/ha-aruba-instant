@@ -8,7 +8,7 @@
   </picture>
 </p>
 
-**English** | [Deutsch](https://github.com/MixasikM/ha-aruba-instant/blob/main/README.de.md)
+**English** | [Deutsch](https://github.com/MixasikM/ha-aruba-instant/blob/main/README.de.md) · [Documentation Website (EN / DE / FR / NL)](https://mixasikm.github.io/ha-aruba-instant/)
 
 **Aruba Instant / AOS Wi-Fi** is a local, UI-configured Home Assistant integration (`2026.8+`, tested on `2026.12`) replacing the removed built-in `aruba` `device_tracker` — built for **HPE Aruba Networking** Virtual Controller clusters (`IAP` / `AOS 8.4–8.13`) and standalone or pooled `AOS 10` access points (`AP-305`, `AP-325`, `AP-505`, `AP-515`, `AP-635`, `200`–`700 Series`). It polls directly over HTTPS REST or SSH (no Aruba Central cloud required) for fast Wi-Fi presence detection, live AP radio & Ethernet telemetry with `100 Mbit/s` cable Repairs alerts, Guest Wi-Fi QR sharing, 4 built-in Lovelace dashboard cards, one-click redacted diagnostics, and 8 languages.
 
@@ -21,6 +21,7 @@
 [![Validate (pytest, hassfest, HACS)](https://github.com/MixasikM/ha-aruba-instant/actions/workflows/validate.yml/badge.svg)](https://github.com/MixasikM/ha-aruba-instant/actions/workflows/validate.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 <!-- ha-marketplace:exclude-end -->
+[![Documentation](https://img.shields.io/badge/Docs-Website-0F766E.svg)](https://mixasikm.github.io/ha-aruba-instant/)
 [![Home Assistant Community](https://img.shields.io/badge/Home%20Assistant-Community%20Forum-41BDF5.svg?logo=home-assistant&logoColor=white)](https://community.home-assistant.io/t/1036287)
 
 > **Disclaimer:** This is an independent, unofficial community integration and is not affiliated with, endorsed by, or sponsored by Hewlett Packard Enterprise (HPE) or Aruba Networking. *Aruba*, *Aruba Instant*, *ArubaOS*, and related product names are trademarks of Hewlett Packard Enterprise Development LP. Use at your own risk.
@@ -297,7 +298,7 @@ The built-in Home Assistant `aruba` `device_tracker` YAML platform was deprecate
 
 ## Support & Feedback
 
-Found **Aruba Instant / AOS Wi-Fi** helpful for your Home Assistant setup? Leaving a ⭐ on [GitHub](https://github.com/MixasikM/ha-aruba-instant) helps other Aruba owners find it! Join the discussion and ask setup questions on the [Home Assistant Community Forum](https://community.home-assistant.io/t/1036287), or report bugs and feature requests in [GitHub Issues](https://github.com/MixasikM/ha-aruba-instant/issues).
+Found **Aruba Instant / AOS Wi-Fi** helpful for your Home Assistant setup? Leaving a ⭐ on [GitHub](https://github.com/MixasikM/ha-aruba-instant) helps other Aruba owners find it! Browse guides on the [documentation website](https://mixasikm.github.io/ha-aruba-instant/), join the discussion on the [Home Assistant Community Forum](https://community.home-assistant.io/t/1036287), or report bugs and feature requests in [GitHub Issues](https://github.com/MixasikM/ha-aruba-instant/issues).
 
 <!-- ha-marketplace:exclude-start -->
 Want to contribute or extend the integration? Pull requests, CLI/REST output samples from additional InstantOS / `AOS 10` builds, and discussions are always welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
