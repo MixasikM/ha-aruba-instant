@@ -329,7 +329,7 @@ a.card:hover { text-decoration: none; border-color: var(--accent); }
   box-shadow: var(--shadow);
 }
 table { width: 100%; border-collapse: collapse; font-size: 0.94rem; }
-th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
 th { background: var(--surface-alt); font-weight: 700; }
 tr:last-child td { border-bottom: none; }
 figure {
