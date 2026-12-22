@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aruba Instant, Einzel-AP &amp; AOS 10 | Home Assistant</title>
+  <meta name="description" content="Aruba Instant vs. Campus AP (CAP) vs. AOS 10 vs. Instant On. Gebrauchte AP-325/IAP-325 als Einzel-AP, Cluster oder ohne Controller in HA nutzen.">
+  <link rel="canonical" href="https://mixasikm.github.io/ha-aruba-instant/de/aruba-instant/">
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png">
+  <link rel="alternate" hreflang="de" href="https://mixasikm.github.io/ha-aruba-instant/de/aruba-instant/">  <link rel="alternate" hreflang="en" href="https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/">  <link rel="alternate" hreflang="fr" href="https://mixasikm.github.io/ha-aruba-instant/fr/aruba-instant/">  <link rel="alternate" hreflang="nl" href="https://mixasikm.github.io/ha-aruba-instant/nl/aruba-instant/">  <link rel="alternate" hreflang="x-default" href="https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Aruba Instant / AOS Wi-Fi">
+  <meta property="og:title" content="Aruba Instant, Einzel-AP &amp; AOS 10 | Home Assistant">
+  <meta property="og:description" content="Aruba Instant vs. Campus AP (CAP) vs. AOS 10 vs. Instant On. Gebrauchte AP-325/IAP-325 als Einzel-AP, Cluster oder ohne Controller in HA nutzen.">
+  <meta property="og:url" content="https://mixasikm.github.io/ha-aruba-instant/de/aruba-instant/">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:locale:alternate" content="nl_NL">
+  <meta property="og:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/setup-consent-multi-ap.png">
+  <meta property="og:image:alt" content="Aruba Instant, Einzel-AP und AOS 10 Multi-AP Optionen in Home Assistant">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Aruba Instant, Einzel-AP &amp; AOS 10 | Home Assistant">
+  <meta name="twitter:description" content="Aruba Instant vs. Campus AP (CAP) vs. AOS 10 vs. Instant On. Gebrauchte AP-325/IAP-325 als Einzel-AP, Cluster oder ohne Controller in HA nutzen.">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/setup-consent-multi-ap.png">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Übersicht", "item": "https://mixasikm.github.io/ha-aruba-instant/de/"}, {"@type": "ListItem", "position": 2, "name": "Aruba-Guide", "item": "https://mixasikm.github.io/ha-aruba-instant/de/aruba-instant/"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Aruba Instant, Einzel-APs & AOS 10", "description": "Aruba Instant vs. Campus AP (CAP) vs. AOS 10 vs. Instant On. Gebrauchte AP-325/IAP-325 als Einzel-AP, Cluster oder ohne Controller in HA nutzen.", "inLanguage": "de", "dateModified": "2026-12-22", "image": "https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/setup-consent-multi-ap.png", "mainEntityOfPage": "https://mixasikm.github.io/ha-aruba-instant/de/aruba-instant/", "author": {"@type": "Person", "name": "MixasikM", "url": "https://github.com/MixasikM"}}</script>
+  <link rel="stylesheet" href="../../assets/style.css?v=9">
+  <script src="../../assets/app.js?v=9" defer></script>
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../../de/">
+        <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png" alt="Aruba Instant / AOS Wi-Fi logo" width="256" height="256">
+        <span>Aruba Instant / AOS Wi-Fi</span>
+      </a>
+      <button type="button" class="menu-btn" id="menu-toggle" aria-expanded="false" aria-controls="header-menu" aria-label="Menu">&#9776;</button>
+      <div class="header-menu" id="header-menu">
+        <nav class="nav-links" aria-label="Main navigation">
+          <a href="../../de/">Übersicht</a><div class="nav-item"><a href="../../de/setup/">Einrichtung<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../../de/setup/">Integration einrichten</a><a href="../../de/migration-from-aruba/">Umstieg von aruba YAML</a></div></div></div><a href="../../de/supported-hardware/">Hardware</a><div class="nav-item"><a href="../../de/aruba-instant/" class="active">Aruba-Guide<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../../de/aruba-instant/" class="active">Modi, Gebraucht-APs &amp; AOS 10</a><a href="../../de/aruba-instant/first-setup/">AP-Vorbereitung</a><a href="../../de/aruba-instant/virtual-controller-vip/">Virtual Controller VIP (Cluster)</a></div></div></div><a href="../../de/entities/">Entitäten</a><a href="../../de/dashboards/">Dashboards</a><a href="../../de/faq/">FAQ</a>
+        </nav>
+        <div class="controls">
+          <div class="lang-switch" translate="no" aria-label="Language"><a href="../../de/aruba-instant/" class="active">DE</a><a href="../../en/aruba-instant/">EN</a><a href="../../fr/aruba-instant/">FR</a><a href="../../nl/aruba-instant/">NL</a></div>
+          <button type="button" class="theme-btn" id="theme-toggle"
+            data-light-label="Hell"
+            data-dark-label="Dunkel"
+            aria-label="Helles/Dunkles Design umschalten">Dunkel</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  
+  <main class="container">
+    <nav class="crumb" aria-label="Breadcrumb"><a href="../../de/">Übersicht</a><span class="crumb-sep">/</span><span>Aruba-Guide</span></nav>
+<section class="hero hero-compact"><span class="eyebrow">Aruba-Grundlagen &amp; Homelab-Guide</span><h1>Aruba Instant, Einzel-APs &amp; AOS 10</h1><p class="lead">Gebrauchte Firmen-APs von Aruba gekauft oder unsicher, wie Instant, Einzel-AP-Betrieb und AOS 10 ohne Aruba Central funktionieren? Hier der kompakte Überblick.</p><div class="meta-line">v1.0.0 · HA 2026.8+ (getestet auf 2026.11 &amp; 2026.12)</div></section>
+<div class="callout"><strong>Kein Hardware-Controller und kein Aruba Central nötig</strong>Ein einzelner Standalone-AP, mehrere nicht gekoppelte APs, ein Instant-Cluster und AOS-10-Multi-AP-Pools werden alle lokal im LAN abgefragt. Genaue Modellgrenzen findest du unter <a href="../../de/supported-hardware/">Unterstützte Hardware</a>.</div>
+<h2 id="modes">Aruba-Modi &amp; Produktlinien im Vergleich</h2><div class="table-wrap"><table><thead><tr><th>Modus / Produktlinie</th><th>Wo die Verwaltung läuft</th><th>Lokale Home-Assistant-Unterstützung</th><th>Typische Hardware</th></tr></thead><tbody><tr><td>Aruba Instant Modus (IAP / AOS 6 &amp; 8)</td><td>Eingebauter Virtual Controller auf 1 Einzel-AP oder einem Cluster (lokale Web-UI, REST <code>:4343</code>, SSH <code>:22</code>)</td><td>Voll lokal per REST (<code>:4343</code>), SSH (<code>:22</code>) oder Multi-AP-Modus</td><td><code>IAP-205</code>, <code>IAP-305</code>, <code>IAP-325</code>, <code>AP-345</code>, <code>AP-505</code>, <code>AP-515</code>, <code>AP-635</code></td></tr><tr><td>Aruba Campus Modus (CAP / AOS 6 &amp; 8)</td><td>Externer physischer/virtueller Mobility Controller; keine eigene Web-UI oder lokale Instant-REST-API</td><td>Im CAP-Modus nicht unterstützt (Unified-AP resetten oder CAP erst auf Instant umstellen)</td><td>Gebrauchte Firmen-APs <code>AP-2xx</code>, <code>AP-3xx</code>, <code>AP-5xx</code>, <code>AP-6xx</code></td></tr><tr><td>Aruba AOS 10</td><td>HPE Aruba Central (kein Virtual Controller; jeder AP läuft eigenständig)</td><td>Voll lokal per parallelem Multi-AP-Polling (SSH <code>:22</code> oder REST)</td><td><code>AP-505</code>, <code>AP-515</code>, <code>AP-635</code>, <code>AP-735</code> (700er nur AOS 10.7+)</td></tr><tr><td>Aruba Instant On</td><td>Reine HPE SMB-Cloud (keine lokale REST-/SSH-API)</td><td>Nicht unterstützt</td><td><code>AP11</code>, <code>AP12</code>, <code>AP15</code>, <code>AP22</code>, <code>AP25</code></td></tr></tbody></table></div>
+<h2 id="used-aps">Gebrauchte Firmen-APs: Unified vs. Campus-SKU &amp; Cloud-Lock</h2><section class="card"><p>Viele gebrauchte Aruba-APs aus Firmenauflösungen suchen beim Start noch nach einem externen Mobility Controller oder AirWave-Server:</p><ul class="card-list"><li>Echte Unified-APs (spätere 300er wie <code>AP-303</code>/<code>AP-345</code> sowie alle 500er &amp; 600er wie <code>AP-505</code>, <code>AP-515</code>, <code>AP-635</code>): eine einheitliche Hardware-SKU. Ein Power-On-Werksreset ohne Controller oder DHCP-Option 43 startet direkt im Instant-Modus (<code>SetMeUp-XX:XX:XX</code>).</li><li>Ältere getrennte SKUs (<code>200er Serie</code> und frühe <code>300er</code> wie <code>AP-305</code>, <code>AP-315</code>, <code>AP-325</code>, <code>AP-335</code>): getrennt als Campus (<code>AP-</code>) und Instant (<code>IAP-</code>) verkauft. Ein <code>IAP-325</code> startet nach Reset direkt als Instant-AP; ein Campus <code>AP-325</code> bleibt im CAP-Modus, bis er auf InstantOS konvertiert wird (<code>ap convert</code> unter AOS 8.6+ oder Konsole <code>apboot</code> + TFTP). Wir hosten keine HPE-Firmware und keine inoffiziellen Flashing-Skripte; Details gibt es bei ServeTheHome oder <code>r/homelab</code>.</li><li>Aruba Central / GreenLake Cloud-Sperre (Activate): Ist ein gebrauchter AP noch im Konto einer Firma registriert, kann er sich bei Internetkontakt erneut sperren. Bitte den Verkäufer vorab um Freigabe oder teste zuerst im isolierten LAN.</li><li>Firmware-Grenzen unterscheiden sich stark (<code>200er</code> bis <code>8.6</code>, <code>300er</code> bis <code>8.10 LSR</code>, <code>700er</code> nur AOS <code>10.7+</code>). Vor dem Kauf kurz in <a href="../../de/supported-hardware/#ap-series">Unterstützte Hardware</a> prüfen.</li></ul></section>
+<h2 id="topologies">Einzel-AP vs. Instant-Cluster vs. Multi-AP</h2><section class="card"><p>Du brauchst zu Hause weder einen Cluster noch einen Master-AP. Wähle einfach das passende Modell:</p><ul class="card-list"><li>Einzelner Standalone-AP: läuft komplett eigenständig ohne Cluster. Gib in Home Assistant einfach die IP des APs ein.</li><li>Mehrere Standalone-APs (ohne Cluster) oder AOS 10: jeder AP läuft unabhängig ohne Virtual Controller. Wähle im Setup Mehrere Standalone- / AOS-10-APs für paralleles Polling und eigene Logins pro AP.</li><li>Instant-Cluster (2+ gekoppelte InstantOS-APs): wählen automatisch einen Conductor (Master-AP) für Config und Client-Tabellen; bei Neustart übernimmt ein anderer AP.</li></ul></section>
+<h2 id="vip-summary">Brauchst du eine Virtual Controller IP (VIP)?</h2><section class="card"><p>Eine VIP ist eine optionale, wandernde IP nur für Instant-Cluster (nicht für Einzel-APs oder AOS 10). Du kannst sie komplett weglassen und jede AP-IP nutzen. Vor-/Nachteile, Ports und Failover findest du in <a href="../../de/aruba-instant/virtual-controller-vip/">Virtual Controller VIP &amp; Failover</a>.</p></section>
+<h2 id="local-api">Lokaler Zugriff: REST (:4343) vs. Read-Only SSH (:22)</h2><section class="card"><p>Home Assistant fragt APs lokal per HTTPS REST (<code>:4343</code>, am schnellsten, erfordert <code>allow-rest-api</code>) oder rein lesend per SSH (<code>:22</code>, auch für AOS 6.x und Central-verwaltetes AOS 10) ab. Details zu Tempo, Session-Limit und TLS/KEX stehen unter <a href="../../de/supported-hardware/#transport-modes">Unterstützte Hardware</a>.</p></section>
+<h2 id="guides">Detaillierte Aruba-Unterseiten</h2><div class="grid-2"><a class="card" href="../../de/aruba-instant/first-setup/"><h3>AP-Vorbereitung (InstantOS)</h3><p>Werksreset (<code>SetMeUp</code>), 8.5+-Seriennummer, Cloud-Lock-Check, Web-UI-Update &amp; <code>allow-rest-api</code> CLI.</p></a><a class="card" href="../../de/aruba-instant/virtual-controller-vip/"><h3>Virtual Controller VIP &amp; Failover (nur Cluster)</h3><p>Optionale Cluster-VIP Vor-/Nachteile, TCP 4343/22 und Master-/Multi-AP-Failover.</p></a></div>
+<section class="card discuss-box"><h3>Feedback &amp; Austausch</h3><p>Fragen, ein getestetes AP-Modell oder Feedback zur Integration? Schreib gern im Thread im Home Assistant Community Forum oder erstelle ein Issue auf GitHub.</p><div class="cta-row" style="margin-bottom:0;"><a class="btn btn-primary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=MixasikM&amp;repository=ha-aruba-instant&amp;category=integration" target="_blank" rel="noopener">Zu Home Assistant hinzufügen</a><a class="btn btn-secondary" href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">Zum Thread im HA-Forum</a><a class="btn btn-secondary" href="https://github.com/MixasikM/ha-aruba-instant/issues" target="_blank" rel="noopener">GitHub Issues</a></div></section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Open-Source-Integration (Apache-2.0) von MixasikM. Kein offizielles HPE-Produkt.</span>
+      <span><a href="https://github.com/MixasikM/ha-aruba-instant" target="_blank" rel="noopener">GitHub</a> · <a href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">HA-Forum</a> · <a href="https://github.com/MixasikM/ha-aruba-instant/releases/tag/v1.0.0" target="_blank" rel="noopener">v1.0.0</a></span>
+    </div>
+  </footer>
+</body>
+</html>

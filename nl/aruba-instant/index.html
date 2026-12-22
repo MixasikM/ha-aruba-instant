@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="nl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aruba Instant, Losse AP&#x27;s &amp; AOS 10 | Home Assistant</title>
+  <meta name="description" content="Aruba Instant vs. Campus AP (CAP) vs. AOS 10 vs. Instant On. Gebruikte AP-325/IAP-325 los, in cluster of zonder controller in Home Assistant.">
+  <link rel="canonical" href="https://mixasikm.github.io/ha-aruba-instant/nl/aruba-instant/">
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png">
+  <link rel="alternate" hreflang="de" href="https://mixasikm.github.io/ha-aruba-instant/de/aruba-instant/">  <link rel="alternate" hreflang="en" href="https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/">  <link rel="alternate" hreflang="fr" href="https://mixasikm.github.io/ha-aruba-instant/fr/aruba-instant/">  <link rel="alternate" hreflang="nl" href="https://mixasikm.github.io/ha-aruba-instant/nl/aruba-instant/">  <link rel="alternate" hreflang="x-default" href="https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Aruba Instant / AOS Wi-Fi">
+  <meta property="og:title" content="Aruba Instant, Losse AP&#x27;s &amp; AOS 10 | Home Assistant">
+  <meta property="og:description" content="Aruba Instant vs. Campus AP (CAP) vs. AOS 10 vs. Instant On. Gebruikte AP-325/IAP-325 los, in cluster of zonder controller in Home Assistant.">
+  <meta property="og:url" content="https://mixasikm.github.io/ha-aruba-instant/nl/aruba-instant/">
+  <meta property="og:locale" content="nl_NL">
+  <meta property="og:locale:alternate" content="de_DE">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/setup-consent-multi-ap.png">
+  <meta property="og:image:alt" content="Aruba Instant, losse AP en AOS 10 Multi-AP opties in Home Assistant">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Aruba Instant, Losse AP&#x27;s &amp; AOS 10 | Home Assistant">
+  <meta name="twitter:description" content="Aruba Instant vs. Campus AP (CAP) vs. AOS 10 vs. Instant On. Gebruikte AP-325/IAP-325 los, in cluster of zonder controller in Home Assistant.">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/setup-consent-multi-ap.png">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Overzicht", "item": "https://mixasikm.github.io/ha-aruba-instant/nl/"}, {"@type": "ListItem", "position": 2, "name": "Aruba-gids", "item": "https://mixasikm.github.io/ha-aruba-instant/nl/aruba-instant/"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Aruba Instant, Losse AP's & AOS 10", "description": "Aruba Instant vs. Campus AP (CAP) vs. AOS 10 vs. Instant On. Gebruikte AP-325/IAP-325 los, in cluster of zonder controller in Home Assistant.", "inLanguage": "nl", "dateModified": "2026-12-22", "image": "https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/setup-consent-multi-ap.png", "mainEntityOfPage": "https://mixasikm.github.io/ha-aruba-instant/nl/aruba-instant/", "author": {"@type": "Person", "name": "MixasikM", "url": "https://github.com/MixasikM"}}</script>
+  <link rel="stylesheet" href="../../assets/style.css?v=9">
+  <script src="../../assets/app.js?v=9" defer></script>
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../../nl/">
+        <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png" alt="Aruba Instant / AOS Wi-Fi logo" width="256" height="256">
+        <span>Aruba Instant / AOS Wi-Fi</span>
+      </a>
+      <button type="button" class="menu-btn" id="menu-toggle" aria-expanded="false" aria-controls="header-menu" aria-label="Menu">&#9776;</button>
+      <div class="header-menu" id="header-menu">
+        <nav class="nav-links" aria-label="Main navigation">
+          <a href="../../nl/">Overzicht</a><div class="nav-item"><a href="../../nl/setup/">Installatie<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../../nl/setup/">Integratie instellen</a><a href="../../nl/migration-from-aruba/">Migreren van aruba YAML</a></div></div></div><a href="../../nl/supported-hardware/">Hardware</a><div class="nav-item"><a href="../../nl/aruba-instant/" class="active">Aruba-gids<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../../nl/aruba-instant/" class="active">Modi, Gebruikte AP&#x27;s &amp; AOS 10</a><a href="../../nl/aruba-instant/first-setup/">AP-voorbereiding</a><a href="../../nl/aruba-instant/virtual-controller-vip/">Virtual Controller VIP (Clusters)</a></div></div></div><a href="../../nl/entities/">Entiteiten</a><a href="../../nl/dashboards/">Dashboards</a><a href="../../nl/faq/">FAQ</a>
+        </nav>
+        <div class="controls">
+          <div class="lang-switch" translate="no" aria-label="Language"><a href="../../de/aruba-instant/">DE</a><a href="../../en/aruba-instant/">EN</a><a href="../../fr/aruba-instant/">FR</a><a href="../../nl/aruba-instant/" class="active">NL</a></div>
+          <button type="button" class="theme-btn" id="theme-toggle"
+            data-light-label="Licht"
+            data-dark-label="Donker"
+            aria-label="Licht/Donker thema wisselen">Donker</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  
+  <main class="container">
+    <nav class="crumb" aria-label="Breadcrumb"><a href="../../nl/">Overzicht</a><span class="crumb-sep">/</span><span>Aruba-gids</span></nav>
+<section class="hero hero-compact"><span class="eyebrow">Aruba Architectuur &amp; Homelab Gids</span><h1>Aruba Instant, Losse AP&#x27;s &amp; AOS 10</h1><p class="lead">Tweedehands zakelijke Aruba AP&#x27;s gekocht of benieuwd hoe Instant, losse AP&#x27;s zonder controller en AOS 10 werken? Hier het praktische overzicht zonder Aruba Central.</p><div class="meta-line">v1.0.0 · HA 2026.8+ (getest op 2026.11 &amp; 2026.12)</div></section>
+<div class="callout"><strong>Geen hardware-controller of Aruba Central nodig</strong>Eén losse Instant AP, meerdere losse AP&#x27;s zonder cluster, een Instant-cluster en AOS 10 Multi-AP pools werken allemaal lokaal op je LAN. Exacte modellimieten staan bij <a href="../../nl/supported-hardware/">Ondersteunde Hardware</a>.</div>
+<h2 id="modes">Aruba-modi &amp; Productlijnen vergeleken</h2><div class="table-wrap"><table><thead><tr><th>Modus / Productlijn</th><th>Waar het beheer draait</th><th>Lokale Home Assistant ondersteuning</th><th>Typische hardware</th></tr></thead><tbody><tr><td>Aruba Instant Modus (IAP / AOS 6 &amp; 8)</td><td>Ingebouwde Virtual Controller op 1 losse AP of een cluster (lokale Web-UI, REST <code>:4343</code>, SSH <code>:22</code>)</td><td>Volledig lokaal via REST (<code>:4343</code>), SSH (<code>:22</code>) of Multi-AP modus</td><td><code>IAP-205</code>, <code>IAP-305</code>, <code>IAP-325</code>, <code>AP-345</code>, <code>AP-505</code>, <code>AP-515</code>, <code>AP-635</code></td></tr><tr><td>Aruba Campus Modus (CAP / AOS 6 &amp; 8)</td><td>Externe fysieke of virtuele Mobility Controller; geen losse Web-UI of lokale Instant REST API</td><td>Niet ondersteund in CAP-modus (reset Unified AP of zet CAP eerst om naar Instant)</td><td>Gebruikte zakelijke <code>AP-2xx</code>, <code>AP-3xx</code>, <code>AP-5xx</code>, <code>AP-6xx</code></td></tr><tr><td>Aruba AOS 10</td><td>HPE Aruba Central (geen Virtual Controller; elke AP draait zelfstandig)</td><td>Volledig lokaal via parallelle Multi-AP polling (SSH <code>:22</code> of REST)</td><td><code>AP-505</code>, <code>AP-515</code>, <code>AP-635</code>, <code>AP-735</code> (700-serie: alleen AOS 10.7+)</td></tr><tr><td>Aruba Instant On</td><td>Alleen HPE MKB-cloud (geen lokale REST- of SSH-API)</td><td>Niet ondersteund</td><td><code>AP11</code>, <code>AP12</code>, <code>AP15</code>, <code>AP22</code>, <code>AP25</code></td></tr></tbody></table></div>
+<h2 id="used-aps">Tweedehands AP&#x27;s: Unified vs. Campus-SKU &amp; Cloud-Lock</h2><section class="card"><p>Veel gebruikte Aruba AP&#x27;s uit kantoren zoeken bij het opstarten nog naar een externe Mobility Controller of AirWave-server:</p><ul class="card-list"><li>Echte Unified AP&#x27;s (latere 300-serie zoals <code>AP-303</code>/<code>AP-345</code>, plus alle 500 &amp; 600-serie zoals <code>AP-505</code>, <code>AP-515</code>, <code>AP-635</code>): één universele SKU. Een power-on fabrieksreset zonder controller of DHCP Optie 43 start direct in Instant-modus (<code>SetMeUp-XX:XX:XX</code>).</li><li>Oudere gesplitste SKU&#x27;s (<code>200-serie</code> en vroege <code>300-serie</code> zoals <code>AP-305</code>, <code>AP-315</code>, <code>AP-325</code>, <code>AP-335</code>): apart geleverd als Campus (<code>AP-</code>) en Instant (<code>IAP-</code>). Een <code>IAP-325</code> reset direct naar Instant; een Campus <code>AP-325</code> blijft in CAP-modus tot conversie naar InstantOS (<code>ap convert</code> op AOS 8.6+ of console <code>apboot</code> + TFTP). Wij hosten geen HPE-firmware of onofficiële scripts; kijk op ServeTheHome of <code>r/homelab</code>.</li><li>Aruba Central / GreenLake cloud-lock (Activate): staat een gebruikte AP nog in het account van een bedrijf, dan kan hij zichzelf opnieuw vergrendelen bij internettoegang. Vraag de verkoper om hem vrij te geven of test eerst op een geïsoleerd LAN.</li><li>Firmware-limieten verschillen sterk (<code>200-serie</code> max <code>8.6</code>, <code>300-serie</code> max <code>8.10 LSR</code>, <code>700-serie</code> alleen AOS <code>10.7+</code>). Check <a href="../../nl/supported-hardware/#ap-series">Ondersteunde Hardware</a> vóór aankoop.</li></ul></section>
+<h2 id="topologies">Losse AP vs. Instant-cluster vs. Multi-AP</h2><section class="card"><p>Je hebt thuis geen cluster of Master AP nodig om Aruba Instant te gebruiken. Kies wat bij jouw netwerk past:</p><ul class="card-list"><li>Eén losse AP: draait helemaal zelfstandig zonder cluster. Vul in Home Assistant gewoon het IP van de AP in.</li><li>Meerdere losse AP&#x27;s zonder controller of AOS 10: elke AP staat op zichzelf. Kies Meerdere Standalone / AOS 10 AP&#x27;s in Installatie voor parallel pollen en eigen wachtwoorden per AP.</li><li>Instant-cluster (2+ gekoppelde InstantOS AP&#x27;s): kiezen automatisch een Conductor (Master AP) voor config en clients; herstart deze, dan neemt een andere AP het over.</li></ul></section>
+<h2 id="vip-summary">Heb je een Virtual Controller IP (VIP) nodig?</h2><section class="card"><p>Een VIP is een optioneel zwevend IP alleen voor Instant-clusters (niet voor een losse AP of AOS 10). Je kunt het overslaan en elk AP-IP invullen. Zie <a href="../../nl/aruba-instant/virtual-controller-vip/">Virtual Controller VIP &amp; Failover</a> voor voor-/nadelen, poorten en failover.</p></section>
+<h2 id="local-api">Lokale toegang: REST (:4343) vs. Read-Only SSH (:22)</h2><section class="card"><p>Home Assistant praat lokaal via HTTPS REST (<code>:4343</code>, snelste, vereist <code>allow-rest-api</code>) of strikt read-only via SSH (<code>:22</code>, werkt ook op AOS 6.x en Central-managed AOS 10). Vergelijk snelheid, sessielimiet en TLS/KEX bij <a href="../../nl/supported-hardware/#transport-modes">Ondersteunde Hardware</a>.</p></section>
+<h2 id="guides">Uitgebreide Aruba-subpagina&#x27;s</h2><div class="grid-2"><a class="card" href="../../nl/aruba-instant/first-setup/"><h3>AP-voorbereiding (InstantOS)</h3><p>Fabrieksreset (<code>SetMeUp</code>), 8.5+ serienummer, cloud-lock check, Web-UI update en <code>allow-rest-api</code> CLI.</p></a><a class="card" href="../../nl/aruba-instant/virtual-controller-vip/"><h3>Virtual Controller VIP &amp; Failover (alleen clusters)</h3><p>Optionele cluster-VIP voor-/nadelen, TCP 4343/22 poorten en Master/Multi-AP failover.</p></a></div>
+<section class="card discuss-box"><h3>Feedback &amp; Discussie</h3><p>Vragen, een getest AP-model of ideeën voor de integratie? Praat mee in het topic op het Home Assistant Community forum of open een issue op GitHub.</p><div class="cta-row" style="margin-bottom:0;"><a class="btn btn-primary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=MixasikM&amp;repository=ha-aruba-instant&amp;category=integration" target="_blank" rel="noopener">Toevoegen aan Home Assistant</a><a class="btn btn-secondary" href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">Naar het HA Community topic</a><a class="btn btn-secondary" href="https://github.com/MixasikM/ha-aruba-instant/issues" target="_blank" rel="noopener">GitHub Issues</a></div></section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Open-source Apache-2.0 integratie door MixasikM. Niet gelieerd aan Hewlett Packard Enterprise.</span>
+      <span><a href="https://github.com/MixasikM/ha-aruba-instant" target="_blank" rel="noopener">GitHub</a> · <a href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">HA Community</a> · <a href="https://github.com/MixasikM/ha-aruba-instant/releases/tag/v1.0.0" target="_blank" rel="noopener">v1.0.0</a></span>
+    </div>
+  </footer>
+</body>
+</html>

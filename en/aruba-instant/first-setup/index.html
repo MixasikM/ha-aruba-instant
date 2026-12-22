@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aruba AP Reset, SetMeUp &amp; allow-rest-api Guide</title>
+  <meta name="description" content="Prepare a new or used Aruba Instant AP: reset to SetMeUp, InstantOS 8.5+ serial password, cloud lock check, Web UI update, and allow-rest-api.">
+  <link rel="canonical" href="https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/first-setup/">
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png">
+  <link rel="alternate" hreflang="de" href="https://mixasikm.github.io/ha-aruba-instant/de/aruba-instant/first-setup/">  <link rel="alternate" hreflang="en" href="https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/first-setup/">  <link rel="alternate" hreflang="fr" href="https://mixasikm.github.io/ha-aruba-instant/fr/aruba-instant/first-setup/">  <link rel="alternate" hreflang="nl" href="https://mixasikm.github.io/ha-aruba-instant/nl/aruba-instant/first-setup/">  <link rel="alternate" hreflang="x-default" href="https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/first-setup/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Aruba Instant / AOS Wi-Fi">
+  <meta property="og:title" content="Aruba AP Reset, SetMeUp &amp; allow-rest-api Guide">
+  <meta property="og:description" content="Prepare a new or used Aruba Instant AP: reset to SetMeUp, InstantOS 8.5+ serial password, cloud lock check, Web UI update, and allow-rest-api.">
+  <meta property="og:url" content="https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/first-setup/">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="de_DE">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:locale:alternate" content="nl_NL">
+  <meta property="og:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/setup-consent-multi-ap.png">
+  <meta property="og:image:alt" content="Aruba Instant AP setup and allow-rest-api configuration dialog">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Aruba AP Reset, SetMeUp &amp; allow-rest-api Guide">
+  <meta name="twitter:description" content="Prepare a new or used Aruba Instant AP: reset to SetMeUp, InstantOS 8.5+ serial password, cloud lock check, Web UI update, and allow-rest-api.">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/setup-consent-multi-ap.png">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Overview", "item": "https://mixasikm.github.io/ha-aruba-instant/en/"}, {"@type": "ListItem", "position": 2, "name": "Aruba Guide", "item": "https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/"}, {"@type": "ListItem", "position": 3, "name": "First-Time AP Prep", "item": "https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/first-setup/"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "HowTo", "name": "First-Time Aruba Instant AP Prep", "description": "Prepare a new or used Aruba Instant AP: reset to SetMeUp, InstantOS 8.5+ serial password, cloud lock check, Web UI update, and allow-rest-api.", "step": [{"@type": "HowToStep", "name": "1. Factory reset & log into SetMeUp", "text": "Hold the physical Reset button while plugging in PoE until the LEDs flash. Connect to SetMeUp-XX:XX:XX or open the AP's DHCP IP on port 4343. On InstantOS 8.5+, the initial admin password is the AP's case-sensitive Serial Number (6.x - 8.4 used admin/admin); set a new password right away."}, {"@type": "HowToStep", "name": "2. Verify there is no Aruba Central / Activate lock", "text": "Watch the AP for 5-10 minutes after giving it internet access. If it stays on the local Instant Web UI (standalone AP or Virtual Controller), it is free for local use. If it reverts to external cloud management, ask the seller to release it from Aruba Central / GreenLake."}, {"@type": "HowToStep", "name": "3. Official InstantOS update via Web UI", "text": "For APs already on InstantOS, open Maintenance -> Firmware in the local Instant Web UI and upload the matching official ArubaInstant image (AOS 10 APs update via Aruba Central instead). Once added to Home Assistant, update.aruba_<site_or_cluster>_firmware tracks installed vs. available versions."}, {"@type": "HowToStep", "name": "4. Enable allow-rest-api (or stay on Read-Only SSH)", "text": "Instant APs disable the :4343 REST API by default. You can let the Home Assistant setup wizard apply it with your explicit confirmation, keep AP config untouched with SSH (:22), or run these commands manually:"}]}</script>
+  <link rel="stylesheet" href="../../../assets/style.css?v=9">
+  <script src="../../../assets/app.js?v=9" defer></script>
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../../../en/">
+        <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png" alt="Aruba Instant / AOS Wi-Fi logo" width="256" height="256">
+        <span>Aruba Instant / AOS Wi-Fi</span>
+      </a>
+      <button type="button" class="menu-btn" id="menu-toggle" aria-expanded="false" aria-controls="header-menu" aria-label="Menu">&#9776;</button>
+      <div class="header-menu" id="header-menu">
+        <nav class="nav-links" aria-label="Main navigation">
+          <a href="../../../en/">Overview</a><div class="nav-item"><a href="../../../en/setup/">Setup<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../../../en/setup/">Integration Setup</a><a href="../../../en/migration-from-aruba/">Migrate from Legacy aruba</a></div></div></div><a href="../../../en/supported-hardware/">Hardware</a><div class="nav-item"><a href="../../../en/aruba-instant/" class="active">Aruba Guide<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../../../en/aruba-instant/">Modes, Used APs &amp; AOS 10</a><a href="../../../en/aruba-instant/first-setup/" class="active">First-Time AP Prep</a><a href="../../../en/aruba-instant/virtual-controller-vip/">Virtual Controller VIP (Clusters)</a></div></div></div><a href="../../../en/entities/">Entities</a><a href="../../../en/dashboards/">Dashboards</a><a href="../../../en/faq/">FAQ</a>
+        </nav>
+        <div class="controls">
+          <div class="lang-switch" translate="no" aria-label="Language"><a href="../../../de/aruba-instant/first-setup/">DE</a><a href="../../../en/aruba-instant/first-setup/" class="active">EN</a><a href="../../../fr/aruba-instant/first-setup/">FR</a><a href="../../../nl/aruba-instant/first-setup/">NL</a></div>
+          <button type="button" class="theme-btn" id="theme-toggle"
+            data-light-label="Light"
+            data-dark-label="Dark"
+            aria-label="Toggle Light/Dark theme">Dark</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  
+  <main class="container">
+    <nav class="crumb" aria-label="Breadcrumb"><a href="../../../en/">Overview</a><span class="crumb-sep">/</span><a href="../../../en/aruba-instant/">Aruba Guide</a><span class="crumb-sep">/</span><span>First-Time AP Prep</span></nav>
+<section class="hero hero-compact"><span class="eyebrow">Aruba Guide · AP Preparation</span><h1>First-Time Aruba Instant AP Prep</h1><p class="lead">Reset a used or new InstantOS AP (<code>SetMeUp</code>), verify it is free of cloud locks, update firmware through the official Web UI, and optionally enable <code>allow-rest-api</code>.</p><div class="meta-line">v1.0.0 · HA 2026.8+ (tested on 2026.11 &amp; 2026.12)</div></section>
+<div class="callout"><strong>Applies to InstantOS APs (1 standalone AP or first AP of a cluster)</strong>Already running Central-managed AOS 10 APs? Skip this page and jump straight to <a href="../../../en/setup/">Setup</a> -&gt; Multiple Standalone / AOS 10 APs. Existing <code>aruba-ble-proxy</code> IoT/BLE profiles stay untouched.</div>
+<h2 id="ap-steps">4 Steps on the Aruba Access Point</h2><div class="steps"><article class="card" id="step-reset"><h3>1. Factory reset &amp; log into SetMeUp</h3><p>Hold the physical Reset button while plugging in PoE until the LEDs flash. Connect to <code>SetMeUp-XX:XX:XX</code> or open the AP&#x27;s DHCP IP on port <code>4343</code>. On InstantOS <code>8.5+</code>, the initial <code>admin</code> password is the AP&#x27;s case-sensitive Serial Number (<code>6.x - 8.4</code> used <code>admin</code>/<code>admin</code>); set a new password right away.</p></article><article class="card" id="step-cloud-lock"><h3>2. Verify there is no Aruba Central / Activate lock</h3><p>Watch the AP for 5-10 minutes after giving it internet access. If it stays on the local Instant Web UI (standalone AP or Virtual Controller), it is free for local use. If it reverts to external cloud management, ask the seller to release it from Aruba Central / GreenLake.</p></article><article class="card" id="step-firmware"><h3>3. Official InstantOS update via Web UI</h3><p>For APs already on InstantOS, open <code>Maintenance -&gt; Firmware</code> in the local Instant Web UI and upload the matching official ArubaInstant image (AOS 10 APs update via Aruba Central instead). Once added to Home Assistant, <code>update.aruba_&lt;site_or_cluster&gt;_firmware</code> tracks installed vs. available versions.</p></article><article class="card" id="step-rest-api"><h3>4. Enable allow-rest-api (or stay on Read-Only SSH)</h3><p>Instant APs disable the <code>:4343</code> REST API by default. You can let the Home Assistant setup wizard apply it with your explicit confirmation, keep AP config untouched with SSH (<code>:22</code>), or run these commands manually:</p><pre class="code-block"><code>configure terminal
+allow-rest-api
+end
+commit apply
+write memory</code></pre></article></div>
+<h2 id="next-steps">Next Step</h2><div class="grid-2"><a class="card" href="../../../en/setup/"><h3>Configure Aruba Instant / AOS Wi-Fi in Home Assistant</h3><p>Install from Marketplace/HACS, pick your topology, and tune SSID/SNR filters.</p></a><a class="card" href="../../../en/aruba-instant/virtual-controller-vip/"><h3>Optional: Virtual Controller VIP &amp; Firewall Ports</h3><p>Only needed if you run a multi-AP Instant cluster or strict VLAN firewall rules.</p></a></div>
+<section class="card discuss-box"><h3>Feedback &amp; Discussion</h3><p>Have questions, a tested AP model to share, or an idea for the integration? Join the thread on the Home Assistant Community forum or open an issue on GitHub.</p><div class="cta-row" style="margin-bottom:0;"><a class="btn btn-primary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=MixasikM&amp;repository=ha-aruba-instant&amp;category=integration" target="_blank" rel="noopener">Add to Home Assistant</a><a class="btn btn-secondary" href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">Join HA Community Thread</a><a class="btn btn-secondary" href="https://github.com/MixasikM/ha-aruba-instant/issues" target="_blank" rel="noopener">GitHub Issues</a></div></section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Open-source Apache-2.0 integration by MixasikM. Not affiliated with Hewlett Packard Enterprise.</span>
+      <span><a href="https://github.com/MixasikM/ha-aruba-instant" target="_blank" rel="noopener">GitHub</a> · <a href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">HA Community</a> · <a href="https://github.com/MixasikM/ha-aruba-instant/releases/tag/v1.0.0" target="_blank" rel="noopener">v1.0.0</a></span>
+    </div>
+  </footer>
+</body>
+</html>

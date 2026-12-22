@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entities, Attributes &amp; Services | Aruba Instant / AOS</title>
+  <meta name="description" content="Reference for Aruba Instant / AOS Wi-Fi entities: device_tracker.aruba_* attributes, AP radio/uplink sensors, Guest QR, Recorder hygiene, and 3 services.">
+  <link rel="canonical" href="https://mixasikm.github.io/ha-aruba-instant/en/entities/">
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png">
+  <link rel="alternate" hreflang="de" href="https://mixasikm.github.io/ha-aruba-instant/de/entities/">  <link rel="alternate" hreflang="en" href="https://mixasikm.github.io/ha-aruba-instant/en/entities/">  <link rel="alternate" hreflang="fr" href="https://mixasikm.github.io/ha-aruba-instant/fr/entities/">  <link rel="alternate" hreflang="nl" href="https://mixasikm.github.io/ha-aruba-instant/nl/entities/">  <link rel="alternate" hreflang="x-default" href="https://mixasikm.github.io/ha-aruba-instant/en/entities/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Aruba Instant / AOS Wi-Fi">
+  <meta property="og:title" content="Entities, Attributes &amp; Services | Aruba Instant / AOS">
+  <meta property="og:description" content="Reference for Aruba Instant / AOS Wi-Fi entities: device_tracker.aruba_* attributes, AP radio/uplink sensors, Guest QR, Recorder hygiene, and 3 services.">
+  <meta property="og:url" content="https://mixasikm.github.io/ha-aruba-instant/en/entities/">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="de_DE">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:locale:alternate" content="nl_NL">
+  <meta property="og:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/cards-cluster-ap.png">
+  <meta property="og:image:alt" content="Aruba Cluster and Access Point Lovelace cards showing sensor entities in Home Assistant">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Entities, Attributes &amp; Services | Aruba Instant / AOS">
+  <meta name="twitter:description" content="Reference for Aruba Instant / AOS Wi-Fi entities: device_tracker.aruba_* attributes, AP radio/uplink sensors, Guest QR, Recorder hygiene, and 3 services.">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/cards-cluster-ap.png">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Overview", "item": "https://mixasikm.github.io/ha-aruba-instant/en/"}, {"@type": "ListItem", "position": 2, "name": "Entities", "item": "https://mixasikm.github.io/ha-aruba-instant/en/entities/"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Entities, Attributes & Services", "description": "Reference for Aruba Instant / AOS Wi-Fi entities: device_tracker.aruba_* attributes, AP radio/uplink sensors, Guest QR, Recorder hygiene, and 3 services.", "inLanguage": "en", "dateModified": "2026-12-22", "image": "https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/cards-cluster-ap.png", "mainEntityOfPage": "https://mixasikm.github.io/ha-aruba-instant/en/entities/", "author": {"@type": "Person", "name": "MixasikM", "url": "https://github.com/MixasikM"}}</script>
+  <link rel="stylesheet" href="../../assets/style.css?v=9">
+  <script src="../../assets/app.js?v=9" defer></script>
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../../en/">
+        <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png" alt="Aruba Instant / AOS Wi-Fi logo" width="256" height="256">
+        <span>Aruba Instant / AOS Wi-Fi</span>
+      </a>
+      <button type="button" class="menu-btn" id="menu-toggle" aria-expanded="false" aria-controls="header-menu" aria-label="Menu">&#9776;</button>
+      <div class="header-menu" id="header-menu">
+        <nav class="nav-links" aria-label="Main navigation">
+          <a href="../../en/">Overview</a><div class="nav-item"><a href="../../en/setup/">Setup<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../../en/setup/">Integration Setup</a><a href="../../en/migration-from-aruba/">Migrate from Legacy aruba</a></div></div></div><a href="../../en/supported-hardware/">Hardware</a><div class="nav-item"><a href="../../en/aruba-instant/">Aruba Guide<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../../en/aruba-instant/">Modes, Used APs &amp; AOS 10</a><a href="../../en/aruba-instant/first-setup/">First-Time AP Prep</a><a href="../../en/aruba-instant/virtual-controller-vip/">Virtual Controller VIP (Clusters)</a></div></div></div><a href="../../en/entities/" class="active">Entities</a><a href="../../en/dashboards/">Dashboards</a><a href="../../en/faq/">FAQ</a>
+        </nav>
+        <div class="controls">
+          <div class="lang-switch" translate="no" aria-label="Language"><a href="../../de/entities/">DE</a><a href="../../en/entities/" class="active">EN</a><a href="../../fr/entities/">FR</a><a href="../../nl/entities/">NL</a></div>
+          <button type="button" class="theme-btn" id="theme-toggle"
+            data-light-label="Light"
+            data-dark-label="Dark"
+            aria-label="Toggle Light/Dark theme">Dark</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  
+  <main class="container">
+    <nav class="crumb" aria-label="Breadcrumb"><a href="../../en/">Overview</a><span class="crumb-sep">/</span><span>Entities</span></nav>
+<section class="hero hero-compact"><span class="eyebrow">Technical Reference</span><h1>Entities, Attributes &amp; Services</h1><p class="lead">Every entity starts with <code>aruba_*</code> to prevent ID collisions. Devices split cleanly into infrastructure (<code>Cluster &amp; Access Points</code>, or site hub for standalone / Multi-AP) and <code>Wi-Fi Clients</code>.</p><nav class="toc-pills" aria-label="On this page"><a href="#overview">Overview</a><a href="#details">Details</a><a href="#services">Services</a><a href="#service-examples">YAML Examples</a></nav></section>
+<div class="callout"><strong>Built for Recorder hygiene and safe automation</strong>Fast-changing <code>signal</code> and <code>speed_mbps</code> attributes stay live in the UI without writing every poll to Recorder. Write controls remain disabled until you opt in via <a href="../../en/setup/#configure-options">Setup -&gt; Live Configure Options</a>.</div>
+<h2 id="overview">Entity &amp; Service Overview</h2><div class="table-wrap"><table><thead><tr><th>Category</th><th>Entity / Service Pattern</th><th>What It Provides</th></tr></thead><tbody><tr><td>Wi-Fi Presence</td><td><code>device_tracker.aruba_&lt;client&gt;</code></td><td><code>home</code> / <code>not_home</code> with <code>consider_home</code> hysteresis, away restore on restart, and live roaming attributes.</td></tr><tr><td>Site / Cluster &amp; AP Telemetry</td><td><code>sensor.aruba_*</code>, <code>binary_sensor.aruba_*</code>, <code>update.aruba_*_firmware</code></td><td>Clients, throughput, CPU/RAM, 2.4/5/6 GHz RF, Ethernet uplink (<code>100 Mbit/s</code> Repairs alerts), and firmware updates (InstantOS &amp; Multi-AP/AOS 10).</td></tr><tr><td>Guest QR &amp; Opt-In Controls</td><td><code>image.aruba_*_qr_code</code>, <code>switch.aruba_*</code>, <code>button.aruba_*</code></td><td>Dynamic Guest Wi-Fi QR PNG (<code>unavailable</code> when disabled), plus opt-in SSID toggle, Guest password rotation, and AP reboot buttons.</td></tr><tr><td>Integration Services</td><td><code>purge_stale_clients</code>, <code>set_ssid_password</code>, <code>upgrade_firmware</code></td><td>Dry-run stale tracker cleanup, custom/random Guest WPA passphrase update, and self-hosted InstantOS firmware upgrade trigger.</td></tr></tbody></table></div>
+<h2 id="details">Detailed Breakdown</h2><div class="grid-2"><article class="card"><h3>Presence &amp; Roaming Attributes</h3><p>Each <code>device_tracker.aruba_&lt;client&gt;</code> exposes <code>essid</code>, <code>access_point</code>, <code>band</code> (<code>2.4 GHz</code> / <code>5 GHz</code> / <code>6 GHz</code> / <code>Wired</code>), <code>channel</code>, <code>phy_type</code>, <code>signal</code> (SNR dB), <code>speed_mbps</code>, <code>os</code>, <code>role</code>, and <code>ipv6</code>. Optional <code>sensor.aruba_&lt;client&gt;_access_point</code> and <code>_ssid</code> sensors can be toggled in <a href="../../en/setup/#configure-options">Setup</a>.</p></article><article class="card"><h3>Site / Cluster Hub &amp; AP Diagnostics</h3><p>Hub entities (<code>total_clients</code>, <code>throughput_in/out</code>, <code>firmware</code>, per-SSID counts) work for a single AP, Instant cluster, or AOS 10 Multi-AP site. <code>master_ap</code>, <code>update.aruba_&lt;cluster&gt;_firmware</code>, and <code>conductor</code> apply to Instant clusters. Per-AP entities expose <code>online</code>, <code>ip_address</code>, <code>cpu_utilization</code>, <code>memory_free</code>, <code>uplink_speed</code>, <code>rx/tx_total</code>, 2.4/5/6 GHz RF, <code>interfering_aps</code>, and <code>uptime</code>.</p></article><article class="card"><h3>Guest Wi-Fi QR &amp; Opt-In Write Controls</h3><p><code>image.aruba_&lt;site_or_cluster&gt;_ssid_&lt;guest&gt;_qr_code</code> updates immediately on password rotation and reports <code>unavailable</code> while disabled. Enabling AP &amp; SSID write controls unlocks <code>switch.aruba_*_enabled</code>, <code>button.aruba_*_regenerate_password</code>, and <code>button.aruba_&lt;ap&gt;_reboot</code>.</p></article><article class="card"><h3>Recorder Hygiene &amp; Entity Naming</h3><p>Volatile <code>signal</code>, <code>speed_mbps</code>, <code>throughput_bps</code>, <code>frames_fps</code>, and uplink <code>rx_crc_errors</code> stay live in the UI without inflating database history. All entities keep the <code>aruba_*</code> prefix to avoid colliding with MikroTik, FRITZ!Box, or mobile app trackers.</p></article></div>
+<h2 id="services">Integration Services &amp; Parameters</h2><div class="table-wrap"><table><thead><tr><th>Service</th><th>Parameters (Required / Optional &amp; Default)</th><th>Notes</th></tr></thead><tbody><tr><td><code>aruba_instant.purge_stale_clients</code></td><td><code>config_entry_id</code> (opt), <code>stale_days</code> (opt, <code>30</code>), <code>ssid</code> (opt), <code>skip_person_bound</code> (opt, <code>true</code>), <code>dry_run</code> (opt, <code>true</code>)</td><td>Inspects or removes stale <code>device_tracker.aruba_*</code> entries using persistent <code>last_seen</code>. Protects trackers bound to <code>person.*</code>.</td></tr><tr><td><code>aruba_instant.set_ssid_password</code></td><td><code>ssid</code> (req), <code>password</code> (opt, random <code>xxxx-xxxx-xxxx</code> if omitted), <code>config_entry_id</code> (opt), <code>allow_non_guest</code> (opt, <code>false</code>)</td><td>Requires AP &amp; SSID write controls enabled. Sets an 8-63 char WPA passphrase and refreshes the Guest QR immediately.</td></tr><tr><td><code>aruba_instant.upgrade_firmware</code></td><td><code>image_url</code> (req, HTTP/HTTPS URL), <code>config_entry_id</code> (opt), <code>ap_class</code> (opt, e.g. <code>Hercules</code>), <code>auto_reboot</code> (opt, <code>true</code>)</td><td>Requires AP &amp; SSID write controls enabled. Triggers an InstantOS upgrade from a self-hosted firmware URL.</td></tr></tbody></table></div>
+<section class="card" id="service-examples" style="margin-top:16px;"><h3>Service Call Examples (YAML)</h3><pre class="code-block"><code># Dry-run cleanup of trackers unseen for 30+ days
+action: aruba_instant.purge_stale_clients
+data:
+  stale_days: 30
+  skip_person_bound: true
+  dry_run: true
+
+# Rotate Guest Wi-Fi password to a random passphrase
+action: aruba_instant.set_ssid_password
+data:
+  ssid: &quot;Guest WiFi&quot;
+
+# Trigger InstantOS upgrade from local HTTP server
+action: aruba_instant.upgrade_firmware
+data:
+  image_url: &quot;http://192.0.2.10/ArubaInstant_Hercules_8.10.0.24_97188&quot;
+  auto_reboot: true</code></pre></section>
+<h2 id="related">Related Pages</h2><div class="grid-2"><a class="card" href="../../en/setup/"><h3>Live Configure Options</h3><p>View all 8 setup &amp; options toggles (SSID filters, SNR, consider_home, write controls).</p></a><a class="card" href="../../en/dashboards/"><h3>4 Built-in Lovelace Cards</h3><p>See how these entities power the visual Cluster, AP, Guest QR, and Control cards.</p></a></div>
+<section class="card discuss-box"><h3>Feedback &amp; Discussion</h3><p>Have questions, a tested AP model to share, or an idea for the integration? Join the thread on the Home Assistant Community forum or open an issue on GitHub.</p><div class="cta-row" style="margin-bottom:0;"><a class="btn btn-primary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=MixasikM&amp;repository=ha-aruba-instant&amp;category=integration" target="_blank" rel="noopener">Add to Home Assistant</a><a class="btn btn-secondary" href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">Join HA Community Thread</a><a class="btn btn-secondary" href="https://github.com/MixasikM/ha-aruba-instant/issues" target="_blank" rel="noopener">GitHub Issues</a></div></section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Open-source Apache-2.0 integration by MixasikM. Not affiliated with Hewlett Packard Enterprise.</span>
+      <span><a href="https://github.com/MixasikM/ha-aruba-instant" target="_blank" rel="noopener">GitHub</a> · <a href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">HA Community</a> · <a href="https://github.com/MixasikM/ha-aruba-instant/releases/tag/v1.0.0" target="_blank" rel="noopener">v1.0.0</a></span>
+    </div>
+  </footer>
+</body>
+</html>

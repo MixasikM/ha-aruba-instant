@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aruba Virtual Controller VIP, Ports &amp; Failover</title>
+  <meta name="description" content="Optional Aruba Instant cluster VIP: Web UI path, pros and cons, TCP 4343/22 firewall rules, and Master or Multi-AP failover in Home Assistant.">
+  <link rel="canonical" href="https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/virtual-controller-vip/">
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png">
+  <link rel="alternate" hreflang="de" href="https://mixasikm.github.io/ha-aruba-instant/de/aruba-instant/virtual-controller-vip/">  <link rel="alternate" hreflang="en" href="https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/virtual-controller-vip/">  <link rel="alternate" hreflang="fr" href="https://mixasikm.github.io/ha-aruba-instant/fr/aruba-instant/virtual-controller-vip/">  <link rel="alternate" hreflang="nl" href="https://mixasikm.github.io/ha-aruba-instant/nl/aruba-instant/virtual-controller-vip/">  <link rel="alternate" hreflang="x-default" href="https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/virtual-controller-vip/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Aruba Instant / AOS Wi-Fi">
+  <meta property="og:title" content="Aruba Virtual Controller VIP, Ports &amp; Failover">
+  <meta property="og:description" content="Optional Aruba Instant cluster VIP: Web UI path, pros and cons, TCP 4343/22 firewall rules, and Master or Multi-AP failover in Home Assistant.">
+  <meta property="og:url" content="https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/virtual-controller-vip/">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="de_DE">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:locale:alternate" content="nl_NL">
+  <meta property="og:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/setup-consent-multi-ap.png">
+  <meta property="og:image:alt" content="Aruba Virtual Controller VIP, firewall ports, and failover diagram">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Aruba Virtual Controller VIP, Ports &amp; Failover">
+  <meta name="twitter:description" content="Optional Aruba Instant cluster VIP: Web UI path, pros and cons, TCP 4343/22 firewall rules, and Master or Multi-AP failover in Home Assistant.">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/setup-consent-multi-ap.png">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Overview", "item": "https://mixasikm.github.io/ha-aruba-instant/en/"}, {"@type": "ListItem", "position": 2, "name": "Aruba Guide", "item": "https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/"}, {"@type": "ListItem", "position": 3, "name": "Virtual Controller VIP", "item": "https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/virtual-controller-vip/"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Virtual Controller IP (VIP), Ports & Failover", "description": "Optional Aruba Instant cluster VIP: Web UI path, pros and cons, TCP 4343/22 firewall rules, and Master or Multi-AP failover in Home Assistant.", "inLanguage": "en", "dateModified": "2026-12-22", "image": "https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/setup-consent-multi-ap.png", "mainEntityOfPage": "https://mixasikm.github.io/ha-aruba-instant/en/aruba-instant/virtual-controller-vip/", "author": {"@type": "Person", "name": "MixasikM", "url": "https://github.com/MixasikM"}}</script>
+  <link rel="stylesheet" href="../../../assets/style.css?v=9">
+  <script src="../../../assets/app.js?v=9" defer></script>
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../../../en/">
+        <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png" alt="Aruba Instant / AOS Wi-Fi logo" width="256" height="256">
+        <span>Aruba Instant / AOS Wi-Fi</span>
+      </a>
+      <button type="button" class="menu-btn" id="menu-toggle" aria-expanded="false" aria-controls="header-menu" aria-label="Menu">&#9776;</button>
+      <div class="header-menu" id="header-menu">
+        <nav class="nav-links" aria-label="Main navigation">
+          <a href="../../../en/">Overview</a><div class="nav-item"><a href="../../../en/setup/">Setup<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../../../en/setup/">Integration Setup</a><a href="../../../en/migration-from-aruba/">Migrate from Legacy aruba</a></div></div></div><a href="../../../en/supported-hardware/">Hardware</a><div class="nav-item"><a href="../../../en/aruba-instant/" class="active">Aruba Guide<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../../../en/aruba-instant/">Modes, Used APs &amp; AOS 10</a><a href="../../../en/aruba-instant/first-setup/">First-Time AP Prep</a><a href="../../../en/aruba-instant/virtual-controller-vip/" class="active">Virtual Controller VIP (Clusters)</a></div></div></div><a href="../../../en/entities/">Entities</a><a href="../../../en/dashboards/">Dashboards</a><a href="../../../en/faq/">FAQ</a>
+        </nav>
+        <div class="controls">
+          <div class="lang-switch" translate="no" aria-label="Language"><a href="../../../de/aruba-instant/virtual-controller-vip/">DE</a><a href="../../../en/aruba-instant/virtual-controller-vip/" class="active">EN</a><a href="../../../fr/aruba-instant/virtual-controller-vip/">FR</a><a href="../../../nl/aruba-instant/virtual-controller-vip/">NL</a></div>
+          <button type="button" class="theme-btn" id="theme-toggle"
+            data-light-label="Light"
+            data-dark-label="Dark"
+            aria-label="Toggle Light/Dark theme">Dark</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  
+  <main class="container">
+    <nav class="crumb" aria-label="Breadcrumb"><a href="../../../en/">Overview</a><span class="crumb-sep">/</span><a href="../../../en/aruba-instant/">Aruba Guide</a><span class="crumb-sep">/</span><span>Virtual Controller VIP</span></nav>
+<section class="hero hero-compact"><span class="eyebrow">Aruba Guide · Networking &amp; Failover</span><h1>Virtual Controller IP (VIP), Ports &amp; Failover</h1><p class="lead">How an optional Virtual Controller IP works on multi-AP Instant clusters, which ports Home Assistant needs across VLANs, and how failover works with or without a VIP.</p><div class="meta-line">v1.0.0 · HA 2026.8+ (tested on 2026.11 &amp; 2026.12)</div></section>
+<div class="callout"><strong>Instant clusters only (skip for 1 standalone AP or AOS 10)</strong>Running a single standalone AP, unclustered standalone APs, or AOS 10? You can skip VIP setup completely and enter your AP IP(s) directly in <a href="../../../en/setup/">Setup</a>.</div>
+<h2 id="what-is-vip">What a Virtual Controller IP (VIP) Actually Is</h2><section class="card"><p>In a multi-AP Instant cluster, one AP acts as Conductor (Master AP). A VIP is a secondary static IP shared by whichever AP currently holds that role:</p><ul class="card-list"><li>Web UI path: <code>Configuration -&gt; System -&gt; General -&gt; Virtual Controller IP</code>.</li><li>IP selection: pick one unused static IP on the same management subnet as your APs, outside your DHCP pool.</li><li>How it moves: when a Master AP reboots, a peer AP takes over and announces the VIP via gratuitous ARP on the management VLAN.</li><li>CLI equivalent:</li></ul><pre class="code-block"><code>virtual-controller-ip 192.0.2.10</code></pre></section>
+<h2 id="pros-cons">VIP Pros vs. Cons</h2><div class="grid-2"><article class="card"><h3>When a VIP Helps</h3><ul class="card-list"><li>One stable IP for the Instant Web UI, SSH admin access, and Home Assistant.</li><li>Simpler firewall / VLAN rules: allow <code>TCP 4343</code> and <code>TCP 22</code> to one shared IP.</li><li>Predictable failover without changing bookmarks or polling config.</li></ul></article><article class="card"><h3>When You Can Skip It</h3><ul class="card-list"><li>Single standalone AP or small 1-2 AP home setups where an extra static IP is unnecessary.</li><li>Networks where VLAN ACLs complicate floating ARP addresses across subnets.</li><li>AOS 10 or unclustered standalone APs: no Virtual Controller exists; use Multi-AP mode instead.</li></ul></article></div>
+<h2 id="ports-firewall">Firewall Rules &amp; Ports (Home Assistant -&gt; Aruba)</h2><div class="table-wrap"><table><thead><tr><th>Port / Protocol</th><th>Used For</th><th>Direction &amp; ACL Notes</th></tr></thead><tbody><tr><td><code>TCP 4343</code> (HTTPS)</td><td>InstantOS / AOS 10 REST API (<code>/rest/*</code>)</td><td>Home Assistant -&gt; VIP or AP IP(s). See <a href="../../../en/supported-hardware/#transport-modes">Supported Hardware</a> for speed &amp; session limits.</td></tr><tr><td><code>TCP 22</code> (SSH)</td><td>Read-Only SSH, fallback, AOS 6.x, AOS 10</td><td>Home Assistant -&gt; VIP or AP IP(s). Strictly read-only polling.</td></tr><tr><td>ICMP / Same-VLAN ARP</td><td>VIP failover (Instant clusters only)</td><td>Standard L2 management VLAN; not needed for standalone APs or AOS 10. If ACLs block the VIP, HA falls back to the active Master AP IP.</td></tr></tbody></table></div>
+<h2 id="failover">Failover Behavior Across All Topologies</h2><section class="card"><p>Polling keeps working regardless of whether you use a VIP, a cluster, or independent APs:</p><ul class="card-list"><li>Instant cluster without VIP: enter any cluster AP IP. Home Assistant discovers the active Master and peers and follows Master changes automatically.</li><li>Instant cluster with reachable VIP: Home Assistant polls the VIP directly for fast failover.</li><li>Instant cluster with blocked cross-VLAN VIP: polling continues through the active Master AP IP while re-checking the VIP in the background, posting a self-clearing Repairs notice.</li><li>Standalone / AOS 10 Multi-AP pool: each AP is polled in parallel; if one AP reboots, all remaining APs continue reporting normally.</li></ul></section>
+<h2 id="related">Related Guides</h2><div class="grid-2"><a class="card" href="../../../en/supported-hardware/"><h3>Transport &amp; Firmware Matrix</h3><p>Compare REST vs SSH speed, 5-8 session limits, OpenSSL TLS, and SHA-1 KEX.</p></a><a class="card" href="../../../en/setup/"><h3>Integration Setup</h3><p>Add your AP IP(s) or VIP and configure SSID filters in Home Assistant.</p></a></div>
+<section class="card discuss-box"><h3>Feedback &amp; Discussion</h3><p>Have questions, a tested AP model to share, or an idea for the integration? Join the thread on the Home Assistant Community forum or open an issue on GitHub.</p><div class="cta-row" style="margin-bottom:0;"><a class="btn btn-primary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=MixasikM&amp;repository=ha-aruba-instant&amp;category=integration" target="_blank" rel="noopener">Add to Home Assistant</a><a class="btn btn-secondary" href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">Join HA Community Thread</a><a class="btn btn-secondary" href="https://github.com/MixasikM/ha-aruba-instant/issues" target="_blank" rel="noopener">GitHub Issues</a></div></section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Open-source Apache-2.0 integration by MixasikM. Not affiliated with Hewlett Packard Enterprise.</span>
+      <span><a href="https://github.com/MixasikM/ha-aruba-instant" target="_blank" rel="noopener">GitHub</a> · <a href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">HA Community</a> · <a href="https://github.com/MixasikM/ha-aruba-instant/releases/tag/v1.0.0" target="_blank" rel="noopener">v1.0.0</a></span>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aruba Instant &amp; AOS 10 pour Home Assistant | Local</title>
+  <meta name="description" content="Intégration locale (HACS &amp; Marketplace) pour bornes autonomes Aruba Instant, clusters et AOS 10 : présence Wi-Fi, télémétrie RF, 4 cartes.">
+  <link rel="canonical" href="https://mixasikm.github.io/ha-aruba-instant/fr/">
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png">
+  <link rel="alternate" hreflang="de" href="https://mixasikm.github.io/ha-aruba-instant/de/">  <link rel="alternate" hreflang="en" href="https://mixasikm.github.io/ha-aruba-instant/en/">  <link rel="alternate" hreflang="fr" href="https://mixasikm.github.io/ha-aruba-instant/fr/">  <link rel="alternate" hreflang="nl" href="https://mixasikm.github.io/ha-aruba-instant/nl/">  <link rel="alternate" hreflang="x-default" href="https://mixasikm.github.io/ha-aruba-instant/en/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Aruba Instant / AOS Wi-Fi">
+  <meta property="og:title" content="Aruba Instant &amp; AOS 10 pour Home Assistant | Local">
+  <meta property="og:description" content="Intégration locale (HACS &amp; Marketplace) pour bornes autonomes Aruba Instant, clusters et AOS 10 : présence Wi-Fi, télémétrie RF, 4 cartes.">
+  <meta property="og:url" content="https://mixasikm.github.io/ha-aruba-instant/fr/">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="de_DE">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:locale:alternate" content="nl_NL">
+  <meta property="og:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/dashboard-light.png">
+  <meta property="og:image:alt" content="Tableau de bord Aruba Instant et AOS 10 dans Home Assistant mode clair">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Aruba Instant &amp; AOS 10 pour Home Assistant | Local">
+  <meta name="twitter:description" content="Intégration locale (HACS &amp; Marketplace) pour bornes autonomes Aruba Instant, clusters et AOS 10 : présence Wi-Fi, télémétrie RF, 4 cartes.">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/dashboard-light.png">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Aruba Instant / AOS Wi-Fi", "applicationCategory": "NetworkingApplication", "operatingSystem": "Home Assistant 2026.8+", "softwareVersion": "1.0.0", "isAccessibleForFree": true, "license": "https://opensource.org/licenses/Apache-2.0", "url": "https://mixasikm.github.io/ha-aruba-instant/fr/", "codeRepository": "https://github.com/MixasikM/ha-aruba-instant", "downloadUrl": "https://github.com/MixasikM/ha-aruba-instant/releases/tag/v1.0.0", "image": "https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/dashboard-light.png", "author": {"@type": "Person", "name": "MixasikM", "url": "https://github.com/MixasikM"}, "inLanguage": ["de", "en", "es", "fr", "it", "nl", "pl", "ru"], "description": "Intégration locale (HACS & Marketplace) pour bornes autonomes Aruba Instant, clusters et AOS 10 : présence Wi-Fi, télémétrie RF, 4 cartes.", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
+  <link rel="stylesheet" href="../assets/style.css?v=9">
+  <script src="../assets/app.js?v=9" defer></script>
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../fr/">
+        <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png" alt="Aruba Instant / AOS Wi-Fi logo" width="256" height="256">
+        <span>Aruba Instant / AOS Wi-Fi</span>
+      </a>
+      <button type="button" class="menu-btn" id="menu-toggle" aria-expanded="false" aria-controls="header-menu" aria-label="Menu">&#9776;</button>
+      <div class="header-menu" id="header-menu">
+        <nav class="nav-links" aria-label="Main navigation">
+          <a href="../fr/" class="active">Accueil</a><div class="nav-item"><a href="../fr/setup/">Installation<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../fr/setup/">Configurer l&#x27;intégration</a><a href="../fr/migration-from-aruba/">Migrer depuis aruba YAML</a></div></div></div><a href="../fr/supported-hardware/">Matériel</a><div class="nav-item"><a href="../fr/aruba-instant/">Guide Aruba<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../fr/aruba-instant/">Modes, Occasion &amp; AOS 10</a><a href="../fr/aruba-instant/first-setup/">Préparer la borne</a><a href="../fr/aruba-instant/virtual-controller-vip/">VIP Virtual Controller (Clusters)</a></div></div></div><a href="../fr/entities/">Entités</a><a href="../fr/dashboards/">Cartes</a><a href="../fr/faq/">FAQ</a>
+        </nav>
+        <div class="controls">
+          <div class="lang-switch" translate="no" aria-label="Language"><a href="../de/">DE</a><a href="../en/">EN</a><a href="../fr/" class="active">FR</a><a href="../nl/">NL</a></div>
+          <button type="button" class="theme-btn" id="theme-toggle"
+            data-light-label="Clair"
+            data-dark-label="Sombre"
+            aria-label="Basculer le thème clair/sombre">Sombre</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  
+  <main class="container">
+    <section class="hero"><span class="eyebrow">100 % Local · Sans cloud Aruba Central · Apache-2.0</span><h1>Points d&#x27;accès Wi-Fi HPE Aruba Instant &amp; AOS 10 pour Home Assistant</h1><p class="lead">Une intégration locale via l&#x27;interface Home Assistant remplaçant l&#x27;ancienne intégration <code>aruba</code> (legacy). Compatible borne autonome unique, clusters Instant ou plusieurs bornes autonomes et AOS 10 en HTTPS REST ou SSH, avec télémétrie RF, QR code Wi-Fi invité, 4 cartes Lovelace et 8 langues.</p><div class="cta-row"><a class="btn btn-primary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=MixasikM&amp;repository=ha-aruba-instant&amp;category=integration" target="_blank" rel="noopener">Ajouter à Home Assistant</a><a class="btn btn-secondary" href="https://github.com/MixasikM/ha-aruba-instant" target="_blank" rel="noopener">Voir sur GitHub</a><a class="btn btn-secondary" href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">Forum HA</a></div><div class="badge-line">v1.0.0 · HA 2026.8+ (testé sur 2026.11 &amp; 2026.12)</div></section>
+<div class="callout"><strong>Pour Aruba Instant (IAP) &amp; AOS 10, pas Instant On</strong>Prend en charge les bornes Aruba Instant et AOS 10 (<code>IAP-205</code>, <code>AP-305</code>, <code>IAP-325</code>, <code>AP-505</code>, <code>AP-515</code>, <code>AP-635</code>, <code>AP-735</code>). La gamme cloud HPE Aruba Instant On n&#x27;a aucune API locale et n&#x27;est pas prise en charge.</div>
+<h2 id="features">Fonctionnalités incluses</h2><div class="grid-2"><article class="card"><h3>Détection de présence Wi-Fi locale (device_tracker)</h3><p>Suit téléphones et PC via HTTPS REST (<code>:4343</code>) ou SSH (<code>:22</code>) avec secours Auto. Exclut les SSID IoT dès l&#x27;installation, gère <code>consider_home</code> et restaure <code>not_home</code> au démarrage.</p></article><article class="card"><h3>Télémétrie AP &amp; site (lecture seule par défaut)</h3><p>Expose débit total, CPU/RAM, radio 2,4/5/6 GHz, mises à jour firmware, suivi du lien Ethernet (alerte Repairs <code>100 Mbit/s</code>) et bascule Master sur les clusters Instant.</p></article><article class="card"><h3>4 cartes Lovelace intégrées</h3><p>Ajoutées automatiquement dans <code>+ Ajouter une carte</code> avec éditeurs visuels : Vue site/cluster, Point d&#x27;accès en lecture seule, QR invité (kiosque) et Contrôle Wi-Fi invité.</p></article><article class="card"><h3>Entités propres &amp; 8 langues</h3><p>Sépare l&#x27;infrastructure des Clients Wi-Fi, utilise le préfixe <code>aruba_*</code> contre les conflits, préserve la base Recorder et inclut le français complet.</p></article></div>
+<h2 id="dashboard-preview">Aperçu du tableau de bord (Clair &amp; Sombre)</h2><figure><div class="preview-head"><span>Cartes intégrées Site/Cluster, Point d&#x27;accès, QR invité et Contrôle Wi-Fi invité dans Home Assistant.</span><div class="pill-group"><button type="button" class="pill-btn active" id="preview-light-btn">Aperçu clair</button><button type="button" class="pill-btn" id="preview-dark-btn">Aperçu sombre</button></div></div><img id="dashboard-preview-img" src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/dashboard-light.png" data-light-src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/dashboard-light.png" data-dark-src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/dashboard-dark.png" width="2840" height="1080" alt="Cartes intégrées Site/Cluster, Point d&#x27;accès, QR invité et Contrôle Wi-Fi invité dans Home Assistant." loading="lazy"></figure>
+<h2 id="comparison">Comparaison avec l&#x27;ancienne intégration intégrée aruba</h2><div class="table-wrap"><table><thead><tr><th>Fonction</th><th>Ancienne intégration aruba</th><th>Aruba Instant / AOS Wi-Fi</th></tr></thead><tbody><tr><td>Configuration</td><td>YAML uniquement (<code>configuration.yaml</code>)</td><td>Interface UI complète, Options et Reconfiguration Multi-AP</td></tr><tr><td>Transport</td><td>Scraping SSH <code>pexpect</code> bloquant (<code>show clients</code>)</td><td>HTTPS REST (<code>:4343</code>) + SSH async (<code>:22</code>) ; activation guidée de <code>allow-rest-api</code> au setup</td></tr><tr><td>Topologies &amp; Firmware</td><td>Hôte unique (VIP cluster ou borne seule ; pas de Multi-AP / AOS 10)</td><td>Borne autonome, cluster Instant, Multi-AP autonome &amp; AOS 10</td></tr><tr><td>Hygiène IoT &amp; Entités</td><td>Suit tout ; collisions d&#x27;ID</td><td>Filtres SSID/SNR/IP, IDs <code>aruba_*</code>, <code>not_home</code>, purge sûre (<code>person.*</code>)</td></tr><tr><td>Télémétrie &amp; Résilience</td><td>Aucune</td><td>Radio RF, CPU/RAM, lien Ethernet, identifiants par AP, bascule Master</td></tr><tr><td>Cartes &amp; Langues</td><td>Aucune</td><td>4 cartes Lovelace intégrées, QR invité PNG, 8 langues dont français</td></tr></tbody></table></div>
+<h2 id="next-steps">Explorer la documentation</h2><div class="grid-2"><a class="card" href="../fr/setup/"><h3>Configurer l&#x27;intégration</h3><p>Marketplace/HACS, borne autonome vs cluster vs Multi-AP et options.</p></a><a class="card" href="../fr/supported-hardware/"><h3>Matériel compatible</h3><p>Matrice séries 200-700, limites firmware et comparaison REST vs SSH.</p></a><a class="card" href="../fr/aruba-instant/"><h3>Guide Aruba</h3><p>Instant vs Campus vs AOS 10, bornes d&#x27;occasion, autonome vs cluster &amp; cloud lock.</p></a><a class="card" href="../fr/entities/"><h3>Entités &amp; Services</h3><p>Référence des trackers <code>aruba_*</code>, capteurs AP et paramètres des services.</p></a><a class="card" href="../fr/dashboards/"><h3>Cartes Lovelace</h3><p>Les 4 cartes intégrées, le mode kiosque QR et la galerie.</p></a><a class="card" href="../fr/faq/"><h3>FAQ</h3><p>Réponses sur bornes autonomes, MAC privées, HTTP 503 et Recorder.</p></a></div>
+<section class="card discuss-box"><h3>Retours &amp; Discussion</h3><p>Des questions, un modèle de borne testé ou un retour sur l&#x27;intégration ? Rejoignez le fil sur le forum Home Assistant Community ou ouvrez un ticket sur GitHub.</p><div class="cta-row" style="margin-bottom:0;"><a class="btn btn-primary" href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">Rejoindre le fil du forum HA</a><a class="btn btn-secondary" href="https://github.com/MixasikM/ha-aruba-instant/issues" target="_blank" rel="noopener">Tickets GitHub</a></div></section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Intégration open source (Apache-2.0) par MixasikM. Non affiliée à Hewlett Packard Enterprise.</span>
+      <span><a href="https://github.com/MixasikM/ha-aruba-instant" target="_blank" rel="noopener">GitHub</a> · <a href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">Forum HA</a> · <a href="https://github.com/MixasikM/ha-aruba-instant/releases/tag/v1.0.0" target="_blank" rel="noopener">v1.0.0</a></span>
+    </div>
+  </footer>
+</body>
+</html>

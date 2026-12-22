@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alte platform: aruba &amp; known_devices.yaml ablösen</title>
+  <meta name="description" content="Wechsel von der veralteten aruba YAML-Integration (known_devices.yaml, Entfernung in HA 2027.5) auf Aruba Instant / AOS Wi-Fi inkl. person.*-Links.">
+  <link rel="canonical" href="https://mixasikm.github.io/ha-aruba-instant/de/migration-from-aruba/">
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png">
+  <link rel="alternate" hreflang="de" href="https://mixasikm.github.io/ha-aruba-instant/de/migration-from-aruba/">  <link rel="alternate" hreflang="en" href="https://mixasikm.github.io/ha-aruba-instant/en/migration-from-aruba/">  <link rel="alternate" hreflang="fr" href="https://mixasikm.github.io/ha-aruba-instant/fr/migration-from-aruba/">  <link rel="alternate" hreflang="nl" href="https://mixasikm.github.io/ha-aruba-instant/nl/migration-from-aruba/">  <link rel="alternate" hreflang="x-default" href="https://mixasikm.github.io/ha-aruba-instant/en/migration-from-aruba/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Aruba Instant / AOS Wi-Fi">
+  <meta property="og:title" content="Alte platform: aruba &amp; known_devices.yaml ablösen">
+  <meta property="og:description" content="Wechsel von der veralteten aruba YAML-Integration (known_devices.yaml, Entfernung in HA 2027.5) auf Aruba Instant / AOS Wi-Fi inkl. person.*-Links.">
+  <meta property="og:url" content="https://mixasikm.github.io/ha-aruba-instant/de/migration-from-aruba/">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:locale:alternate" content="nl_NL">
+  <meta property="og:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/integration-subentries.png">
+  <meta property="og:image:alt" content="Home Assistant Geräte &amp; Dienste mit getrennten Gruppen Cluster &amp; Access Points und Wi-Fi Clients">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Alte platform: aruba &amp; known_devices.yaml ablösen">
+  <meta name="twitter:description" content="Wechsel von der veralteten aruba YAML-Integration (known_devices.yaml, Entfernung in HA 2027.5) auf Aruba Instant / AOS Wi-Fi inkl. person.*-Links.">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/integration-subentries.png">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Übersicht", "item": "https://mixasikm.github.io/ha-aruba-instant/de/"}, {"@type": "ListItem", "position": 2, "name": "Einrichtung", "item": "https://mixasikm.github.io/ha-aruba-instant/de/setup/"}, {"@type": "ListItem", "position": 3, "name": "Umstieg von aruba YAML", "item": "https://mixasikm.github.io/ha-aruba-instant/de/migration-from-aruba/"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "HowTo", "name": "Umstieg von der veralteten Core-Integration aruba", "description": "Wechsel von der veralteten aruba YAML-Integration (known_devices.yaml, Entfernung in HA 2027.5) auf Aruba Instant / AOS Wi-Fi inkl. person.*-Links.", "step": [{"@type": "HowToStep", "name": "1. Aruba Instant / AOS Wi-Fi parallel einrichten", "text": "Folge der Einrichtungs-Anleitung (Marketplace/HACS) und trage deine AP-IP(s) oder Virtual-Controller-IP ein (bzw. Mehrere Standalone- / AOS-10-APs). So kannst du neue device_tracker.aruba_*-Entities prüfen, bevor das YAML wegfällt."}, {"@type": "HowToStep", "name": "2. person.* auf device_tracker.aruba_* umstellen", "text": "Öffne Einstellungen -> Personen und ersetze alte MAC-Tracker aus known_devices.yaml (z. B. device_tracker.aa_bb_cc_11_22_33) durch die neuen device_tracker.aruba_*-Entitäten."}, {"@type": "HowToStep", "name": "3. platform: aruba aus configuration.yaml entfernen", "text": "Sobald deine Automationen sauber laufen, lösche den alten Block unten sowie veraltete Aruba-Einträge aus known_devices.yaml und starte Home Assistant neu:"}, {"@type": "HowToStep", "name": "4. SSID-Filter & Private WLAN-MACs prüfen", "text": "Schließe IoT-Netze unter Einrichtung -> Live-Optionen aus und deaktiviere zufällige MACs auf deinen Heim-SSIDs, damit jedes Handy genau einen Tracker erzeugt."}]}</script>
+  <link rel="stylesheet" href="../../assets/style.css?v=9">
+  <script src="../../assets/app.js?v=9" defer></script>
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../../de/">
+        <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png" alt="Aruba Instant / AOS Wi-Fi logo" width="256" height="256">
+        <span>Aruba Instant / AOS Wi-Fi</span>
+      </a>
+      <button type="button" class="menu-btn" id="menu-toggle" aria-expanded="false" aria-controls="header-menu" aria-label="Menu">&#9776;</button>
+      <div class="header-menu" id="header-menu">
+        <nav class="nav-links" aria-label="Main navigation">
+          <a href="../../de/">Übersicht</a><div class="nav-item"><a href="../../de/setup/" class="active">Einrichtung<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../../de/setup/">Integration einrichten</a><a href="../../de/migration-from-aruba/" class="active">Umstieg von aruba YAML</a></div></div></div><a href="../../de/supported-hardware/">Hardware</a><div class="nav-item"><a href="../../de/aruba-instant/">Aruba-Guide<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../../de/aruba-instant/">Modi, Gebraucht-APs &amp; AOS 10</a><a href="../../de/aruba-instant/first-setup/">AP-Vorbereitung</a><a href="../../de/aruba-instant/virtual-controller-vip/">Virtual Controller VIP (Cluster)</a></div></div></div><a href="../../de/entities/">Entitäten</a><a href="../../de/dashboards/">Dashboards</a><a href="../../de/faq/">FAQ</a>
+        </nav>
+        <div class="controls">
+          <div class="lang-switch" translate="no" aria-label="Language"><a href="../../de/migration-from-aruba/" class="active">DE</a><a href="../../en/migration-from-aruba/">EN</a><a href="../../fr/migration-from-aruba/">FR</a><a href="../../nl/migration-from-aruba/">NL</a></div>
+          <button type="button" class="theme-btn" id="theme-toggle"
+            data-light-label="Hell"
+            data-dark-label="Dunkel"
+            aria-label="Helles/Dunkles Design umschalten">Dunkel</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  
+  <main class="container">
+    <nav class="crumb" aria-label="Breadcrumb"><a href="../../de/">Übersicht</a><span class="crumb-sep">/</span><a href="../../de/setup/">Einrichtung</a><span class="crumb-sep">/</span><span>Umstieg von aruba YAML</span></nav>
+<section class="hero hero-compact"><span class="eyebrow">Migrations-Guide · HA Core 2027.5 Deprecation</span><h1>Umstieg von der veralteten Core-Integration aruba</h1><p class="lead">Die eingebaute Core-Integration <code>aruba</code> ist ein ungepflegter Legacy-YAML-Tracker (<code>pexpect</code>-SSH / <code>known_devices.yaml</code>) ohne UI-Setup und ohne AP-Sensoren. Legacy-YAML-Device-Tracker sind veraltet und werden in Home Assistant Core <code>2027.5</code> entfernt.</p><div class="meta-line">v1.0.0 · HA 2026.8+ (getestet auf 2026.11 &amp; 2026.12)</div></section>
+<h2 id="steps">Umstieg in 4 Schritten</h2><div class="steps"><article class="card"><h3>1. Aruba Instant / AOS Wi-Fi parallel einrichten</h3><p>Folge der <a href="../../de/setup/">Einrichtungs-Anleitung</a> (Marketplace/HACS) und trage deine AP-IP(s) oder Virtual-Controller-IP ein (bzw. Mehrere Standalone- / AOS-10-APs). So kannst du neue <code>device_tracker.aruba_*</code>-Entities prüfen, bevor das YAML wegfällt.</p></article><article class="card"><h3>2. person.* auf device_tracker.aruba_* umstellen</h3><p>Öffne Einstellungen -&gt; Personen und ersetze alte MAC-Tracker aus <code>known_devices.yaml</code> (z. B. <code>device_tracker.aa_bb_cc_11_22_33</code>) durch die neuen <code>device_tracker.aruba_*</code>-Entitäten.</p></article><article class="card"><h3>3. platform: aruba aus configuration.yaml entfernen</h3><p>Sobald deine Automationen sauber laufen, lösche den alten Block unten sowie veraltete Aruba-Einträge aus <code>known_devices.yaml</code> und starte Home Assistant neu:</p><pre class="code-block"><code># Diesen alten YAML-Block nach dem Umstieg entfernen
+device_tracker:
+  - platform: aruba
+    host: 192.0.2.10
+    username: admin
+    password: !secret aruba_password</code></pre></article><article class="card"><h3>4. SSID-Filter &amp; Private WLAN-MACs prüfen</h3><p>Schließe IoT-Netze unter <a href="../../de/setup/#configure-options">Einrichtung -&gt; Live-Optionen</a> aus und deaktiviere zufällige MACs auf deinen Heim-SSIDs, damit jedes Handy genau einen Tracker erzeugt.</p></article></div>
+<figure><img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/integration-subentries.png" alt="Home Assistant Geräte &amp; Dienste mit getrennten Gruppen für Cluster &amp; Access Points und WLAN-Clients" width="2320" height="1120" loading="lazy"><figcaption>Saubere Trennung zwischen <code>Cluster &amp; Access Points</code> und getrackten <code>Wi-Fi Clients</code>.</figcaption></figure>
+<h2 id="private-mac">Private / zufällige WLAN-MAC-Adressen richtig einstellen</h2><section class="card"><p>Moderne Smartphones und Laptops vergeben oft pro SSID eine eigene zufällige MAC-Adresse, sodass ein Gerät beim Wechsel zwischen 5 GHz und 2,4 GHz zwei <code>device_tracker.aruba_*</code> erzeugt:</p><ul class="card-list"><li>iOS / iPadOS: Einstellungen -&gt; WLAN -&gt; beim Heimnetz auf <code>(i)</code> -&gt; Private WLAN-Adresse auf <code>Aus</code> (oder <code>Fest</code> bei nur einer Heim-SSID).</li><li>Android: Einstellungen -&gt; WLAN -&gt; Netzwerkeinstellungen -&gt; Datenschutz -&gt; <code>Geräte-MAC verwenden</code>.</li><li>Windows / macOS: Zufällige Hardwareadressen (Windows) bzw. Private WLAN-Adresse (macOS) für das Heimnetz deaktivieren.</li><li>Tipp für Gäste &amp; mehrere SSIDs: Gäste-/IoT-SSIDs im Setup abwählen, bei festen pro-SSID-MACs beide Tracker derselben <code>person.*</code> zuordnen und Reste unter Ausgeschlossene MACs filtern.</li></ul></section>
+<h2 id="notes">Wichtige Hinweise beim Wechsel</h2><ul class="note-list"><li>Keine Namenskonflikte: Das Präfix <code>aruba_*</code> kommt FRITZ!Box, MikroTik oder der Companion App nicht in die Quere.</li><li>Sauberer HA-Neustart: Abwesende Geräte starten als <code>not_home</code> statt <code>unavailable</code>.</li><li>Sichere Bereinigung: <code>aruba_instant.purge_stale_clients</code> schützt alle mit <code>person.*</code> verknüpften Tracker (siehe <a href="../../de/entities/#services">Entitäten &amp; Dienste</a>).</li></ul>
+<h2 id="related">Passende Anleitungen</h2><div class="grid-2"><a class="card" href="../../de/setup/"><h3>Einrichtung &amp; Optionen</h3><p>Marketplace/HACS, REST oder SSH wählen und alle Filter live anpassen.</p></a><a class="card" href="../../de/entities/"><h3>Entitäten &amp; Dienste</h3><p>Roaming-Attribute, Recorder-Schonung und Bereinigungsdienst im Detail.</p></a></div>
+<section class="card discuss-box"><h3>Feedback &amp; Austausch</h3><p>Fragen, ein getestetes AP-Modell oder Feedback zur Integration? Schreib gern im Thread im Home Assistant Community Forum oder erstelle ein Issue auf GitHub.</p><div class="cta-row" style="margin-bottom:0;"><a class="btn btn-primary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=MixasikM&amp;repository=ha-aruba-instant&amp;category=integration" target="_blank" rel="noopener">Zu Home Assistant hinzufügen</a><a class="btn btn-secondary" href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">Zum Thread im HA-Forum</a><a class="btn btn-secondary" href="https://github.com/MixasikM/ha-aruba-instant/issues" target="_blank" rel="noopener">GitHub Issues</a></div></section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Open-Source-Integration (Apache-2.0) von MixasikM. Kein offizielles HPE-Produkt.</span>
+      <span><a href="https://github.com/MixasikM/ha-aruba-instant" target="_blank" rel="noopener">GitHub</a> · <a href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">HA-Forum</a> · <a href="https://github.com/MixasikM/ha-aruba-instant/releases/tag/v1.0.0" target="_blank" rel="noopener">v1.0.0</a></span>
+    </div>
+  </footer>
+</body>
+</html>

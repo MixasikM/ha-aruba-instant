@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bornes Aruba, Firmware &amp; Transport REST vs SSH</title>
+  <meta name="description" content="Matrice Aruba Instant séries 200-700, borne autonome et cluster, limites AOS 6/8/10 et comparaison HTTPS REST vs SSH.">
+  <link rel="canonical" href="https://mixasikm.github.io/ha-aruba-instant/fr/supported-hardware/">
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png">
+  <link rel="alternate" hreflang="de" href="https://mixasikm.github.io/ha-aruba-instant/de/supported-hardware/">  <link rel="alternate" hreflang="en" href="https://mixasikm.github.io/ha-aruba-instant/en/supported-hardware/">  <link rel="alternate" hreflang="fr" href="https://mixasikm.github.io/ha-aruba-instant/fr/supported-hardware/">  <link rel="alternate" hreflang="nl" href="https://mixasikm.github.io/ha-aruba-instant/nl/supported-hardware/">  <link rel="alternate" hreflang="x-default" href="https://mixasikm.github.io/ha-aruba-instant/en/supported-hardware/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Aruba Instant / AOS Wi-Fi">
+  <meta property="og:title" content="Bornes Aruba, Firmware &amp; Transport REST vs SSH">
+  <meta property="og:description" content="Matrice Aruba Instant séries 200-700, borne autonome et cluster, limites AOS 6/8/10 et comparaison HTTPS REST vs SSH.">
+  <meta property="og:url" content="https://mixasikm.github.io/ha-aruba-instant/fr/supported-hardware/">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="de_DE">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:locale:alternate" content="nl_NL">
+  <meta property="og:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/firmware-update-repairs.png">
+  <meta property="og:image:alt" content="Entité de mise à jour firmware et alerte Repairs lien Ethernet dans Home Assistant">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Bornes Aruba, Firmware &amp; Transport REST vs SSH">
+  <meta name="twitter:description" content="Matrice Aruba Instant séries 200-700, borne autonome et cluster, limites AOS 6/8/10 et comparaison HTTPS REST vs SSH.">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/firmware-update-repairs.png">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Accueil", "item": "https://mixasikm.github.io/ha-aruba-instant/fr/"}, {"@type": "ListItem", "position": 2, "name": "Matériel", "item": "https://mixasikm.github.io/ha-aruba-instant/fr/supported-hardware/"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Points d'accès Aruba, firmwares & protocoles compatibles", "description": "Matrice Aruba Instant séries 200-700, borne autonome et cluster, limites AOS 6/8/10 et comparaison HTTPS REST vs SSH.", "inLanguage": "fr", "dateModified": "2026-12-22", "image": "https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/firmware-update-repairs.png", "mainEntityOfPage": "https://mixasikm.github.io/ha-aruba-instant/fr/supported-hardware/", "author": {"@type": "Person", "name": "MixasikM", "url": "https://github.com/MixasikM"}}</script>
+  <link rel="stylesheet" href="../../assets/style.css?v=9">
+  <script src="../../assets/app.js?v=9" defer></script>
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../../fr/">
+        <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/custom_components/aruba_instant/brand/icon.png" alt="Aruba Instant / AOS Wi-Fi logo" width="256" height="256">
+        <span>Aruba Instant / AOS Wi-Fi</span>
+      </a>
+      <button type="button" class="menu-btn" id="menu-toggle" aria-expanded="false" aria-controls="header-menu" aria-label="Menu">&#9776;</button>
+      <div class="header-menu" id="header-menu">
+        <nav class="nav-links" aria-label="Main navigation">
+          <a href="../../fr/">Accueil</a><div class="nav-item"><a href="../../fr/setup/">Installation<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../../fr/setup/">Configurer l&#x27;intégration</a><a href="../../fr/migration-from-aruba/">Migrer depuis aruba YAML</a></div></div></div><a href="../../fr/supported-hardware/" class="active">Matériel</a><div class="nav-item"><a href="../../fr/aruba-instant/">Guide Aruba<span class="nav-caret" aria-hidden="true">&#9662;</span></a><div class="nav-dropdown"><div class="nav-dropdown-panel"><a href="../../fr/aruba-instant/">Modes, Occasion &amp; AOS 10</a><a href="../../fr/aruba-instant/first-setup/">Préparer la borne</a><a href="../../fr/aruba-instant/virtual-controller-vip/">VIP Virtual Controller (Clusters)</a></div></div></div><a href="../../fr/entities/">Entités</a><a href="../../fr/dashboards/">Cartes</a><a href="../../fr/faq/">FAQ</a>
+        </nav>
+        <div class="controls">
+          <div class="lang-switch" translate="no" aria-label="Language"><a href="../../de/supported-hardware/">DE</a><a href="../../en/supported-hardware/">EN</a><a href="../../fr/supported-hardware/" class="active">FR</a><a href="../../nl/supported-hardware/">NL</a></div>
+          <button type="button" class="theme-btn" id="theme-toggle"
+            data-light-label="Clair"
+            data-dark-label="Sombre"
+            aria-label="Basculer le thème clair/sombre">Sombre</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  
+  <main class="container">
+    <nav class="crumb" aria-label="Breadcrumb"><a href="../../fr/">Accueil</a><span class="crumb-sep">/</span><span>Matériel</span></nav>
+<section class="hero hero-compact"><span class="eyebrow">Matériel, Firmware &amp; Transports</span><h1>Points d&#x27;accès Aruba, firmwares &amp; protocoles compatibles</h1><p class="lead">Fonctionne en local sur bornes autonomes, clusters Instant et pools Multi-AP sous InstantOS 6/8 ou AOS 10, sans abonnement Aruba Central.</p><div class="meta-line">v1.0.0 · HA 2026.8+ (testé sur 2026.11 &amp; 2026.12)</div></section>
+<div class="callout warning"><strong>Aruba Instant On n&#x27;est PAS pris en charge</strong>HPE Aruba Instant On (<code>AP11</code>, <code>AP12</code>, <code>AP15</code>, <code>AP22</code>, <code>AP25</code>) est une gamme cloud séparée sans API REST ni SSH locale. Cette intégration cible uniquement Aruba Instant (IAP) et AOS 10.</div>
+<h2 id="firmware-modes">Firmwares &amp; topologies prises en charge</h2><div class="table-wrap"><table><thead><tr><th>Firmware / Mode</th><th>Transport par défaut</th><th>Topologies supportées</th><th>Remarques</th></tr></thead><tbody><tr><td>InstantOS 8.4 - 8.13 (dont 8.10 LSR)</td><td>HTTPS REST (<code>:4343</code>) avec secours SSH (<code>:22</code>)</td><td>Borne autonome, cluster Instant (IP AP ou VIP) ou pool Multi-AP</td><td>Le plus rapide (~100 ms). Multi-AP fonctionne aussi pour des bornes autonomes AOS 8 sans cluster.</td></tr><tr><td>Ancien InstantOS 6.4 - 8.3</td><td>SSH async (<code>:22</code>)</td><td>Borne autonome, cluster Instant ou pool Multi-AP</td><td>Pas d&#x27;API REST en 6.x ; utilise SSH avec repli automatique SHA-1 KEX.</td></tr><tr><td>AOS 10 (10.4 / 10.7 / 10.8+)</td><td>Multi-AP parallèle (SSH lecture seule ou REST)</td><td>Multi-AP AOS 10 (sans Virtual Controller)</td><td>Interroge chaque borne en parallèle avec identifiants par AP si besoin.</td></tr></tbody></table></div>
+<h2 id="transport-modes">Comparaison des modes de transport (REST vs SSH)</h2><div class="table-wrap"><table><thead><tr><th>Mode de transport</th><th>Vitesse &amp; Charge</th><th>Prérequis</th><th>Comportement &amp; Remarques</th></tr></thead><tbody><tr><td>Auto (Recommandé)</td><td>~100 ms en REST ; secours SSH</td><td>AOS 6/8/10 ; confirmation avant REST</td><td>Privilégie HTTPS REST (<code>:4343</code>) et bascule vers SSH (<code>:22</code>) si REST est coupé ou absent.</td></tr><tr><td>HTTPS REST API (<code>:4343</code>)</td><td>Le plus rapide (~100 ms), 1 session</td><td>Requiert <code>allow-rest-api</code> (AOS 8.4+ / AOS 10)</td><td>Gère les anciens chiffrements TLS sous OpenSSL 3. Limite de 5-8 sessions REST simultanées. Actions opt-in.</td></tr><tr><td>SSH Lecture seule (<code>:22</code>)</td><td>Polling CLI léger (~1-2 s)</td><td>Tout AOS 6/8/10 avec accès SSH</td><td>Strictement en lecture seule. Repli SHA-1 KEX pour AOS 6.x et compatible AOS 10 géré par Central.</td></tr></tbody></table></div>
+<h2 id="ap-series">Séries de points d&#x27;accès couvertes</h2><div class="table-wrap"><table><thead><tr><th>Série</th><th>Modèles d&#x27;exemple</th><th>Génération</th><th>Limites firmware &amp; Statut</th></tr></thead><tbody><tr><td>Série 200</td><td><code>IAP-205</code>, <code>IAP-215</code>, <code>IAP-225</code></td><td>Wi-Fi 5 (Wave 1)</td><td>SSH (AOS 6.x) ou REST/SSH (jusqu&#x27;à InstantOS 8.6 ; pas de 8.7+ / AOS 10)</td></tr><tr><td>Série 300</td><td><code>IAP-305</code>, <code>IAP-315</code>, <code>IAP-325</code>, <code>AP-345</code></td><td>Wi-Fi 5 (Wave 2)</td><td>Confirmé sur <code>IAP-325</code> (<code>8.10.0.24 LSR</code>) ; max InstantOS 8.10 (autonome, cluster ou AOS 10.4 sauf anciens modèles <code>DD</code> 256 Mo)</td></tr><tr><td>Série 500</td><td><code>AP-505</code>, <code>AP-515</code>, <code>AP-535</code>, <code>AP-555</code></td><td>Wi-Fi 6</td><td>InstantOS 8.6-8.13 (autonome/cluster/Multi-AP) et AOS 10</td></tr><tr><td>Séries 600 / 700</td><td><code>AP-615</code>, <code>AP-635</code>, <code>AP-655</code>, <code>AP-735</code></td><td>Wi-Fi 6E / Wi-Fi 7</td><td>Série 600 sous InstantOS 8.10-8.13 &amp; AOS 10 ; série 700 (<code>AP-735</code>) AOS 10.7+ uniquement (capteurs 6 GHz)</td></tr></tbody></table></div>
+<h2 id="related">Aller plus loin</h2><div class="grid-2"><a class="card" href="../../fr/aruba-instant/"><h3>Modes Aruba &amp; Occasion</h3><p>Instant vs Campus (CAP) vs AOS 10, Unified vs références séparées et cloud lock.</p></a><a class="card" href="../../fr/setup/"><h3>Configurer l&#x27;intégration</h3><p>Installez via Marketplace/HACS et connectez vos IP en quelques minutes.</p></a></div>
+<section class="card discuss-box"><h3>Retours &amp; Discussion</h3><p>Des questions, un modèle de borne testé ou un retour sur l&#x27;intégration ? Rejoignez le fil sur le forum Home Assistant Community ou ouvrez un ticket sur GitHub.</p><div class="cta-row" style="margin-bottom:0;"><a class="btn btn-primary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=MixasikM&amp;repository=ha-aruba-instant&amp;category=integration" target="_blank" rel="noopener">Ajouter à Home Assistant</a><a class="btn btn-secondary" href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">Rejoindre le fil du forum HA</a><a class="btn btn-secondary" href="https://github.com/MixasikM/ha-aruba-instant/issues" target="_blank" rel="noopener">Tickets GitHub</a></div></section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Intégration open source (Apache-2.0) par MixasikM. Non affiliée à Hewlett Packard Enterprise.</span>
+      <span><a href="https://github.com/MixasikM/ha-aruba-instant" target="_blank" rel="noopener">GitHub</a> · <a href="https://community.home-assistant.io/t/1036287" target="_blank" rel="noopener">Forum HA</a> · <a href="https://github.com/MixasikM/ha-aruba-instant/releases/tag/v1.0.0" target="_blank" rel="noopener">v1.0.0</a></span>
+    </div>
+  </footer>
+</body>
+</html>
