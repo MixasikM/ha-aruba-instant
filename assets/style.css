@@ -10,6 +10,9 @@
   --accent: #03a9f4;
   --accent-dark: #0277bd;
   --accent-soft: rgba(3, 169, 244, 0.11);
+  --btn-bg: #0277bd;
+  --btn-bg-hover: #01579b;
+  --btn-fg: #ffffff;
   --warn-bg: #fff8e6;
   --warn-border: #f0b429;
   --note-bg: #eef7fc;
@@ -29,6 +32,9 @@
   --accent: #29b6f6;
   --accent-dark: #4fc3f7;
   --accent-soft: rgba(41, 182, 246, 0.14);
+  --btn-bg: #29b6f6;
+  --btn-bg-hover: #4fc3f7;
+  --btn-fg: #0f141b;
   --warn-bg: rgba(240, 180, 41, 0.1);
   --warn-border: #d69e2e;
   --note-bg: rgba(41, 182, 246, 0.1);
@@ -187,11 +193,11 @@ pre.code-block code {
   text-transform: uppercase;
 }
 .lang-switch a.active {
-  background: var(--accent);
-  color: #ffffff;
+  background: var(--btn-bg);
+  color: var(--btn-fg);
 }
 .lang-switch a:hover { text-decoration: none; color: var(--text); }
-.lang-switch a.active:hover { color: #ffffff; }
+.lang-switch a.active:hover { color: var(--btn-fg); }
 .theme-btn {
   border: 1px solid var(--border);
   background: var(--surface-alt);
@@ -276,8 +282,8 @@ h3 { font-size: 1.07rem; margin: 0 0 8px; scroll-margin-top: 76px; }
   border: 1px solid var(--border);
   cursor: pointer;
 }
-.btn-primary { background: var(--accent); color: #ffffff; border-color: var(--accent); }
-.btn-primary:hover { background: var(--accent-dark); text-decoration: none; }
+.btn-primary { background: var(--btn-bg); color: var(--btn-fg); border-color: var(--btn-bg); }
+.btn-primary:hover { background: var(--btn-bg-hover); border-color: var(--btn-bg-hover); text-decoration: none; }
 .btn-secondary { background: var(--surface-alt); color: var(--text); }
 .btn-secondary:hover { border-color: var(--accent); text-decoration: none; }
 .badge-line { font-size: 0.85rem; color: var(--muted); }
@@ -363,7 +369,7 @@ figcaption { font-size: 0.88rem; color: var(--muted); margin-top: 10px; }
   font-weight: 600;
   cursor: pointer;
 }
-.pill-btn.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+.pill-btn.active { background: var(--btn-bg); color: var(--btn-fg); border-color: var(--btn-bg); }
 .steps { display: grid; gap: 14px; }
 .faq-list { display: grid; gap: 12px; }
 .faq-item {
