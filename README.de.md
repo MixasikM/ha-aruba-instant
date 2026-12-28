@@ -10,7 +10,7 @@
 
 [English](https://github.com/MixasikM/ha-aruba-instant/blob/main/README.md) | **Deutsch** · [Dokumentations-Website (DE / EN / FR / NL)](https://mixasikm.github.io/ha-aruba-instant/de/)
 
-**Aruba Instant / AOS Wi-Fi** ist eine lokale, über die Home-Assistant-Oberfläche konfigurierbare Integration (`Home Assistant 2026.8+`, getestet mit `2026.12`) als Nachfolger der entfernten integrierten `aruba`-`device_tracker`-Plattform. Sie unterstützt **HPE Aruba Networking** Virtual-Controller-Cluster (`IAP` / `AOS 8.4–8.13`) sowie eigenständige oder gruppierte `AOS 10` Access Points (`IAP-205`, `AP-305`, `AP-315`, `AP-325`, `AP-505`, `AP-515`, `AP-635`, `AP-735`). Die Abfrage erfolgt direkt im lokalen Netzwerk per HTTPS REST (`:4343`) oder SSH (`:22`) — **ohne Aruba Central Cloud**.
+**Aruba Instant / AOS Wi-Fi** ist eine lokale, über die Home-Assistant-Oberfläche konfigurierbare Integration (`Home Assistant 2026.8+`, getestet ab `2026.11`) als Nachfolger der veralteten integrierten `aruba`-Plattform (Entfernung geplant für `2027.5`). Sie unterstützt **HPE Aruba Networking** Virtual-Controller-Cluster (`IAP` / `AOS 8.4-8.13`) sowie eigenständige oder gruppierte `AOS 10` Access Points (`IAP-205`, `AP-305`, `AP-315`, `AP-325`, `AP-505`, `AP-515`, `AP-635`, `AP-735`). Die Abfrage erfolgt direkt im lokalen Netzwerk per HTTPS REST (`:4343`) oder SSH (`:22`), ohne Aruba Central Cloud.
 
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MixasikM&repository=ha-aruba-instant&category=integration)
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=aruba_instant)
@@ -33,27 +33,28 @@
 ## Funktionen
 
 ### Anwesenheitserkennung (`device_tracker`)
-- **Stabile lokale Erkennung:** Erkennt verbundene WLAN-Geräte mit einstellbarer `consider_home`-Verzögerung (Standard: `180 s`), um kurze WLAN-Ruhephasen von Smartphones zu überbrücken. Nach einem Home-Assistant-Neustart starten abwesende Geräte als `not_home` statt `unavailable`, und bis zu 2 kurze Abfrage-Timeouts werden ohne Flattern abgefedert.
-- **Gezielte SSID- & Client-Filter:** Bereits bei der Einrichtung lassen sich die gewünschten SSIDs auswählen (z. B. nur Heimnetz-SSIDs, ohne IoT- oder Gast-Geräte). Zusätzlich stehen Filter für minimalen SNR-Wert, vorhandene IPv4-Adresse, ausgeschlossene MAC-Adressen, Geräte ohne Hostnamen und kabelgebundene Downlink-Clients bereit.
-- **Roaming-Attribute ohne Datenbank-Ballast:** Jede `device_tracker`-Entität liefert `essid`, `access_point`, `band`, `channel`, `phy_type`, `signal`, `speed_mbps`, `os`, `role` und `ipv6`. Schnell schwankende Werte (`signal`, `speed_mbps`) bleiben in der UI live sichtbar, werden aber nicht in die Recorder-Historie geschrieben. Optional lassen sich eigene Client-Sensoren (`access_point`, `ssid`) aktivieren und alte Einträge über `aruba_instant.purge_stale_clients` bereinigen (mit Schutz für `person.*`-Verknüpfungen).
-- **Klare `aruba_*`-Benennung:** Alle Entitäten starten mit `aruba_` (`device_tracker.aruba_*`, `sensor.aruba_*`, `binary_sensor.aruba_*`, `image.aruba_*`, `update.aruba_*`, `switch.aruba_*`, `button.aruba_*`) und kollidieren nicht mit MikroTik, der Companion App oder Bereichsnamen.
+- Erkennt verbundene WLAN-Geräte mit einstellbarer `consider_home`-Verzögerung (Standard: `180 s` / 3 Min.), zusätzlich zum Aruba-eigenen Station-Inactivity-Timer (`1000 s` / ~16 Min. Standard auf dem AP). Nach einem Home-Assistant-Neustart starten abwesende Geräte als `not_home` statt `unavailable`, und bis zu 2 kurze Abfrage-Timeouts werden ohne Flattern abgefedert.
+- Bereits bei der Einrichtung lassen sich die gewünschten SSIDs auswählen (z. B. nur Heimnetz-SSIDs, ohne IoT- oder Gast-Geräte). Zusätzlich stehen Filter für minimalen SNR-Wert, **Zugewiesene IPv4-Adresse erforderlich (überspringt 0.0.0.0)**, ausgeschlossene MAC-Adressen, Geräte ohne Hostnamen und kabelgebundene Downlink-Clients bereit.
+- Jede `device_tracker`-Entität liefert `essid`, `access_point`, `band`, `channel`, `phy_type`, `signal`, `speed_mbps`, `os`, `role` und `ipv6`. Schnell schwankende Werte (`signal`, `speed_mbps`) bleiben in der UI live sichtbar, ohne die Recorder-Datenbank unnötig aufzublähen. Optional lassen sich pro Client Roaming-Sensoren (`sensor.aruba_<client>_access_point` und `sensor.aruba_<client>_ssid`) in den Optionen aktivieren und alte Einträge über `aruba_instant.purge_stale_clients` bereinigen (mit Schutz für `person.*`-Verknüpfungen).
+- Alle Entitäten starten mit `aruba_` (`device_tracker.aruba_*`, `sensor.aruba_*`, `binary_sensor.aruba_*`, `image.aruba_*`, `update.aruba_*`, `switch.aruba_*`, `button.aruba_*`) und kollidieren nicht mit MikroTik, der Companion App oder Bereichsnamen.
 
 ### Cluster-, Access-Point- & RF-Monitoring (Read-Only)
-- **Live-Telemetrie für Cluster und einzelne APs:** Durchsatz (`Mbit/s`) für Cluster und APs, aktiver Conductor / Master-AP, Client-Anzahl pro SSID und Access Point, AP-CPU (`%`), freier RAM (`MB`), Betriebszeit sowie integrierte Firmware-Update-Entität (`update.aruba_*`).
-- **Funk- und Uplink-Werte pro Access Point:** Funkkanäle, Kanalauslastung (`%`), Sendeleistung (`dBm`), Grundrauschen (`dBm`) und Nachbar-/Rogue-APs (`2.4 / 5 / 6 GHz`), dazu Ethernet-Uplink-Geschwindigkeit (inkl. Hinweis unter *Reparaturen*, falls ein AP auf `100 Mbit/s` oder Halbduplex zurückfällt) und Traffic-Zähler (`GB`).
-- **Cluster-Failover & Multi-AP-Pools:** Funktioniert mit Virtual-Controller-Clustern, einzelnen Instant APs und parallelen Multi-AP-Pools (`AOS 8` / `AOS 10`, auch mit unterschiedlichen Zugangsdaten oder gemischtem REST/SSH). Geschwister-APs im Cluster werden automatisch erkannt und Master-AP-Wechsel verfolgt.
+- Live-Telemetrie für Cluster und einzelne APs: Durchsatz (`Mbit/s`), aktiver Conductor / Master-AP, Client-Anzahl pro SSID und Access Point, AP-CPU (`%`), freier RAM (`MB`), Betriebszeit sowie integrierte Firmware-Update-Entität (`update.aruba_*`).
+- Funk- und Uplink-Werte pro Access Point: Funkkanäle, Kanalauslastung (`%`), Sendeleistung (`dBm`), Grundrauschen (`dBm`), Nachbar-/Rogue-APs (`2.4 / 5 / 6 GHz`), Ethernet-Uplink-Geschwindigkeit (inkl. Hinweis unter *Reparaturen*, falls ein AP auf `100 Mbit/s` oder Halbduplex zurückfällt) und Traffic-Zähler (`GB`).
+- Funktioniert mit Virtual-Controller-Clustern, einzelnen Instant APs und parallelen Multi-AP-Pools (`AOS 8` / `AOS 10`, auch mit unterschiedlichen Zugangsdaten oder gemischtem REST/SSH). Geschwister-APs im Cluster werden automatisch erkannt und Master-AP-Wechsel verfolgt.
 
 ### Gast-WLAN, QR-Code & optionale Steuerung
-- **Gast-WLAN QR-Code (`image.aruba_*_qr_code`):** Erzeugt einen scanbaren Wi-Fi-QR-Code für Gast-SSIDs (und auf Wunsch weitere ausgewählte SSIDs). Ist die SSID ausgeschaltet, wird der QR-Code automatisch ausgeblendet. Die Klartext-Passwortanzeige ist standardmäßig deaktiviert und wird nie im Recorder gespeichert.
-- **Standardmäßig Read-Only:** Normales Polling nimmt keinerlei Änderungen an den Access Points vor. Wer die Schreibfunktionen in den Optionen explizit aktiviert, erhält zusätzlich SSID-Schalter (`switch.aruba_*_enabled`), 1-Klick-Passwortwechsel (`xxxx-xxxx-xxxx`) oder eigenes Passwort für Gast-SSIDs (`button.aruba_*_regenerate_password` / `aruba_instant.set_ssid_password`), AP-Neustart-Buttons (`button.aruba_*_reboot`) sowie Firmware-Updates von einem eigenen HTTP/HTTPS-Server (`aruba_instant.upgrade_firmware`).
+- **Read-Only wird von der Integration erzwungen:** Im Standardbetrieb führt die Integration ausschließlich lesende `show`-Befehle aus und ändert niemals die AP-Konfiguration. Alle Schreibfunktionen bleiben deaktiviert, solange du **AP- & SSID-Schreibfunktionen aktivieren** in den Optionen nicht ausdrücklich einschaltest.
+- **WLAN-QR-Code (`image.aruba_*_qr_code`):** Erzeugt einen scanbaren WLAN-QR-Code für Gast-SSIDs und jede weitere SSID, die du in den Optionen unter **Zusätzliche SSIDs für WLAN-QR-Codes** auswählst. Ist die SSID ausgeschaltet, wird der QR-Code automatisch ausgeblendet. Die Klartext-Passwortanzeige ist standardmäßig deaktiviert.
+- **Optionale Schreibfunktionen:** Nach Aktivierung stehen SSID-Schalter (`switch.aruba_*_enabled`), 1-Klick-Passwortwechsel (`xxxx-xxxx-xxxx`) oder eigenes Passwort für Gast-SSIDs (`button.aruba_*_regenerate_password` / `aruba_instant.set_ssid_password`), AP-Neustart-Buttons (`button.aruba_*_reboot`) sowie Firmware-Updates von einem eigenen HTTP/HTTPS-Server (`aruba_instant.upgrade_firmware`) bereit.
 
-### 4 eingebaute Dashboard-Karten (Lovelace) & 8 Sprachen
-Nach dem Laden der Integration erscheinen vier fertige Karten automatisch unter **„Karte hinzufügen“** mit visuellem Editor (keine manuellen YAML-Ressourcen nötig):
+### 4 eingebaute Dashboard-Karten & 8 Sprachen
+Nach dem Laden der Integration erscheinen vier fertige Karten automatisch unter **„Karte hinzufügen“** mit visuellem Editor (ohne manuelle YAML-Ressourcen). Alle vier sind **reine Web Components ohne externe Karten-Abhängigkeiten** (kein Mushroom, kein `auto-entities`, kein `LitElement` nötig):
 
-1. **Aruba Cluster Card** (`custom:aruba-cluster-card`) — Übersicht über Cluster, Master-AP, Firmware-Status, Durchsatz, SSIDs und den Zustand aller APs.
-2. **Aruba Access Point Card** (`custom:aruba-ap-card`) — Reine Monitoring-Karte ohne Schalter oder Reboot-Buttons für CPU, RAM, Uplink und `2.4 / 5 / 6 GHz`-Funkwerte.
-3. **Aruba Guest Wi-Fi QR Card** (`custom:aruba-guest-qr-card`) — Reine Kiosk- und Wandtablet-Karte mit großem QR-Code ohne Bedienelemente.
-4. **Aruba Guest Wi-Fi Control Card** (`custom:aruba-guest-control-card`) — Admin-Karte mit Ein/Aus-Schalter für das Gast-WLAN, Gast-Zähler, QR-Vorschau, Kopier-Button und Passwort-Rotation.
+1. **Aruba Cluster Card** (`custom:aruba-cluster-card`): Übersicht über Cluster, Master-AP, Firmware-Status, Durchsatz, SSIDs und den Zustand aller APs.
+2. **Aruba Access Point Card** (`custom:aruba-ap-card`): Reine Monitoring-Karte ohne Schalter oder Reboot-Buttons für CPU, RAM, Uplink und `2.4 / 5 / 6 GHz`-Funkwerte.
+3. **Aruba Wi-Fi QR Card** (`custom:aruba-guest-qr-card`): Reine Kiosk- und Wandtablet-Karte ohne Bedienelemente. Zeigt den scanbaren QR-Code für Gast-SSIDs sowie alle in den Optionen gewählten Zusatz-SSIDs.
+4. **Aruba Guest Wi-Fi Control Card** (`custom:aruba-guest-control-card`): Admin-Karte mit Ein/Aus-Schalter für das Gast-WLAN, Gast-Zähler, QR-Vorschau, Kopier-Button und Passwort-Rotation.
 
 Oberfläche, Entitäten und Karten sind vollständig auf **Deutsch** übersetzt (außerdem EN, RU, NL, FR, PL, ES, IT) und enthalten einen anonymisierten Diagnose-Export.
 
@@ -63,12 +64,12 @@ Oberfläche, Entitäten und Karten sind vollständig auf **Deutsch** übersetzt 
 
 | Topologie / Modus | Unterstützte Software | Beispiel-Modelle | Transport |
 | :--- | :--- | :--- | :--- |
-| **Virtual-Controller-Cluster (IAP)** | InstantOS `8.4 – 8.13` | `IAP-205`, `IAP-215`, `IAP-225`, `IAP-305`, `IAP-315`, `IAP-325`, `IAP-335`, `AP-505`, `AP-515`, `AP-535`, `AP-615`, `AP-635`, `AP-655` | `Auto` (HTTPS REST `:4343` mit SSH-Fallback) oder SSH `:22` |
-| **Einzelner Instant AP** | InstantOS `8.4 – 8.13` | Alle eigenständigen `200` / `300` / `500` / `600` / `700 Series` Instant APs | `Auto`, HTTPS REST `:4343` oder SSH `:22` |
-| **Ältere Instant-Cluster** | InstantOS `6.4 / 6.5 / 8.0–8.3` | Ältere `IAP-1xx` / `IAP-2xx` (z. B. `IAP-205`, `IAP-215`, `IAP-225`) | SSH `:22` (mit automatischem SHA-1-KEX-Fallback) |
+| **Virtual-Controller-Cluster (IAP)** | InstantOS `8.4-8.13` | `IAP-205`, `IAP-215`, `IAP-225`, `IAP-305`, `IAP-315`, `IAP-325`, `IAP-335`, `AP-505`, `AP-515`, `AP-535`, `AP-615`, `AP-635`, `AP-655` | `Auto` (HTTPS REST `:4343` mit SSH-Fallback) oder SSH `:22` |
+| **Einzelner Instant AP** | InstantOS `8.4-8.13` | Alle eigenständigen `200` / `300` / `500` / `600` / `700 Series` Instant APs | `Auto`, HTTPS REST `:4343` oder SSH `:22` |
+| **Ältere Instant-Cluster** | InstantOS `6.4 / 6.5 / 8.0-8.3` | Ältere `IAP-1xx` / `IAP-2xx` (z. B. `IAP-205`, `IAP-215`, `IAP-225`) | SSH `:22` (mit automatischem SHA-1-KEX-Fallback) |
 | **Multi-AP Standalone / `AOS 10`** | `AOS 8` / `AOS 10` ohne Virtual Controller | `AP-505`, `AP-515`, `AP-535`, `AP-615`, `AP-635`, `AP-655`, `AP-735` | Paralleles Polling mehrerer APs (geteilte oder separate Zugangsdaten, REST/SSH gemischt) |
 
-> **Nur lokal (keine Aruba Central Cloud) — nicht für *Aruba Instant On*:** Diese Integration spricht direkt mit Enterprise-/Campus-APs der Serien **HPE Aruba Instant (`AOS 6/8`)** und **`AOS 10`**. Bei über Aruba Central verwalteten `AOS 10` APs mit gesperrter lokaler Konfiguration einfach **SSH Read-Only (`:22`)** wählen. Die Cloud-verwaltete SMB-Serie **Aruba Instant On** bietet diese lokalen Schnittstellen nicht und wird nicht unterstützt.
+> **Nur lokal (keine Aruba Central Cloud) - nicht für *Aruba Instant On*:** Diese Integration spricht direkt mit Enterprise-/Campus-APs der Serien **HPE Aruba Instant (`AOS 6/8`)** und **`AOS 10`**. Bei über Aruba Central verwalteten `AOS 10` APs mit gesperrter lokaler Konfiguration einfach **SSH Read-Only (`:22`)** wählen. Die Cloud-verwaltete SMB-Serie **Aruba Instant On** bietet diese lokalen Schnittstellen nicht und wird nicht unterstützt.
 >
 > **Sicher neben Aruba IoT & BLE:** Die normale Abfrage arbeitet rein lesend und verändert keine bestehenden IoT-Funkprofile oder BLE-WebSocket-Streams.
 
@@ -78,7 +79,7 @@ Oberfläche, Entitäten und Karten sind vollständig auf **Deutsch** übersetzt 
 
 ### Option 1: Home Assistant Marketplace / HACS (empfohlen)
 
-1. Oben auf den **My Home Assistant**-Button klicken — oder in Home Assistant **Einstellungen -> Marketplace** (bzw. **HACS -> Integrationen**) öffnen.
+1. Oben auf den **My Home Assistant**-Button klicken, oder in Home Assistant **Einstellungen -> Marketplace** (bzw. **HACS -> Integrationen**) öffnen.
 2. Nach **Aruba Instant / AOS Wi-Fi** suchen und installieren (`Home Assistant 2026.8.0+`).
 3. Danach direkt mit der Einrichtung fortfahren *(ein Neustart ist nur beim Update einer bereits geladenen Version nötig)*.
 
@@ -96,14 +97,14 @@ Oberfläche, Entitäten und Karten sind vollständig auf **Deutsch** übersetzt 
 
 1. **Einstellungen -> Geräte & Dienste -> Integration hinzufügen** öffnen und **Aruba Instant / AOS Wi-Fi** wählen.
 2. Topologie auswählen (**Virtual-Controller-Cluster / Einzel-AP** oder **Mehrere eigenständige / AOS 10 APs**), IP/Hostname und Zugangsdaten eingeben.
-3. Ist die REST-API (`:4343`) auf dem AP noch deaktiviert, fragt die Integration ausdrücklich nach, bevor sie `allow-rest-api` per CLI aktiviert — alternativ lässt sich ohne jede AP-Änderung der reine **SSH Read-Only (`:22`)**-Modus wählen.
+3. Ist die REST-API (`:4343`) auf dem AP noch deaktiviert, fragt die Integration ausdrücklich nach, bevor sie `allow-rest-api` per CLI aktiviert. Alternativ lässt sich ohne jede AP-Änderung der reine **SSH Read-Only (`:22`)**-Modus wählen.
 4. Gewünschte SSIDs und Filter festlegen (jederzeit später unter **Konfigurieren** anpassbar).
 
 ### Private / zufällige WLAN-MAC-Adressen
-Da die Anwesenheitserkennung über die MAC-Adresse arbeitet, erzeugen iOS, Android, Windows und macOS standardmäßig pro SSID zufällige MAC-Adressen. Für eine zuverlässige Erkennung im Heimnetz empfiehlt es sich, für die getrackte(n) Heim-SSID(s) die **Private WLAN-Adresse** auf *Aus* bzw. *Geräte-MAC verwenden* zu stellen — und Gast- sowie IoT-SSIDs im Filter abgewählt zu lassen.
+Da die Anwesenheitserkennung über die MAC-Adresse arbeitet, erzeugen iOS, Android, Windows und macOS standardmäßig pro SSID zufällige MAC-Adressen. Für eine zuverlässige Erkennung im Heimnetz empfiehlt es sich, für die getrackte(n) Heim-SSID(s) die **Private WLAN-Adresse** auf *Aus* bzw. *Geräte-MAC verwenden* zu stellen und Gast- sowie IoT-SSIDs im Filter abgewählt zu lassen.
 
 ### Umstieg von der alten `platform: aruba`
-Falls zuvor noch die alte YAML-Plattform genutzt wurde: `platform: aruba` aus `configuration.yaml` entfernen, **Aruba Instant / AOS Wi-Fi** über die Oberfläche einrichten und die neuen `device_tracker.aruba_*`-Entitäten den jeweiligen `person.*`-Profilen zuordnen.
+Falls zuvor noch die alte YAML-Plattform genutzt wurde (`Entfernung geplant für 2027.5`): `platform: aruba` aus `configuration.yaml` entfernen, **Aruba Instant / AOS Wi-Fi** über die Oberfläche einrichten und die neuen `device_tracker.aruba_*`-Entitäten den jeweiligen `person.*`-Profilen zuordnen.
 
 ---
 

@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.1] - 2026-12-28
+
+### Changed
+- Updated the Wi-Fi QR card picker and editor labels across all 8 languages to clarify that it supports Guest SSIDs as well as any additional SSID selected in Options.
+- Cleaned up `README.md` and `README.de.md` for clarity: updated built-in `aruba` deprecation timing (`2027.5`), clarified that read-only mode is enforced by the integration, documented the `1000s + 180s` departure timing, and noted that all 4 built-in cards are plain Web Components with no external card dependencies.
+- No breaking changes. Tested on Home Assistant `2026.11+` and InstantOS `8.10`.
+
 ## [1.0.0] - 2026-12-21
 
 First stable `1.0.0` release of **Aruba Instant / AOS Wi-Fi** for Home Assistant.
