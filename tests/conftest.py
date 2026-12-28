@@ -192,6 +192,12 @@ def _install_ha_stubs() -> None:
             self.config = types.SimpleNamespace(components={"http", "frontend"})
             self.services = _FakeServices()
             self.states = _FakeStates()
+            self.bus = types.SimpleNamespace(
+                events=[],
+                async_fire=lambda event_type, event_data=None: self.bus.events.append(
+                    (event_type, dict(event_data or {}))
+                ),
+            )
             self._test_entries_reloads: list[str] = []
             self.config_entries = types.SimpleNamespace(
                 _entries=[],

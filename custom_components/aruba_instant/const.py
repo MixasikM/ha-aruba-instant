@@ -90,6 +90,10 @@ SERVICE_PURGE_STALE_CLIENTS: Final = "purge_stale_clients"
 SERVICE_UPGRADE_FIRMWARE: Final = "upgrade_firmware"
 SERVICE_SET_SSID_PASSWORD: Final = "set_ssid_password"
 
+EVENT_CLIENT_ROAMED: Final = "aruba_instant_client_roamed"
+EVENT_NEW_CLIENT: Final = "aruba_instant_new_client"
+EVENT_CONDUCTOR_CHANGED: Final = "aruba_instant_conductor_changed"
+
 FRONTEND_CARDS_URL_PATH: Final = "/aruba_instant_static/aruba-cards.js"
 FRONTEND_I18N_URL_PATH: Final = "/aruba_instant_static/i18n"
 

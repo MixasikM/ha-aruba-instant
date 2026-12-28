@@ -50,6 +50,9 @@ from .const import (
     DEFAULT_TELEMETRY_REFRESH_SECONDS,
     DEGRADED_UPLINK_THRESHOLD_MBPS,
     DOMAIN,
+    EVENT_CLIENT_ROAMED,
+    EVENT_CONDUCTOR_CHANGED,
+    EVENT_NEW_CLIENT,
     MAX_TRANSIENT_POLL_FAILURES,
     TOPOLOGY_CLUSTER,
     UNSELECTED_SSID_DISABLE,
@@ -141,6 +144,7 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
         self._ssid_configs: tuple[SsidSecurityConfig, ...] = ()
         self._last_interface_fetch: datetime | None = None
         self._active_uplink_issue_ids: set[str] = set()
+        self._last_conductor_name: str | None = None
         self._store: Store[dict[str, Any]] = Store(
             hass,
             version=1,
@@ -793,8 +797,76 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                 if peer_ip and peer_ip not in self.known_cluster_ips:
                     self.known_cluster_ips.append(peer_ip)
                     clients_updated = True
+        prev_conductor = self._last_conductor_name
+        curr_conductor = snapshot.master_ap_name or None
+        if (
+            self.data is not None
+            and prev_conductor
+            and curr_conductor
+            and prev_conductor != curr_conductor
+        ):
+            self.hass.bus.async_fire(
+                EVENT_CONDUCTOR_CHANGED,
+                {
+                    "site_name": self.site_name,
+                    "from_ap": prev_conductor,
+                    "to_ap": curr_conductor,
+                },
+            )
+        if curr_conductor:
+            self._last_conductor_name = curr_conductor
+
         for client in snapshot.clients:
             norm = normalize_mac(client.mac)
+            prev_client = self.known_clients.get(norm)
+            is_brand_new = (
+                self.data is not None
+                and prev_client is None
+                and norm not in self.last_seen
+                and evaluate_client(client, self.filter_config) != ClientDecision.IGNORE
+            )
+            if is_brand_new:
+                self.hass.bus.async_fire(
+                    EVENT_NEW_CLIENT,
+                    {
+                        "mac": norm,
+                        "name": client.name,
+                        "site_name": self.site_name,
+                        "access_point": client.access_point or None,
+                        "essid": client.essid or None,
+                        "ip_address": client.ip_address or None,
+                        "os": client.os or None,
+                        "band": client.band or None,
+                    },
+                )
+            if (
+                self.data is not None
+                and prev_client is not None
+                and prev_client.access_point
+                and client.access_point
+                and prev_client.access_point != client.access_point
+                and prev_client.access_point != "--"
+                and client.access_point != "--"
+                and evaluate_client(client, self.filter_config) != ClientDecision.IGNORE
+            ):
+                ent_id = er.async_get(self.hass).async_get_entity_id(
+                    "device_tracker", DOMAIN, f"{self.config_entry.entry_id}_{norm}"
+                )
+                self.hass.bus.async_fire(
+                    EVENT_CLIENT_ROAMED,
+                    {
+                        "entity_id": ent_id,
+                        "mac": norm,
+                        "name": client.name,
+                        "site_name": self.site_name,
+                        "from_ap": prev_client.access_point,
+                        "to_ap": client.access_point,
+                        "essid": client.essid or None,
+                        "band": client.band or None,
+                        "signal": client.signal,
+                        "ip_address": client.ip_address or None,
+                    },
+                )
             self.last_seen[norm] = now
             self.known_clients[norm] = client
             if client.essid and client.essid != "--":
