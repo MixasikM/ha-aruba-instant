@@ -3,6 +3,7 @@
 """DataUpdateCoordinator and entity-registry filter sync for Aruba Instant."""
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import logging
@@ -12,11 +13,18 @@ from homeassistant.config_entries import SOURCE_REAUTH, SOURCE_RECONFIGURE, Conf
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+    update_coordinator as _uc,
+)
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
+
+UpdateFailedUnreachable = getattr(_uc, "UpdateFailedUnreachable", UpdateFailed)
 
 from .const import (
     ACTIVE_UPGRADE_FIRMWARE_REFRESH_SECONDS,
@@ -64,6 +72,7 @@ from .engine.parsers import enrich_snapshot_with_firmware, enrich_snapshot_with_
 from .ports.cluster_client import (
     ArubaAuthError,
     ArubaClientError,
+    ArubaConnectionError,
     ArubaMultiAuthError,
     BaseArubaClusterClient,
 )
@@ -529,6 +538,8 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                     exc,
                 )
                 return self.data
+            if isinstance(exc, ArubaConnectionError):
+                raise UpdateFailedUnreachable(str(exc)) from exc
             raise UpdateFailed(str(exc)) from exc
 
         self._consecutive_failures = 0
@@ -538,6 +549,9 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
             get_vip_fails = getattr(self.client, "get_vc_vip_failure_count", None)
             vip_fails = get_vip_fails(vc_ip) if (vc_ip and callable(get_vip_fails)) else 0
             if vc_ip and vip_fails >= VC_VIP_FAILURE_ISSUE_THRESHOLD:
+                issue_kwargs: dict[str, Any] = {}
+                if callable(getattr(ir, "async_refresh_issues", None)):
+                    issue_kwargs["config_entry_id"] = self.config_entry.entry_id
                 ir.async_create_issue(
                     self.hass,
                     DOMAIN,
@@ -555,6 +569,7 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                             or ""
                         ),
                     },
+                    **issue_kwargs,
                 )
             elif not vc_ip or vip_fails == 0:
                 ir.async_delete_issue(self.hass, DOMAIN, issue_id)
@@ -805,46 +820,63 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
         """Create or auto-clear Repairs warnings for degraded Ethernet AP uplinks."""
         entry_id = self.config_entry.entry_id
         current_degraded: set[str] = set()
+        refresh_fn = getattr(ir, "async_refresh_issues", None)
+        refresh_ctx = (
+            refresh_fn(
+                self.hass,
+                DOMAIN,
+                issue_id_pattern=f"ap_uplink_degraded_{entry_id}_",
+                config_entry_id=entry_id,
+            )
+            if callable(refresh_fn)
+            else nullcontext()
+        )
 
-        for ap in snapshot.access_points:
-            issue_id = f"ap_uplink_degraded_{entry_id}_{ap.stable_id}"
-            is_degraded = False
-            if ap.online and ap.uplink_line_up is not False:
-                if (
-                    ap.uplink_speed_mbps is not None
-                    and 0 < ap.uplink_speed_mbps < DEGRADED_UPLINK_THRESHOLD_MBPS
-                ):
-                    is_degraded = True
-                elif (ap.uplink_duplex or "").strip().lower() == "half":
-                    is_degraded = True
+        with refresh_ctx:
+            for ap in snapshot.access_points:
+                issue_id = f"ap_uplink_degraded_{entry_id}_{ap.stable_id}"
+                is_degraded = False
+                if ap.online and ap.uplink_line_up is not False:
+                    if (
+                        ap.uplink_speed_mbps is not None
+                        and 0 < ap.uplink_speed_mbps < DEGRADED_UPLINK_THRESHOLD_MBPS
+                    ):
+                        is_degraded = True
+                    elif (ap.uplink_duplex or "").strip().lower() == "half":
+                        is_degraded = True
 
-            if is_degraded:
-                current_degraded.add(issue_id)
-                ir.async_create_issue(
-                    self.hass,
-                    DOMAIN,
-                    issue_id,
-                    is_fixable=False,
-                    is_persistent=False,
-                    severity=ir.IssueSeverity.WARNING,
-                    translation_key="ap_uplink_degraded",
-                    translation_placeholders={
-                        "ap_name": ap.name,
-                        "site_name": self.site_name,
-                        "port": ap.uplink_port or "eth0",
-                        "speed": (
-                            f"{ap.uplink_speed_mbps} Mbit/s"
-                            if ap.uplink_speed_mbps is not None
-                            else "unknown"
-                        ),
-                        "duplex": ap.uplink_duplex or "unknown",
-                    },
-                )
-            else:
-                ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+                if is_degraded:
+                    current_degraded.add(issue_id)
+                    uplink_issue_kwargs: dict[str, Any] = {}
+                    if callable(refresh_fn):
+                        uplink_issue_kwargs["config_entry_id"] = entry_id
+                    ir.async_create_issue(
+                        self.hass,
+                        DOMAIN,
+                        issue_id,
+                        is_fixable=False,
+                        is_persistent=False,
+                        severity=ir.IssueSeverity.WARNING,
+                        translation_key="ap_uplink_degraded",
+                        translation_placeholders={
+                            "ap_name": ap.name,
+                            "site_name": self.site_name,
+                            "port": ap.uplink_port or "eth0",
+                            "speed": (
+                                f"{ap.uplink_speed_mbps} Mbit/s"
+                                if ap.uplink_speed_mbps is not None
+                                else "unknown"
+                            ),
+                            "duplex": ap.uplink_duplex or "unknown",
+                        },
+                        **uplink_issue_kwargs,
+                    )
+                elif not callable(refresh_fn):
+                    ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
-        for stale_id in self._active_uplink_issue_ids - current_degraded:
-            ir.async_delete_issue(self.hass, DOMAIN, stale_id)
+        if not callable(refresh_fn):
+            for stale_id in self._active_uplink_issue_ids - current_degraded:
+                ir.async_delete_issue(self.hass, DOMAIN, stale_id)
         self._active_uplink_issue_ids = current_degraded
 
     @callback

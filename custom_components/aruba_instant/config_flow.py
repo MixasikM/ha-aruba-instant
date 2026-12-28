@@ -12,6 +12,7 @@ import uuid
 
 import voluptuous as vol
 
+from homeassistant import data_entry_flow
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -136,6 +137,40 @@ def _normalize_hosts(raw_hosts: Any) -> list[str]:
             seen.add(host.lower())
             result.append(host)
     return result
+
+
+def _visible_required(
+    key: str,
+    *,
+    visible: dict[str, Any],
+    default: Any = vol.UNDEFINED,
+) -> Any:
+    """Build a HA 2026.11+ conditional Required marker with safe fallback."""
+    marker = getattr(data_entry_flow, "Required", None)
+    if marker is not None:
+        if default is vol.UNDEFINED:
+            return marker(key, visible=visible)
+        return marker(key, default=default, visible=visible)
+    if default is vol.UNDEFINED:
+        return vol.Required(key)
+    return vol.Required(key, default=default)
+
+
+def _visible_optional(
+    key: str,
+    *,
+    visible: dict[str, Any],
+    default: Any = vol.UNDEFINED,
+) -> Any:
+    """Build a HA 2026.11+ conditional Optional marker with safe fallback."""
+    marker = getattr(data_entry_flow, "Optional", None)
+    if marker is not None:
+        if default is vol.UNDEFINED:
+            return marker(key, visible=visible)
+        return marker(key, default=default, visible=visible)
+    if default is vol.UNDEFINED:
+        return vol.Optional(key)
+    return vol.Optional(key, default=default)
 
 
 def _advanced_section_schema(defaults: Mapping[str, Any] | None = None) -> vol.Schema:
@@ -690,11 +725,15 @@ class ArubaInstantConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_SEPARATE_CREDENTIALS,
                     default=bool((user_input or {}).get(CONF_SEPARATE_CREDENTIALS, False)),
                 ): BooleanSelector(),
-                vol.Required(
+                _visible_required(
                     CONF_USERNAME,
                     default=(user_input or {}).get(CONF_USERNAME, "admin"),
+                    visible={"field": CONF_SEPARATE_CREDENTIALS, "value": False},
                 ): TextSelector(),
-                vol.Optional(CONF_PASSWORD): TextSelector(
+                _visible_optional(
+                    CONF_PASSWORD,
+                    visible={"field": CONF_SEPARATE_CREDENTIALS, "value": False},
+                ): TextSelector(
                     TextSelectorConfig(type=TextSelectorType.PASSWORD)
                 ),
                 vol.Required(
@@ -1000,7 +1039,13 @@ class ArubaInstantConfigFlow(ConfigFlow, domain=DOMAIN):
         target_node = next((n for n in nodes if n[CONF_HOST] == selected_host), nodes[0] if nodes else {})
         fields: dict[Any, Any] = {}
         if len(nodes) > 1:
-            fields[vol.Required(CONF_TARGET_HOST, default=selected_host)] = SelectSelector(
+            fields[
+                _visible_required(
+                    CONF_TARGET_HOST,
+                    default=selected_host,
+                    visible={"field": CONF_APPLY_TO_ALL_NODES, "value": False},
+                )
+            ] = SelectSelector(
                 SelectSelectorConfig(options=all_hosts, mode=SelectSelectorMode.DROPDOWN)
             )
         fields[

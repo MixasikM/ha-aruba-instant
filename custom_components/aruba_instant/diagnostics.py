@@ -74,6 +74,8 @@ TO_REDACT = {
     "firmware_url",
 }
 
+ISSUE_KEYS_TO_REDACT: frozenset[str] = frozenset(TO_REDACT)
+
 
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant,

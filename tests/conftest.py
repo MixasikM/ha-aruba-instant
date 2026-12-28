@@ -772,6 +772,9 @@ def _install_ha_stubs() -> None:
     class UpdateFailed(Exception):
         pass
 
+    class UpdateFailedUnreachable(UpdateFailed):
+        pass
+
     class DataUpdateCoordinator:
         __class_getitem__ = classmethod(lambda cls, item: cls)
 
@@ -863,6 +866,7 @@ def _install_ha_stubs() -> None:
     uc_mod.DataUpdateCoordinator = DataUpdateCoordinator  # type: ignore[attr-defined]
     uc_mod.CoordinatorEntity = CoordinatorEntity  # type: ignore[attr-defined]
     uc_mod.UpdateFailed = UpdateFailed  # type: ignore[attr-defined]
+    uc_mod.UpdateFailedUnreachable = UpdateFailedUnreachable  # type: ignore[attr-defined]
 
     # homeassistant.components.*
     comps_mod = types.ModuleType("homeassistant.components")
@@ -1052,6 +1056,8 @@ def _install_ha_stubs() -> None:
         ERROR = "error"
         CRITICAL = "critical"
 
+    _active_refreshes: list[tuple[str, str | None, set[tuple[str, str]]]] = []
+
     def async_create_issue(
         hass: HomeAssistant,
         domain: str,
@@ -1063,6 +1069,9 @@ def _install_ha_stubs() -> None:
             "issue_id": issue_id,
             **kwargs,
         }
+        for r_dom, _pat, kept in _active_refreshes:
+            if r_dom == domain:
+                kept.add((domain, issue_id))
 
     def async_delete_issue(
         hass: HomeAssistant,
@@ -1071,9 +1080,53 @@ def _install_ha_stubs() -> None:
     ) -> None:
         hass.data.setdefault("_issues", {}).pop((domain, issue_id), None)
 
+    class _IssueRefreshCtx:
+        def __init__(
+            self,
+            hass: HomeAssistant,
+            domain: str,
+            issue_id_pattern: str | None = None,
+            config_entry_id: str | None = None,
+        ) -> None:
+            self._hass = hass
+            self._domain = domain
+            self._pattern = issue_id_pattern
+            self._entry_id = config_entry_id
+            self._kept: set[tuple[str, str]] = set()
+
+        def __enter__(self) -> "_IssueRefreshCtx":
+            _active_refreshes.append((self._domain, self._pattern, self._kept))
+            return self
+
+        def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+            _active_refreshes.pop()
+            if exc_type is not None:
+                return
+            issues = self._hass.data.setdefault("_issues", {})
+            for key in list(issues):
+                dom, iid = key
+                if dom != self._domain:
+                    continue
+                if self._pattern and not iid.startswith(self._pattern):
+                    continue
+                if self._entry_id and issues[key].get("config_entry_id") != self._entry_id:
+                    continue
+                if key not in self._kept:
+                    issues.pop(key, None)
+
+    def async_refresh_issues(
+        hass: HomeAssistant,
+        domain: str,
+        *,
+        issue_id_pattern: str | None = None,
+        config_entry_id: str | None = None,
+    ) -> _IssueRefreshCtx:
+        return _IssueRefreshCtx(hass, domain, issue_id_pattern, config_entry_id)
+
     ir_mod.IssueSeverity = IssueSeverity  # type: ignore[attr-defined]
     ir_mod.async_create_issue = async_create_issue  # type: ignore[attr-defined]
     ir_mod.async_delete_issue = async_delete_issue  # type: ignore[attr-defined]
+    ir_mod.async_refresh_issues = async_refresh_issues  # type: ignore[attr-defined]
     helpers_mod.issue_registry = ir_mod  # type: ignore[attr-defined]
 
     diag_comp = types.ModuleType("homeassistant.components.diagnostics")

@@ -75,10 +75,18 @@ from custom_components.aruba_instant.device_tracker import (
     ArubaClientScannerEntity,
     async_setup_entry as async_setup_dt,
 )
-from custom_components.aruba_instant.diagnostics import async_get_config_entry_diagnostics
+from custom_components.aruba_instant.config_flow import (
+    _visible_optional,
+    _visible_required,
+)
+from custom_components.aruba_instant.diagnostics import (
+    ISSUE_KEYS_TO_REDACT,
+    async_get_config_entry_diagnostics,
+)
 from custom_components.aruba_instant.entity import build_aruba_object_id
 from custom_components.aruba_instant.ports.cluster_client import (
     ArubaAuthError,
+    ArubaClientError,
     ArubaConnectionError,
     ArubaReadOnlyCliError,
     ArubaRestApiDisabledError,
@@ -107,7 +115,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from homeassistant.helpers.update_coordinator import UpdateFailed
+from homeassistant.helpers.update_coordinator import (
+    UpdateFailed,
+    UpdateFailedUnreachable,
+)
 from homeassistant.util import dt as dt_util
 from tests.fixtures.aruba_8_10_samples import (
     IMAGE_CHECK_ERROR_XML,
@@ -637,7 +648,7 @@ async def test_coordinator_consider_home_reauth_entities_and_diagnostics() -> No
         site_name="MainCluster",
         topology_mode=TOPOLOGY_CLUSTER,
     )
-    with pytest.raises(UpdateFailed):
+    with pytest.raises(UpdateFailedUnreachable):
         await fresh_coord.async_config_entry_first_refresh()
 
     # Subsequent transient poll failures preserve snapshot for 2 polls, fail on 3rd, and recover cleanly
@@ -2419,3 +2430,98 @@ async def test_subentry_grouping_and_inplace_migration(monkeypatch: pytest.Monke
 
     # HA 2026.12+: never register an update_listener alongside OptionsFlowWithReload
     assert getattr(entry, "update_listeners", []) == []
+
+
+async def test_diagnostics_issue_keys_to_redact_and_update_failed_unreachable() -> None:
+    """Verify HA 2026.12 ISSUE_KEYS_TO_REDACT and UpdateFailedUnreachable behavior."""
+    hass = HomeAssistant()
+    for key in (
+        "vc_ip",
+        "conductor_ip",
+        "site_name",
+        "ap_name",
+        "mac",
+        "ip_address",
+        "hostname",
+        "essid",
+        "username",
+        "password",
+    ):
+        assert key in ISSUE_KEYS_TO_REDACT
+
+    class _ErrClient:
+        def __init__(self, exc: Exception) -> None:
+            self._exc = exc
+
+        async def async_fetch_snapshot(self) -> Any:
+            raise self._exc
+
+        async def async_close(self) -> None:
+            return None
+
+    entry = ConfigEntry(
+        entry_id="err_entry",
+        title="TestSite",
+        data={CONF_TOPOLOGY_MODE: TOPOLOGY_CLUSTER, CONF_SITE_NAME: "TestSite"},
+    )
+
+    conn_coord = ArubaDataUpdateCoordinator(
+        hass=hass,
+        config_entry=entry,
+        client=_ErrClient(ArubaConnectionError("timed out", host="192.0.2.1")),  # type: ignore[arg-type]
+        site_name="TestSite",
+        topology_mode=TOPOLOGY_CLUSTER,
+    )
+    with pytest.raises(UpdateFailedUnreachable):
+        await conn_coord.async_config_entry_first_refresh()
+
+    generic_coord = ArubaDataUpdateCoordinator(
+        hass=hass,
+        config_entry=entry,
+        client=_ErrClient(ArubaClientError("bad payload", host="192.0.2.1")),  # type: ignore[arg-type]
+        site_name="TestSite",
+        topology_mode=TOPOLOGY_CLUSTER,
+    )
+    with pytest.raises(UpdateFailed) as exc_info:
+        await generic_coord.async_config_entry_first_refresh()
+    assert not isinstance(exc_info.value, UpdateFailedUnreachable)
+
+    # _visible_required / _visible_optional work cleanly with fallback or HA 2026.11+ markers
+    req_marker = _visible_required("username", default="admin", visible={"field": "separate_credentials", "value": False})
+    opt_marker = _visible_optional("password", visible={"field": "separate_credentials", "value": False})
+    assert req_marker.schema == "username"
+    assert opt_marker.schema == "password"
+
+    # _sync_uplink_repairs clears resolved issues via async_refresh_issues
+    from custom_components.aruba_instant.engine.models import AccessPoint, ClusterSnapshot, ClusterSummary
+
+    degraded_ap = AccessPoint(
+        name="AP-Lobby",
+        ip_address="192.0.2.10",
+        mac="aa:bb:cc:11:22:33",
+        serial="CNTEST0001",
+        model="325",
+        online=True,
+        uplink_line_up=True,
+        uplink_speed_mbps=100,
+        uplink_duplex="full",
+    )
+    healthy_ap = AccessPoint(
+        name="AP-Lobby",
+        ip_address="192.0.2.10",
+        mac="aa:bb:cc:11:22:33",
+        serial="CNTEST0001",
+        model="325",
+        online=True,
+        uplink_line_up=True,
+        uplink_speed_mbps=1000,
+        uplink_duplex="full",
+    )
+    conn_coord._sync_uplink_repairs(
+        ClusterSnapshot(summary=ClusterSummary(name="TestSite"), access_points=[degraded_ap])
+    )
+    assert (DOMAIN, f"ap_uplink_degraded_err_entry_{degraded_ap.stable_id}") in hass.data["_issues"]
+    conn_coord._sync_uplink_repairs(
+        ClusterSnapshot(summary=ClusterSummary(name="TestSite"), access_points=[healthy_ap])
+    )
+    assert (DOMAIN, f"ap_uplink_degraded_err_entry_{degraded_ap.stable_id}") not in hass.data["_issues"]
