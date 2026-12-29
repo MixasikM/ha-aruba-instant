@@ -147,6 +147,88 @@ def _detach_or_remove_device(
     dev_reg.async_remove_device(device_id)
 
 
+async def async_purge_stale_clients_for_entry(
+    hass: HomeAssistant,
+    entry: ArubaInstantConfigEntry,
+    *,
+    stale_days: int,
+    ssid_filter: str = "",
+    skip_person_bound: bool = True,
+    dry_run: bool = True,
+) -> tuple[list[str], list[str]]:
+    """Purge stale offline clients (and their roaming sensors) for a single config entry."""
+    cutoff = dt_util.utcnow() - timedelta(days=stale_days)
+    ent_reg = er.async_get(hass)
+    dev_reg = dr.async_get(hass)
+    person_bound = _collect_person_bound_trackers(hass) if skip_person_bound else set()
+
+    coord = entry.runtime_data.coordinator
+    prefix = f"{entry.entry_id}_"
+    reg_entries = list(ent_reg.entities.get_entries_for_config_entry_id(entry.entry_id))
+    entry_changed = False
+    purged: list[str] = []
+    skipped_person: list[str] = []
+
+    # Index roaming sensor entries by normalized MAC for cascade cleanup
+    roaming_by_mac: dict[str, list[er.RegistryEntry]] = {}
+    for re_item in reg_entries:
+        if re_item.domain == Platform.SENSOR and re_item.unique_id.startswith(prefix):
+            suf = re_item.unique_id[len(prefix) :]
+            if suf.endswith("_access_point") or suf.endswith("_ssid"):
+                raw_m = suf.removesuffix("_access_point").removesuffix("_ssid")
+                roaming_by_mac.setdefault(normalize_mac(raw_m), []).append(re_item)
+
+    for reg_entry in reg_entries:
+        if (
+            reg_entry.domain != Platform.DEVICE_TRACKER
+            or not reg_entry.unique_id.startswith(prefix)
+        ):
+            continue
+        mac = normalize_mac(reg_entry.unique_id[len(prefix) :])
+        if coord.is_client_connected(mac):
+            continue
+
+        seen_at = coord.last_seen.get(mac)
+        if seen_at is None:
+            continue
+        if seen_at.tzinfo is None:
+            seen_at = seen_at.replace(tzinfo=timezone.utc)
+        if seen_at > cutoff:
+            continue
+
+        if ssid_filter:
+            known = coord.known_clients.get(mac)
+            client_ssid = (
+                coord.last_known_essid.get(mac)
+                or (known.essid if known else "")
+                or ""
+            ).strip().lower()
+            if client_ssid != ssid_filter:
+                continue
+
+        if skip_person_bound and reg_entry.entity_id in person_bound:
+            skipped_person.append(reg_entry.entity_id)
+            continue
+
+        purged.append(reg_entry.entity_id)
+        if not dry_run:
+            device_id = getattr(reg_entry, "device_id", None)
+            ent_reg.async_remove(reg_entry.entity_id)
+            for extra_sensor in roaming_by_mac.get(mac, ()):
+                ent_reg.async_remove(extra_sensor.entity_id)
+            if device_id:
+                _detach_or_remove_device(dev_reg, device_id, entry.entry_id, ent_reg)
+            coord.last_seen.pop(mac, None)
+            coord.last_known_essid.pop(mac, None)
+            coord.known_clients.pop(mac, None)
+            entry_changed = True
+
+    if entry_changed:
+        await coord.async_flush_client_store()
+
+    return purged, skipped_person
+
+
 async def async_register_services(hass: HomeAssistant) -> None:
     """Register `aruba_instant` services once during integration setup."""
     if not hass.services.has_service(DOMAIN, SERVICE_PURGE_STALE_CLIENTS):
@@ -157,82 +239,21 @@ async def async_register_services(hass: HomeAssistant) -> None:
             ssid_filter = str(call.data.get("ssid") or "").strip().lower()
             skip_person_bound = bool(call.data.get("skip_person_bound", True))
             dry_run = bool(call.data.get("dry_run", True))
-            cutoff = dt_util.utcnow() - timedelta(days=stale_days)
-
-            ent_reg = er.async_get(hass)
-            dev_reg = dr.async_get(hass)
-            person_bound = _collect_person_bound_trackers(hass) if skip_person_bound else set()
 
             purged: list[str] = []
             skipped_person: list[str] = []
 
             for entry in entries:
-                coord = entry.runtime_data.coordinator
-                prefix = f"{entry.entry_id}_"
-                reg_entries = list(
-                    ent_reg.entities.get_entries_for_config_entry_id(entry.entry_id)
+                entry_purged, entry_skipped = await async_purge_stale_clients_for_entry(
+                    hass,
+                    entry,
+                    stale_days=stale_days,
+                    ssid_filter=ssid_filter,
+                    skip_person_bound=skip_person_bound,
+                    dry_run=dry_run,
                 )
-                entry_changed = False
-
-                # Index roaming sensor entries by normalized MAC for cascade cleanup
-                roaming_by_mac: dict[str, list[er.RegistryEntry]] = {}
-                for re_item in reg_entries:
-                    if (
-                        re_item.domain == Platform.SENSOR
-                        and re_item.unique_id.startswith(prefix)
-                    ):
-                        suf = re_item.unique_id[len(prefix) :]
-                        if suf.endswith("_access_point") or suf.endswith("_ssid"):
-                            raw_m = suf.removesuffix("_access_point").removesuffix("_ssid")
-                            roaming_by_mac.setdefault(normalize_mac(raw_m), []).append(re_item)
-
-                for reg_entry in reg_entries:
-                    if (
-                        reg_entry.domain != Platform.DEVICE_TRACKER
-                        or not reg_entry.unique_id.startswith(prefix)
-                    ):
-                        continue
-                    mac = normalize_mac(reg_entry.unique_id[len(prefix) :])
-                    if coord.is_client_connected(mac):
-                        continue
-
-                    seen_at = coord.last_seen.get(mac)
-                    if seen_at is None:
-                        continue
-                    if seen_at.tzinfo is None:
-                        seen_at = seen_at.replace(tzinfo=timezone.utc)
-                    if seen_at > cutoff:
-                        continue
-
-                    if ssid_filter:
-                        known = coord.known_clients.get(mac)
-                        client_ssid = (
-                            coord.last_known_essid.get(mac)
-                            or (known.essid if known else "")
-                            or ""
-                        ).strip().lower()
-                        if client_ssid != ssid_filter:
-                            continue
-
-                    if skip_person_bound and reg_entry.entity_id in person_bound:
-                        skipped_person.append(reg_entry.entity_id)
-                        continue
-
-                    purged.append(reg_entry.entity_id)
-                    if not dry_run:
-                        device_id = getattr(reg_entry, "device_id", None)
-                        ent_reg.async_remove(reg_entry.entity_id)
-                        for extra_sensor in roaming_by_mac.get(mac, ()):
-                            ent_reg.async_remove(extra_sensor.entity_id)
-                        if device_id:
-                            _detach_or_remove_device(dev_reg, device_id, entry.entry_id, ent_reg)
-                        coord.last_seen.pop(mac, None)
-                        coord.last_known_essid.pop(mac, None)
-                        coord.known_clients.pop(mac, None)
-                        entry_changed = True
-
-                if entry_changed:
-                    await coord.async_flush_client_store()
+                purged.extend(entry_purged)
+                skipped_person.extend(entry_skipped)
 
             return {
                 "dry_run": dry_run,

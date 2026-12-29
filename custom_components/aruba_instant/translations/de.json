@@ -128,7 +128,8 @@
           "show_guest_password": "Gast-WLAN-Passwort im Klartext auf QR-Code anzeigen",
           "qr_ssids": "Zusätzliche SSIDs für WLAN-QR-Codes",
           "scan_interval": "Abfrageintervall (Sekunden)",
-          "consider_home": "Nachlaufzeit „Zu Hause“ (Sekunden)"
+          "consider_home": "Nachlaufzeit „Zu Hause“ (Sekunden)",
+          "auto_purge_stale_days": "Veraltete Offline-Clients automatisch entfernen nach (Tagen, 0 = aus)"
         },
         "data_description": {
           "tracked_ssids": "Ausgewählte SSIDs erzeugen aktivierte Tracker; leer lassen, um alle erkannten SSIDs zu verfolgen. Sie können auch benutzerdefinierte/zeitgesteuerte SSIDs eintragen.",
@@ -144,7 +145,8 @@
           "show_guest_password": "Standardmäßig aus Datenschutzgründen deaktiviert. Aktivieren, um SSID und Klartext-Passwort unter dem QR-Bild einzublenden und live als nicht aufgezeichnetes Attribut bereitzustellen.",
           "qr_ssids": "Netzwerke vom Aruba-Typ „guest“ erhalten automatisch einen WLAN-QR-Code. Wählen Sie hier weitere SSIDs aus, falls Ihr Gastnetz als Typ „employee“ angelegt wurde.",
           "scan_interval": "Wie oft AP- und Client-Daten von Aruba abgerufen werden (5–300 s).",
-          "consider_home": "Toleranzzeit, bevor ein schlafendes Smartphone als abwesend markiert wird (verhindert WLAN-Energiespar-Flapping)."
+          "consider_home": "Toleranzzeit, bevor ein schlafendes Smartphone als abwesend markiert wird (verhindert WLAN-Energiespar-Flapping).",
+          "auto_purge_stale_days": "Entfernt Offline-Client-Tracker automatisch nach dieser Anzahl an Tagen (mit Personen verknüpfte Tracker bleiben geschützt; 0 = deaktiviert)."
         }
       },
       "reauth_confirm": {
@@ -310,7 +312,8 @@
           "show_guest_password": "Gast-WLAN-Passwort im Klartext auf QR-Code anzeigen",
           "qr_ssids": "Zusätzliche SSIDs für WLAN-QR-Codes",
           "scan_interval": "Abfrageintervall (Sekunden)",
-          "consider_home": "Nachlaufzeit „Zu Hause“ (Sekunden)"
+          "consider_home": "Nachlaufzeit „Zu Hause“ (Sekunden)",
+          "auto_purge_stale_days": "Veraltete Offline-Clients automatisch entfernen nach (Tagen, 0 = aus)"
         },
         "data_description": {
           "tracked_ssids": "Ausgewählte SSIDs erzeugen aktivierte Tracker; leer lassen, um alle erkannten SSIDs zu verfolgen. Sie können auch benutzerdefinierte/zeitgesteuerte SSIDs eintragen.",
@@ -326,7 +329,8 @@
           "show_guest_password": "Standardmäßig aus Datenschutzgründen deaktiviert. Aktivieren, um SSID und Klartext-Passwort unter dem QR-Bild einzublenden und live als nicht aufgezeichnetes Attribut bereitzustellen.",
           "qr_ssids": "Netzwerke vom Aruba-Typ „guest“ erhalten automatisch einen WLAN-QR-Code. Wählen Sie hier weitere SSIDs aus, falls Ihr Gastnetz als Typ „employee“ angelegt wurde.",
           "scan_interval": "Wie oft AP- und Client-Daten von Aruba abgerufen werden (5–300 s).",
-          "consider_home": "Toleranzzeit, bevor ein schlafendes Smartphone als abwesend markiert wird (verhindert WLAN-Energiespar-Flapping)."
+          "consider_home": "Toleranzzeit, bevor ein schlafendes Smartphone als abwesend markiert wird (verhindert WLAN-Energiespar-Flapping).",
+          "auto_purge_stale_days": "Entfernt Offline-Client-Tracker automatisch nach dieser Anzahl an Tagen (mit Personen verknüpfte Tracker bleiben geschützt; 0 = deaktiviert)."
         }
       }
     }

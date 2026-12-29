@@ -128,7 +128,8 @@
           "show_guest_password": "Show plaintext Guest Wi-Fi password on QR code",
           "qr_ssids": "Additional SSIDs for Wi-Fi QR codes",
           "scan_interval": "Polling interval (seconds)",
-          "consider_home": "Consider home duration (seconds)"
+          "consider_home": "Consider home duration (seconds)",
+          "auto_purge_stale_days": "Auto-purge stale offline clients after (days, 0 = off)"
         },
         "data_description": {
           "tracked_ssids": "Selected SSIDs create enabled trackers; leave empty to track all discovered SSIDs. You can also type custom/scheduled SSIDs.",
@@ -144,7 +145,8 @@
           "show_guest_password": "Off by default for privacy. Enable to print the SSID and cleartext password under the Wi-Fi QR image and expose it as a live unrecorded attribute while active.",
           "qr_ssids": "Networks with Aruba type 'guest' automatically create a Wi-Fi QR code entity. Select extra SSIDs here if your guest network was configured under type 'employee'.",
           "scan_interval": "How often to poll Aruba for AP and client updates (5–300 s).",
-          "consider_home": "Grace period before marking a sleeping smartphone away (prevents Wi-Fi power-save flapping)."
+          "consider_home": "Grace period before marking a sleeping smartphone away (prevents Wi-Fi power-save flapping).",
+          "auto_purge_stale_days": "Automatically remove offline client trackers not seen for this many days (person-bound trackers are always protected; set 0 to disable)."
         }
       },
       "reauth_confirm": {
@@ -310,7 +312,8 @@
           "show_guest_password": "Show plaintext Guest Wi-Fi password on QR code",
           "qr_ssids": "Additional SSIDs for Wi-Fi QR codes",
           "scan_interval": "Polling interval (seconds)",
-          "consider_home": "Consider home duration (seconds)"
+          "consider_home": "Consider home duration (seconds)",
+          "auto_purge_stale_days": "Auto-purge stale offline clients after (days, 0 = off)"
         },
         "data_description": {
           "tracked_ssids": "Selected SSIDs create enabled trackers; leave empty to track all discovered SSIDs. You can also type custom/scheduled SSIDs.",
@@ -326,7 +329,8 @@
           "show_guest_password": "Off by default for privacy. Enable to print the SSID and cleartext password under the Wi-Fi QR image and expose it as a live unrecorded attribute while active.",
           "qr_ssids": "Networks with Aruba type 'guest' automatically create a Wi-Fi QR code entity. Select extra SSIDs here if your guest network was configured under type 'employee'.",
           "scan_interval": "How often to poll Aruba for AP and client updates (5–300 s).",
-          "consider_home": "Grace period before marking a sleeping smartphone away (prevents Wi-Fi power-save flapping)."
+          "consider_home": "Grace period before marking a sleeping smartphone away (prevents Wi-Fi power-save flapping).",
+          "auto_purge_stale_days": "Automatically remove offline client trackers not seen for this many days (person-bound trackers are always protected; set 0 to disable)."
         }
       }
     }

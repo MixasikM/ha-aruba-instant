@@ -43,6 +43,7 @@ from .const import (
     CONF_AP_ID,
     CONF_AP_NAME,
     CONF_APPLY_TO_ALL_NODES,
+    CONF_AUTO_PURGE_STALE_DAYS,
     CONF_CONFIRM_ACTION,
     CONF_CONSIDER_HOME,
     CONF_ENABLE_ROAMING_SENSORS,
@@ -72,6 +73,7 @@ from .const import (
     CONF_VERIFY_SSL,
     CONFIRM_ENABLE_REST,
     CONFIRM_USE_SSH_READONLY,
+    DEFAULT_AUTO_PURGE_STALE_DAYS,
     DEFAULT_CONSIDER_HOME,
     DEFAULT_LEGACY_SSH,
     DEFAULT_MIN_SIGNAL,
@@ -283,6 +285,9 @@ def _extract_filter_options(user_input: Mapping[str, Any]) -> dict[str, Any]:
         CONF_CONSIDER_HOME: int(
             user_input.get(CONF_CONSIDER_HOME, DEFAULT_CONSIDER_HOME)
         ),
+        CONF_AUTO_PURGE_STALE_DAYS: int(
+            user_input.get(CONF_AUTO_PURGE_STALE_DAYS, DEFAULT_AUTO_PURGE_STALE_DAYS)
+        ),
     }
 
 
@@ -410,6 +415,14 @@ def _build_filter_schema(
                 default=int(opts.get(CONF_CONSIDER_HOME, DEFAULT_CONSIDER_HOME)),
             ): NumberSelector(
                 NumberSelectorConfig(min=0, max=1800, step=10, mode=NumberSelectorMode.BOX)
+            ),
+            vol.Required(
+                CONF_AUTO_PURGE_STALE_DAYS,
+                default=int(
+                    opts.get(CONF_AUTO_PURGE_STALE_DAYS, DEFAULT_AUTO_PURGE_STALE_DAYS)
+                ),
+            ): NumberSelector(
+                NumberSelectorConfig(min=0, max=3650, step=1, mode=NumberSelectorMode.BOX)
             ),
         }
     )

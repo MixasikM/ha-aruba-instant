@@ -128,7 +128,8 @@
           "show_guest_password": "Pokaż jawne hasło Wi-Fi dla gości na kodzie QR",
           "qr_ssids": "Dodatkowe sieci SSID dla kodów QR Wi-Fi",
           "scan_interval": "Interwał odpytywania (sekundy)",
-          "consider_home": "Czas uznawania za obecnego (sekundy)"
+          "consider_home": "Czas uznawania za obecnego (sekundy)",
+          "auto_purge_stale_days": "Automatyczne usuwanie nieaktywnych klientów po (dniach, 0 = wył.)"
         },
         "data_description": {
           "tracked_ssids": "Wybrane sieci SSID tworzą włączone encje śledzące; pozostaw puste, aby śledzić wszystkie wykryte SSID. Możesz też wpisać własne lub harmonogramowane SSID.",
@@ -144,7 +145,8 @@
           "show_guest_password": "Domyślnie wyłączone ze względów prywatności. Włącz, aby wyświetlać SSID i jawne hasło pod obrazem QR Wi-Fi oraz udostępniać je jako nierejestrowany atrybut na żywo podczas aktywności.",
           "qr_ssids": "Sieci typu Aruba 'guest' automatycznie tworzą encję kodu QR Wi-Fi. Wybierz tutaj dodatkowe SSID, jeśli sieć gościnna została skonfigurowana jako typ 'employee'.",
           "scan_interval": "Jak często odpytywać Aruba o aktualizacje AP i klientów (5–300 s).",
-          "consider_home": "Okres karencji przed oznaczeniem uśpionego smartfona jako nieobecnego (zapobiega migotaniu stanu przez oszczędzanie energii Wi-Fi)."
+          "consider_home": "Okres karencji przed oznaczeniem uśpionego smartfona jako nieobecnego (zapobiega migotaniu stanu przez oszczędzanie energii Wi-Fi).",
+          "auto_purge_stale_days": "Automatycznie usuwa trackery klientów offline niewidocznych przez tyle dni (trackery przypisane do osób są chronione; 0 = wył.)."
         }
       },
       "reauth_confirm": {
@@ -310,7 +312,8 @@
           "show_guest_password": "Pokaż jawne hasło Wi-Fi dla gości na kodzie QR",
           "qr_ssids": "Dodatkowe sieci SSID dla kodów QR Wi-Fi",
           "scan_interval": "Interwał odpytywania (sekundy)",
-          "consider_home": "Czas uznawania za obecnego (sekundy)"
+          "consider_home": "Czas uznawania za obecnego (sekundy)",
+          "auto_purge_stale_days": "Automatyczne usuwanie nieaktywnych klientów po (dniach, 0 = wył.)"
         },
         "data_description": {
           "tracked_ssids": "Wybrane sieci SSID tworzą włączone encje śledzące; pozostaw puste, aby śledzić wszystkie wykryte SSID. Możesz też wpisać własne lub harmonogramowane SSID.",
@@ -326,7 +329,8 @@
           "show_guest_password": "Domyślnie wyłączone ze względów prywatności. Włącz, aby wyświetlać SSID i jawne hasło pod obrazem QR Wi-Fi oraz udostępniać je jako nierejestrowany atrybut na żywo podczas aktywności.",
           "qr_ssids": "Sieci typu Aruba 'guest' automatycznie tworzą encję kodu QR Wi-Fi. Wybierz tutaj dodatkowe SSID, jeśli sieć gościnna została skonfigurowana jako typ 'employee'.",
           "scan_interval": "Jak często odpytywać Aruba o aktualizacje AP i klientów (5–300 s).",
-          "consider_home": "Okres karencji przed oznaczeniem uśpionego smartfona jako nieobecnego (zapobiega migotaniu stanu przez oszczędzanie energii Wi-Fi)."
+          "consider_home": "Okres karencji przed oznaczeniem uśpionego smartfona jako nieobecnego (zapobiega migotaniu stanu przez oszczędzanie energii Wi-Fi).",
+          "auto_purge_stale_days": "Automatycznie usuwa trackery klientów offline niewidocznych przez tyle dni (trackery przypisane do osób są chronione; 0 = wył.)."
         }
       }
     }

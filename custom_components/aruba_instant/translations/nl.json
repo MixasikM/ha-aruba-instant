@@ -128,7 +128,8 @@
           "show_guest_password": "Gast-wifi-wachtwoord in leesbare tekst op QR-code tonen",
           "qr_ssids": "Extra SSID's voor wifi-QR-codes",
           "scan_interval": "Polling-interval (seconden)",
-          "consider_home": "Duur 'thuis beschouwen' (seconden)"
+          "consider_home": "Duur 'thuis beschouwen' (seconden)",
+          "auto_purge_stale_days": "Verouderde offline clients automatisch opschonen na (dagen, 0 = uit)"
         },
         "data_description": {
           "tracked_ssids": "Geselecteerde SSID's maken ingeschakelde trackers aan; laat leeg om alle ontdekte SSID's te volgen. Je kunt ook aangepaste of geplande SSID's invoeren.",
@@ -144,7 +145,8 @@
           "show_guest_password": "Standaard uitgeschakeld voor privacy. Schakel in om de SSID en het wachtwoord in leesbare tekst onder de wifi-QR-afbeelding af te drukken en als live niet-opgeslagen attribuut weer te geven.",
           "qr_ssids": "Netwerken met Aruba-type 'guest' maken automatisch een wifi-QR-code-entiteit aan. Selecteer hier extra SSID's als je gastnetwerk is geconfigureerd onder het type 'employee'.",
           "scan_interval": "Hoe vaak Aruba wordt gepolld voor AP- en client-updates (5–300 s).",
-          "consider_home": "Respijtperiode voordat een slapende smartphone als afwezig wordt gemarkeerd (voorkomt klapperen door wifi-energiebesparing)."
+          "consider_home": "Respijtperiode voordat een slapende smartphone als afwezig wordt gemarkeerd (voorkomt klapperen door wifi-energiebesparing).",
+          "auto_purge_stale_days": "Verwijdert offline clienttrackers automatisch na dit aantal dagen (aan personen gekoppelde trackers blijven beschermd; 0 = uit)."
         }
       },
       "reauth_confirm": {
@@ -310,7 +312,8 @@
           "show_guest_password": "Gast-wifi-wachtwoord in leesbare tekst op QR-code tonen",
           "qr_ssids": "Extra SSID's voor wifi-QR-codes",
           "scan_interval": "Polling-interval (seconden)",
-          "consider_home": "Duur 'thuis beschouwen' (seconden)"
+          "consider_home": "Duur 'thuis beschouwen' (seconden)",
+          "auto_purge_stale_days": "Verouderde offline clients automatisch opschonen na (dagen, 0 = uit)"
         },
         "data_description": {
           "tracked_ssids": "Geselecteerde SSID's maken ingeschakelde trackers aan; laat leeg om alle ontdekte SSID's te volgen. Je kunt ook aangepaste of geplande SSID's invoeren.",
@@ -326,7 +329,8 @@
           "show_guest_password": "Standaard uitgeschakeld voor privacy. Schakel in om de SSID en het wachtwoord in leesbare tekst onder de wifi-QR-afbeelding af te drukken en als live niet-opgeslagen attribuut weer te geven.",
           "qr_ssids": "Netwerken met Aruba-type 'guest' maken automatisch een wifi-QR-code-entiteit aan. Selecteer hier extra SSID's als je gastnetwerk is geconfigureerd onder het type 'employee'.",
           "scan_interval": "Hoe vaak Aruba wordt gepolld voor AP- en client-updates (5–300 s).",
-          "consider_home": "Respijtperiode voordat een slapende smartphone als afwezig wordt gemarkeerd (voorkomt klapperen door wifi-energiebesparing)."
+          "consider_home": "Respijtperiode voordat een slapende smartphone als afwezig wordt gemarkeerd (voorkomt klapperen door wifi-energiebesparing).",
+          "auto_purge_stale_days": "Verwijdert offline clienttrackers automatisch na dit aantal dagen (aan personen gekoppelde trackers blijven beschermd; 0 = uit)."
         }
       }
     }

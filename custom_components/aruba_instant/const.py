@@ -73,6 +73,8 @@ CONF_SHOW_GUEST_PASSWORD = "show_guest_password"
 CONF_QR_SSIDS = "qr_ssids"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_CONSIDER_HOME = "consider_home"
+CONF_AUTO_PURGE_STALE_DAYS = "auto_purge_stale_days"
+DEFAULT_AUTO_PURGE_STALE_DAYS = 0
 
 UNSELECTED_SSID_IGNORE = "ignore"
 UNSELECTED_SSID_DISABLE = "disable"

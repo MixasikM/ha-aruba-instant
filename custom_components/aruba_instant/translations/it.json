@@ -128,7 +128,8 @@
           "show_guest_password": "Mostra password Wi-Fi ospiti in chiaro sul codice QR",
           "qr_ssids": "SSID aggiuntivi per i codici QR Wi-Fi",
           "scan_interval": "Intervallo di polling (secondi)",
-          "consider_home": "Durata stato In casa (secondi)"
+          "consider_home": "Durata stato In casa (secondi)",
+          "auto_purge_stale_days": "Rimuovi automaticamente i client inattivi dopo (giorni, 0 = disattivato)"
         },
         "data_description": {
           "tracked_ssids": "Gli SSID selezionati creano tracker abilitati; lascia vuoto per tracciare tutti gli SSID rilevati. Puoi anche digitare SSID personalizzati o pianificati.",
@@ -144,7 +145,8 @@
           "show_guest_password": "Disattivato per impostazione predefinita per motivi di privacy. Abilita per stampare SSID e password in chiaro sotto l'immagine QR Wi-Fi ed esporla come attributo live non registrato nella cronologia mentre è attiva.",
           "qr_ssids": "Le reti con tipo Aruba 'guest' creano automaticamente un'entità codice QR Wi-Fi. Seleziona qui SSID aggiuntivi se la tua rete ospiti è stata configurata con tipo 'employee'.",
           "scan_interval": "Frequenza con cui interrogare Aruba per aggiornamenti su AP e client (5–300 s).",
-          "consider_home": "Periodo di grazia prima di contrassegnare come fuori casa uno smartphone in sospensione (previene oscillazioni dovute al risparmio energetico Wi-Fi)."
+          "consider_home": "Periodo di grazia prima di contrassegnare come fuori casa uno smartphone in sospensione (previene oscillazioni dovute al risparmio energetico Wi-Fi).",
+          "auto_purge_stale_days": "Rimuove automaticamente i tracker offline non visti per questi giorni (quelli collegati a persone sono protetti; 0 = disattivato)."
         }
       },
       "reauth_confirm": {
@@ -310,7 +312,8 @@
           "show_guest_password": "Mostra password Wi-Fi ospiti in chiaro sul codice QR",
           "qr_ssids": "SSID aggiuntivi per i codici QR Wi-Fi",
           "scan_interval": "Intervallo di polling (secondi)",
-          "consider_home": "Durata stato In casa (secondi)"
+          "consider_home": "Durata stato In casa (secondi)",
+          "auto_purge_stale_days": "Rimuovi automaticamente i client inattivi dopo (giorni, 0 = disattivato)"
         },
         "data_description": {
           "tracked_ssids": "Gli SSID selezionati creano tracker abilitati; lascia vuoto per tracciare tutti gli SSID rilevati. Puoi anche digitare SSID personalizzati o pianificati.",
@@ -326,7 +329,8 @@
           "show_guest_password": "Disattivato per impostazione predefinita per motivi di privacy. Abilita per stampare SSID e password in chiaro sotto l'immagine QR Wi-Fi ed esporla come attributo live non registrato nella cronologia mentre è attiva.",
           "qr_ssids": "Le reti con tipo Aruba 'guest' creano automaticamente un'entità codice QR Wi-Fi. Seleziona qui SSID aggiuntivi se la tua rete ospiti è stata configurata con tipo 'employee'.",
           "scan_interval": "Frequenza con cui interrogare Aruba per aggiornamenti su AP e client (5–300 s).",
-          "consider_home": "Periodo di grazia prima di contrassegnare come fuori casa uno smartphone in sospensione (previene oscillazioni dovute al risparmio energetico Wi-Fi)."
+          "consider_home": "Periodo di grazia prima di contrassegnare come fuori casa uno smartphone in sospensione (previene oscillazioni dovute al risparmio energetico Wi-Fi).",
+          "auto_purge_stale_days": "Rimuove automaticamente i tracker offline non visti per questi giorni (quelli collegati a persone sono protetti; 0 = disattivato)."
         }
       }
     }

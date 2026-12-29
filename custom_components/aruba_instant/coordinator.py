@@ -28,6 +28,7 @@ UpdateFailedUnreachable = getattr(_uc, "UpdateFailedUnreachable", UpdateFailed)
 
 from .const import (
     ACTIVE_UPGRADE_FIRMWARE_REFRESH_SECONDS,
+    CONF_AUTO_PURGE_STALE_DAYS,
     CONF_CONSIDER_HOME,
     CONF_ENABLE_ROAMING_SENSORS,
     CONF_ENABLE_WRITE_CONTROLS,
@@ -42,6 +43,7 @@ from .const import (
     CONF_TRACK_UNNAMED_CLIENTS,
     CONF_TRACKED_SSIDS,
     CONF_UNSELECTED_SSID_MODE,
+    DEFAULT_AUTO_PURGE_STALE_DAYS,
     DEFAULT_CONSIDER_HOME,
     DEFAULT_FIRMWARE_REFRESH_SECONDS,
     DEFAULT_INTERFACE_REFRESH_SECONDS,
@@ -145,6 +147,7 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
         self._last_interface_fetch: datetime | None = None
         self._active_uplink_issue_ids: set[str] = set()
         self._last_conductor_name: str | None = None
+        self._last_auto_purge: datetime | None = None
         self._store: Store[dict[str, Any]] = Store(
             hass,
             version=1,
@@ -158,6 +161,18 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
             self.config_entry.options.get(CONF_CONSIDER_HOME, DEFAULT_CONSIDER_HOME)
         )
         return timedelta(seconds=max(0, seconds))
+
+    @property
+    def auto_purge_stale_days(self) -> int:
+        """Return age threshold in days for automatic stale offline client cleanup (0 = disabled)."""
+        return max(
+            0,
+            int(
+                self.config_entry.options.get(
+                    CONF_AUTO_PURGE_STALE_DAYS, DEFAULT_AUTO_PURGE_STALE_DAYS
+                )
+            ),
+        )
 
     @property
     def enable_roaming_sensors(self) -> bool:
@@ -874,6 +889,36 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
             clients_updated = True
         if clients_updated:
             self.schedule_store_save()
+
+        # Automatic periodic stale-client registry cleanup when configured (after runtime_data is ready)
+        if (
+            self.auto_purge_stale_days > 0
+            and getattr(self.config_entry, "runtime_data", None) is not None
+            and (
+                self._last_auto_purge is None
+                or (now - self._last_auto_purge) >= timedelta(hours=6)
+            )
+        ):
+            self._last_auto_purge = now
+            from .services import async_purge_stale_clients_for_entry  # noqa: PLC0415
+
+            try:
+                purged, _ = await async_purge_stale_clients_for_entry(
+                    self.hass,
+                    self.config_entry,
+                    stale_days=self.auto_purge_stale_days,
+                    skip_person_bound=True,
+                    dry_run=False,
+                )
+                if purged:
+                    _LOGGER.info(
+                        "Auto-purged %d stale client(s) older than %d day(s) for '%s'",
+                        len(purged),
+                        self.auto_purge_stale_days,
+                        self.site_name,
+                    )
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.debug("Automatic stale client purge skipped: %s", exc)
 
         return snapshot
 

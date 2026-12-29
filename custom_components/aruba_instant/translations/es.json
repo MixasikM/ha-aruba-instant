@@ -128,7 +128,8 @@
           "show_guest_password": "Mostrar contraseña de Wi-Fi de invitados en texto plano en el código QR",
           "qr_ssids": "SSIDs adicionales para códigos QR de Wi-Fi",
           "scan_interval": "Intervalo de sondeo (segundos)",
-          "consider_home": "Duración de ausencia antes de marcar fuera de casa (segundos)"
+          "consider_home": "Duración de ausencia antes de marcar fuera de casa (segundos)",
+          "auto_purge_stale_days": "Purgar automáticamente clientes inactivos tras (días, 0 = desactivado)"
         },
         "data_description": {
           "tracked_ssids": "Los SSIDs seleccionados crean rastreadores habilitados; déjelo vacío para supervisar todos los SSIDs descubiertos. También puede escribir SSIDs personalizados o programados.",
@@ -144,7 +145,8 @@
           "show_guest_password": "Desactivado por defecto por privacidad. Actívelo para mostrar el SSID y la contraseña en texto plano debajo de la imagen QR de Wi-Fi y exponerla como atributo activo no registrado mientras esté habilitado.",
           "qr_ssids": "Las redes con tipo Aruba 'guest' crean automáticamente una entidad de código QR de Wi-Fi. Seleccione aquí SSIDs adicionales si su red de invitados se configuró con el tipo 'employee'.",
           "scan_interval": "Frecuencia con la que se consulta a Aruba para actualizar Puntos de acceso y clientes (5–300 s).",
-          "consider_home": "Periodo de gracia antes de marcar como ausente un teléfono en reposo (evita oscilaciones por ahorro de energía Wi-Fi)."
+          "consider_home": "Periodo de gracia antes de marcar como ausente un teléfono en reposo (evita oscilaciones por ahorro de energía Wi-Fi).",
+          "auto_purge_stale_days": "Elimina automáticamente los rastreadores sin conexión tras estos días (los vinculados a personas quedan protegidos; 0 = desactivado)."
         }
       },
       "reauth_confirm": {
@@ -310,7 +312,8 @@
           "show_guest_password": "Mostrar contraseña de Wi-Fi de invitados en texto plano en el código QR",
           "qr_ssids": "SSIDs adicionales para códigos QR de Wi-Fi",
           "scan_interval": "Intervalo de sondeo (segundos)",
-          "consider_home": "Duración de ausencia antes de marcar fuera de casa (segundos)"
+          "consider_home": "Duración de ausencia antes de marcar fuera de casa (segundos)",
+          "auto_purge_stale_days": "Purgar automáticamente clientes inactivos tras (días, 0 = desactivado)"
         },
         "data_description": {
           "tracked_ssids": "Los SSIDs seleccionados crean rastreadores habilitados; déjelo vacío para supervisar todos los SSIDs descubiertos. También puede escribir SSIDs personalizados o programados.",
@@ -326,7 +329,8 @@
           "show_guest_password": "Desactivado por defecto por privacidad. Actívelo para mostrar el SSID y la contraseña en texto plano debajo de la imagen QR de Wi-Fi y exponerla como atributo activo no registrado mientras esté habilitado.",
           "qr_ssids": "Las redes con tipo Aruba 'guest' crean automáticamente una entidad de código QR de Wi-Fi. Seleccione aquí SSIDs adicionales si su red de invitados se configuró con el tipo 'employee'.",
           "scan_interval": "Frecuencia con la que se consulta a Aruba para actualizar Puntos de acceso y clientes (5–300 s).",
-          "consider_home": "Periodo de gracia antes de marcar como ausente un teléfono en reposo (evita oscilaciones por ahorro de energía Wi-Fi)."
+          "consider_home": "Periodo de gracia antes de marcar como ausente un teléfono en reposo (evita oscilaciones por ahorro de energía Wi-Fi).",
+          "auto_purge_stale_days": "Elimina automáticamente los rastreadores sin conexión tras estos días (los vinculados a personas quedan protegidos; 0 = desactivado)."
         }
       }
     }
