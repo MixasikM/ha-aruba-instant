@@ -149,6 +149,7 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
         self._last_conductor_name: str | None = None
         self._last_auto_purge: datetime | None = None
         self._led_quiet_mode: bool | None = None
+        self._ap_led_blinking: dict[str, bool] = {}
         self._store: Store[dict[str, Any]] = Store(
             hass,
             version=1,
@@ -184,6 +185,28 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
     def enable_write_controls(self) -> bool:
         """Return True if opt-in write controls (switches, reboot button, firmware install) are enabled."""
         return bool(self.config_entry.options.get(CONF_ENABLE_WRITE_CONTROLS, False))
+
+    def _notify_listeners(self) -> None:
+        """Push current snapshot or notify listeners after local state updates."""
+        if self.data is not None and hasattr(self, "async_set_updated_data"):
+            self.async_set_updated_data(self.data)
+        elif hasattr(self, "async_update_listeners"):
+            self.async_update_listeners()
+        else:
+            for cb in list(getattr(self, "_listeners", ())):
+                cb()
+
+    def is_ap_led_blinking(self, ap_stable_id: str) -> bool:
+        """Return True if identify/blink LED mode was toggled on for this AP."""
+        return bool(self._ap_led_blinking.get(ap_stable_id, False))
+
+    def set_ap_led_blinking(self, ap_stable_id: str, blinking: bool) -> None:
+        """Update tracked identify/blink LED state for an AP and notify listeners."""
+        if blinking:
+            self._ap_led_blinking[ap_stable_id] = True
+        else:
+            self._ap_led_blinking.pop(ap_stable_id, None)
+        self._notify_listeners()
 
     def set_led_quiet_mode_optimistic(self, enabled: bool) -> None:
         """Optimistically update LED quiet mode after successful CLI toggle."""
@@ -456,7 +479,9 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                 elif self.enable_write_controls and reg_entry.disabled_by == er.RegistryEntryDisabler.INTEGRATION:
                     registry.async_update_entity(reg_entry.entity_id, disabled_by=None)
                 continue
-            elif reg_entry.domain == Platform.SWITCH and suffix.endswith("_enabled"):
+            elif reg_entry.domain == Platform.SWITCH and (
+                suffix.endswith("_enabled") or suffix.endswith("_led_blink")
+            ):
                 if not self.enable_write_controls and reg_entry.disabled_by is None:
                     registry.async_update_entity(
                         reg_entry.entity_id,
@@ -812,6 +837,7 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
 
         for ap in snapshot.access_points:
             if not ap.online:
+                self._ap_led_blinking.pop(ap.stable_id, None)
                 continue
             self._checked_missing_aps.discard(ap.stable_id)
             ap_meta = {

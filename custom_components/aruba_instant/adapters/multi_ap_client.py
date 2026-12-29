@@ -237,6 +237,11 @@ class AutoTransportClient(BaseArubaClusterClient):
         self._rest_client._last_led_quiet_mode = enabled
         self._ssh_client._last_led_quiet_mode = enabled
 
+    async def async_set_ap_led_blink(self, ap_ip: str, blinking: bool) -> None:
+        """Toggle physical identify/blink LED mode on a single AP via SSH CLI."""
+        self._ssh_client.set_known_peer_ips(self._rest_client.get_known_peer_ips())
+        await self._ssh_client.async_set_ap_led_blink(ap_ip, blinking)
+
     async def async_upgrade_firmware(
         self,
         image_url: str,
@@ -602,6 +607,17 @@ class MultiApClusterClient(BaseArubaClusterClient):
         if len(errors) == len(results) and errors:
             raise errors[0]
 
+    async def async_set_ap_led_blink(self, ap_ip: str, blinking: bool) -> None:
+        """Toggle physical identify/blink LED mode on the matching standalone AP."""
+        target = ap_ip.strip()
+        for idx, node in enumerate(self._nodes):
+            host = str(node.get("host", "")).strip()
+            known_ips = self._node_ap_ips.get(idx, {host})
+            if target == host or target in known_ips:
+                await self._clients[idx].async_set_ap_led_blink(target, blinking)
+                return
+        raise ArubaConnectionError(f"No configured AP node matches IP {target}")
+
     async def async_set_ssid_password(self, profile_name: str, passphrase: str) -> None:
         """Update an SSID profile WPA passphrase across node clients advertising it."""
         matching_indices = [
@@ -646,6 +662,17 @@ class MultiApClusterClient(BaseArubaClusterClient):
         errors = [res for res in results if isinstance(res, BaseException)]
         if len(errors) == len(results) and errors:
             raise errors[0]
+
+    async def async_set_ap_led_blink(self, ap_ip: str, blinking: bool) -> None:
+        """Toggle physical identify/blink LED mode on the matching standalone AP."""
+        target = ap_ip.strip()
+        for idx, node in enumerate(self._nodes):
+            host = str(node.get("host", "")).strip()
+            known_ips = self._node_ap_ips.get(idx, {host})
+            if target == host or target in known_ips:
+                await self._clients[idx].async_set_ap_led_blink(target, blinking)
+                return
+        raise ArubaConnectionError(f"No configured AP node matches IP {target}")
 
     async def async_upgrade_firmware(
         self,
@@ -692,3 +719,14 @@ class MultiApClusterClient(BaseArubaClusterClient):
         errors = [res for res in results if isinstance(res, BaseException)]
         if len(errors) == len(results) and errors:
             raise errors[0]
+
+    async def async_set_ap_led_blink(self, ap_ip: str, blinking: bool) -> None:
+        """Toggle physical identify/blink LED mode on the matching standalone AP."""
+        target = ap_ip.strip()
+        for idx, node in enumerate(self._nodes):
+            host = str(node.get("host", "")).strip()
+            known_ips = self._node_ap_ips.get(idx, {host})
+            if target == host or target in known_ips:
+                await self._clients[idx].async_set_ap_led_blink(target, blinking)
+                return
+        raise ArubaConnectionError(f"No configured AP node matches IP {target}")

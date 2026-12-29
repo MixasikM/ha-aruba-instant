@@ -1203,3 +1203,8 @@ class ArubaRestClient(BaseArubaClusterClient):
         delegate = self._build_cli_ssh_delegate()
         await delegate.async_set_led_quiet_mode(enabled)
         self._last_led_quiet_mode = enabled
+
+    async def async_set_ap_led_blink(self, ap_ip: str, blinking: bool) -> None:
+        """Toggle physical identify/blink LED mode on a single AP via SSH CLI."""
+        delegate = self._build_cli_ssh_delegate()
+        await delegate.async_set_ap_led_blink(ap_ip, blinking)

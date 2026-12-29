@@ -648,6 +648,9 @@
             "name": "Tipo de red"
           }
         }
+      },
+      "ap_led_blink": {
+        "name": "Identificar AP (parpadear LED)"
       }
     },
     "device_tracker": {

@@ -648,6 +648,9 @@
             "name": "Tipo di rete"
           }
         }
+      },
+      "ap_led_blink": {
+        "name": "Identifica AP (lampeggio LED)"
       }
     },
     "device_tracker": {

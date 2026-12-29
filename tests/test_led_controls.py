@@ -34,6 +34,11 @@ from custom_components.aruba_instant.light import (
     ArubaClusterStatusLedsLight,
     async_setup_entry as async_setup_light,
 )
+from custom_components.aruba_instant.ports.cluster_client import ArubaConnectionError
+from custom_components.aruba_instant.switch import (
+    ArubaApLedBlinkSwitch,
+    async_setup_entry as async_setup_switch,
+)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -168,6 +173,7 @@ async def test_cluster_status_leds_light_setup_toggle_and_legacy_cleanup() -> No
     entry.runtime_data = types.SimpleNamespace(
         coordinator=coord,
         site_name="TestSite",
+        cluster_device_id="hub_dev_1",
         infrastructure_subentry_id="infra_sub",
     )
 
@@ -202,3 +208,133 @@ async def test_cluster_status_leds_light_setup_toggle_and_legacy_cleanup() -> No
 
     with pytest.raises(HomeAssistantError):
         await light.async_turn_off()
+
+
+async def test_ssh_rest_auto_and_multi_ap_led_blink(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify per-AP LED blink commands, IP validation, and transport delegation."""
+    ssh = ArubaSshClient("192.0.2.10", "admin", "secret")
+    calls: list[tuple[list[str], str | None]] = []
+
+    async def _fake_priv(cmds: list[str], *, target_host: str | None = None) -> list[str]:
+        calls.append((list(cmds), target_host))
+        return [""]
+
+    monkeypatch.setattr(ssh, "_run_privileged_commands", _fake_priv)
+    await ssh.async_set_ap_led_blink("192.0.2.12", True)
+    await ssh.async_set_ap_led_blink("192.0.2.12", False)
+    assert calls == [
+        (["ap-leds blink"], "192.0.2.12"),
+        (["ap-leds normal"], "192.0.2.12"),
+    ]
+
+    with pytest.raises(ArubaConnectionError):
+        await ssh.async_set_ap_led_blink("192.0.2.12; reload", True)
+
+    rest = ArubaRestClient(object(), "192.0.2.10", "admin", "secret")  # type: ignore[arg-type]
+    delegate = ArubaSshClient("192.0.2.10", "admin", "secret")
+    delegate.async_set_ap_led_blink = AsyncMock()  # type: ignore[method-assign]
+    monkeypatch.setattr(rest, "_build_cli_ssh_delegate", lambda: delegate)
+    await rest.async_set_ap_led_blink("192.0.2.12", True)
+    delegate.async_set_ap_led_blink.assert_awaited_once_with("192.0.2.12", True)
+
+    auto = AutoTransportClient(rest, ssh)
+    await auto.async_set_ap_led_blink("192.0.2.12", False)
+    assert calls[-1] == (["ap-leds normal"], "192.0.2.12")
+
+    n1 = ArubaSshClient("192.0.2.11", "admin", "secret")
+    n2 = ArubaSshClient("192.0.2.12", "admin", "secret")
+    n2.async_set_ap_led_blink = AsyncMock()  # type: ignore[method-assign]
+    multi = MultiApClusterClient(
+        object(),  # type: ignore[arg-type]
+        [{"host": "192.0.2.11"}, {"host": "192.0.2.12"}],
+        "Site",
+        node_clients=[n1, n2],
+    )
+    await multi.async_set_ap_led_blink("192.0.2.12", True)
+    n2.async_set_ap_led_blink.assert_awaited_once_with("192.0.2.12", True)
+
+
+async def test_ap_led_blink_switch_setup_toggle_and_offline_reset() -> None:
+    """Verify ArubaApLedBlinkSwitch availability, toggle, offline reset, and registry sync."""
+    hass = HomeAssistant()
+    entry = ConfigEntry(
+        entry_id="blink_entry",
+        title="TestSite",
+        data={CONF_TOPOLOGY_MODE: TOPOLOGY_CLUSTER, CONF_SITE_NAME: "TestSite"},
+        options={CONF_ENABLE_WRITE_CONTROLS: True},
+    )
+
+    class _FakeBlinkClient:
+        def __init__(self) -> None:
+            self.online = True
+            self.calls: list[tuple[str, bool]] = []
+
+        async def async_fetch_snapshot(self) -> ClusterSnapshot:
+            return ClusterSnapshot(
+                summary=ClusterSummary(name="TestSite", vc_ip="192.0.2.10"),
+                access_points=[
+                    AccessPoint(
+                        name="AP-Lobby",
+                        ip_address="192.0.2.11",
+                        mac="aa:bb:cc:00:00:01",
+                        serial="CNTEST0001",
+                        model="325",
+                        online=self.online,
+                    )
+                ],
+            )
+
+        async def async_set_ap_led_blink(self, ap_ip: str, blinking: bool) -> None:
+            self.calls.append((ap_ip, blinking))
+
+        async def async_close(self) -> None:
+            return None
+
+    client = _FakeBlinkClient()
+    coord = ArubaDataUpdateCoordinator(
+        hass=hass,
+        config_entry=entry,
+        client=client,  # type: ignore[arg-type]
+        site_name="TestSite",
+        topology_mode=TOPOLOGY_CLUSTER,
+    )
+    await coord.async_config_entry_first_refresh()
+    entry.runtime_data = types.SimpleNamespace(
+        coordinator=coord,
+        site_name="TestSite",
+        cluster_device_id="hub_dev_1",
+        infrastructure_subentry_id="infra_sub",
+    )
+
+    added: list[Any] = []
+    await async_setup_switch(hass, entry, lambda ents, **_kw: added.extend(ents))  # type: ignore[arg-type]
+    blink_sw = next(e for e in added if isinstance(e, ArubaApLedBlinkSwitch))
+    assert blink_sw.entity_id == "switch.aruba_ap_lobby_led_blink"
+    assert blink_sw.available is True
+    assert blink_sw.is_on is False
+
+    await blink_sw.async_turn_on()
+    assert client.calls == [("192.0.2.11", True)]
+    assert blink_sw.is_on is True
+
+    # Offline AP clears tracked blink state and makes switch unavailable
+    client.online = False
+    await coord.async_refresh()
+    assert blink_sw.is_on is False
+    assert blink_sw.available is False
+
+    # Disabling write controls disables switch in entity registry and blocks writes
+    ent_reg = er.async_get(hass)
+    ent_reg.entities.items[blink_sw.entity_id] = er.RegistryEntry(
+        entity_id=blink_sw.entity_id,
+        domain=Platform.SWITCH,
+        platform=DOMAIN,
+        unique_id=blink_sw.unique_id,
+        config_entry_id=entry.entry_id,
+    )
+    entry.options[CONF_ENABLE_WRITE_CONTROLS] = False
+    coord.sync_registry_filters()
+    assert ent_reg.entities.items[blink_sw.entity_id].disabled_by == er.RegistryEntryDisabler.INTEGRATION
+
+    with pytest.raises(HomeAssistantError):
+        await blink_sw.async_turn_on()

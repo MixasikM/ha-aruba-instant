@@ -648,6 +648,9 @@
             "name": "Netzwerktyp"
           }
         }
+      },
+      "ap_led_blink": {
+        "name": "AP identifizieren (LED blinkt)"
       }
     },
     "device_tracker": {

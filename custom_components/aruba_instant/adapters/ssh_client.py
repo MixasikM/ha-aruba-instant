@@ -416,9 +416,16 @@ class ArubaSshClient(BaseArubaClusterClient):
         """No persistent socket held between polls."""
         return None
 
-    async def _run_privileged_commands(self, commands: list[str]) -> list[str]:
+    async def _run_privileged_commands(
+        self, commands: list[str], *, target_host: str | None = None
+    ) -> list[str]:
         """Open a privileged `#` SSH PTY, validate each command, and return outputs."""
-        conn = await self._connect()
+        conn = (
+            await self._connect_single(target_host)
+            if target_host is not None
+            else await self._connect()
+        )
+        dial_label = target_host or self.host
         process: Any = None
         outputs: list[str] = []
         try:
@@ -429,21 +436,21 @@ class ArubaSshClient(BaseArubaClusterClient):
                 ),
                 timeout=self.timeout,
             )
-            banner = await _read_until_prompt(process, self.timeout, self.host)
+            banner = await _read_until_prompt(process, self.timeout, dial_label)
             if banner.rstrip().endswith(">"):
                 raise ArubaReadOnlyCliError(
-                    f"Account on {self.host} lacks privileged '#' enable mode",
-                    host=self.host,
+                    f"Account on {dial_label} lacks privileged '#' enable mode",
+                    host=dial_label,
                 )
 
             for cmd in commands:
                 process.stdin.write(f"{cmd}\n")
-                out = await _read_until_prompt(process, self.timeout, self.host)
+                out = await _read_until_prompt(process, self.timeout, dial_label)
                 outputs.append(out)
                 if _CLI_ERROR_RE.search(out):
                     raise ArubaReadOnlyCliError(
-                        f"CLI rejected '{cmd}' on {self.host}: {out.strip()[:200]}",
-                        host=self.host,
+                        f"CLI rejected '{cmd}' on {dial_label}: {out.strip()[:200]}",
+                        host=dial_label,
                     )
             process.stdin.write("exit\n")
             return outputs
@@ -747,3 +754,19 @@ class ArubaSshClient(BaseArubaClusterClient):
                 ]
             )
             self._last_led_quiet_mode = enabled
+
+    async def async_set_ap_led_blink(self, ap_ip: str, blinking: bool) -> None:
+        """Toggle physical identify/blink LED mode (`ap-leds blink/normal`) on a single AP."""
+        target = str(ap_ip or "").strip()
+        if not target or _INVALID_CLI_ARG_RE.search(target):
+            raise ArubaConnectionError(
+                f"Invalid target AP IP for LED blink: {ap_ip!r}", host=self.host
+            )
+        cmd = "ap-leds blink" if blinking else "ap-leds normal"
+        dial_host = (
+            self.host
+            if self._local_ap_ip and target == self._local_ap_ip and not _is_usable_ip(self.host)
+            else target
+        )
+        async with self._lock:
+            await self._run_privileged_commands([cmd], target_host=dial_host)

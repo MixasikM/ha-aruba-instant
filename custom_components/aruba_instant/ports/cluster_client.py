@@ -130,3 +130,9 @@ class BaseArubaClusterClient(ABC):
         raise ArubaReadOnlyCliError(
             "LED quiet mode control is not supported by this transport client"
         )
+
+    async def async_set_ap_led_blink(self, ap_ip: str, blinking: bool) -> None:
+        """Toggle physical identify/blink LED mode on a single AP (opt-in write operation)."""
+        raise ArubaReadOnlyCliError(
+            "AP LED blink control is not supported by this transport client"
+        )

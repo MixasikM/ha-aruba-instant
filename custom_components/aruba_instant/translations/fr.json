@@ -648,6 +648,9 @@
             "name": "Type de réseau"
           }
         }
+      },
+      "ap_led_blink": {
+        "name": "Identifier le PA (clignoter LED)"
       }
     },
     "device_tracker": {

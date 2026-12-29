@@ -648,6 +648,9 @@
             "name": "Typ sieci"
           }
         }
+      },
+      "ap_led_blink": {
+        "name": "Zidentyfikuj AP (miganie LED)"
       }
     },
     "device_tracker": {
