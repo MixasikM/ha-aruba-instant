@@ -686,6 +686,11 @@
           }
         }
       }
+    },
+    "light": {
+      "cluster_status_leds": {
+        "name": "Diody LED stanu"
+      }
     }
   },
   "services": {

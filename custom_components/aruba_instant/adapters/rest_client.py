@@ -36,6 +36,7 @@ from ..engine.parsers import (
     parse_global_stats,
     parse_image_check_xml,
     parse_interface_counters,
+    parse_led_quiet_mode,
     parse_ssid_security_configs,
     parse_summary,
 )
@@ -257,6 +258,7 @@ class ArubaRestClient(BaseArubaClusterClient):
         self._vc_vip_failures: dict[str, int] = {}
         self._vc_vip_cooldown: dict[str, int] = {}
         self._legacy_ssl_context: ssl.SSLContext | None = None
+        self._last_led_quiet_mode: bool | None = None
         self._lock = asyncio.Lock()
 
     async def _build_legacy_ssl_context(self) -> ssl.SSLContext:
@@ -1080,6 +1082,9 @@ class ArubaRestClient(BaseArubaClusterClient):
                     raise
                 run_cfg_raw = ""
             ssid_configs = parse_ssid_security_configs(run_cfg_raw)
+            led_mode = parse_led_quiet_mode(run_cfg_raw)
+            if led_mode is not None:
+                self._last_led_quiet_mode = led_mode
             return iface_by_ip, ssid_configs
 
     async def async_fetch_firmware_details(
@@ -1176,3 +1181,25 @@ class ArubaRestClient(BaseArubaClusterClient):
                     }
                 },
             )
+
+    def _build_cli_ssh_delegate(self) -> Any:
+        """Build an on-demand SSH CLI delegate for actions not exposed over REST :4343."""
+        from .ssh_client import ArubaSshClient
+
+        delegate = ArubaSshClient(
+            host=self._active_host or self.host,
+            username=self.username,
+            password=self.password,
+        )
+        delegate.set_known_peer_ips(self._known_peer_ips)
+        return delegate
+
+    def get_led_quiet_mode(self) -> bool | None:
+        """Return latest parsed cluster LED quiet mode (`led-off`) if known."""
+        return self._last_led_quiet_mode
+
+    async def async_set_led_quiet_mode(self, enabled: bool) -> None:
+        """Toggle cluster AP LED quiet mode via on-demand SSH CLI delegation."""
+        delegate = self._build_cli_ssh_delegate()
+        await delegate.async_set_led_quiet_mode(enabled)
+        self._last_led_quiet_mode = enabled

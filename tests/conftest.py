@@ -83,6 +83,7 @@ def _install_ha_stubs() -> None:
         UPDATE = "update"
         BUTTON = "button"
         SWITCH = "switch"
+        LIGHT = "light"
         IMAGE = "image"
 
     class EntityCategory(str, Enum):
@@ -988,6 +989,18 @@ def _install_ha_stubs() -> None:
     switch_comp.DOMAIN = "switch"  # type: ignore[attr-defined]
     switch_comp.SwitchEntity = SwitchEntity  # type: ignore[attr-defined]
 
+    light_comp = types.ModuleType("homeassistant.components.light")
+
+    class ColorMode(str, Enum):
+        ONOFF = "onoff"
+
+    class LightEntity(_BaseEntity):
+        pass
+
+    light_comp.DOMAIN = "light"  # type: ignore[attr-defined]
+    light_comp.ColorMode = ColorMode  # type: ignore[attr-defined]
+    light_comp.LightEntity = LightEntity  # type: ignore[attr-defined]
+
     image_comp = types.ModuleType("homeassistant.components.image")
 
     class ImageEntity(_BaseEntity):
@@ -1203,6 +1216,7 @@ def _install_ha_stubs() -> None:
             "homeassistant.components.update": update_comp,
             "homeassistant.components.button": button_comp,
             "homeassistant.components.switch": switch_comp,
+            "homeassistant.components.light": light_comp,
             "homeassistant.components.image": image_comp,
             "homeassistant.components.diagnostics": diag_comp,
             "homeassistant.components.http": http_comp,

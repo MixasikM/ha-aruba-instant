@@ -222,6 +222,21 @@ class AutoTransportClient(BaseArubaClusterClient):
                 raise
             await self._ssh_client.async_set_ssid_password(profile_name, passphrase)
 
+    def get_led_quiet_mode(self) -> bool | None:
+        """Return latest parsed cluster LED quiet mode (`led-off`) if known."""
+        pref = self._preferred_client().get_led_quiet_mode()
+        if pref is not None:
+            return pref
+        other = self._ssh_client if self._preferred_client() is self._rest_client else self._rest_client
+        return other.get_led_quiet_mode()
+
+    async def async_set_led_quiet_mode(self, enabled: bool) -> None:
+        """Toggle cluster AP LED quiet mode via SSH CLI and update both transports."""
+        self._ssh_client.set_known_peer_ips(self._rest_client.get_known_peer_ips())
+        await self._ssh_client.async_set_led_quiet_mode(enabled)
+        self._rest_client._last_led_quiet_mode = enabled
+        self._ssh_client._last_led_quiet_mode = enabled
+
     async def async_upgrade_firmware(
         self,
         image_url: str,
@@ -563,6 +578,30 @@ class MultiApClusterClient(BaseArubaClusterClient):
         if len(errors) == len(results):
             raise errors[0]
 
+    def get_led_quiet_mode(self) -> bool | None:
+        """Return True if any active standalone AP node reports LED quiet mode."""
+        vals = [
+            val
+            for client in self._clients
+            if (val := client.get_led_quiet_mode()) is not None
+        ]
+        if not vals:
+            return None
+        return any(vals)
+
+    async def async_set_led_quiet_mode(self, enabled: bool) -> None:
+        """Toggle LED quiet mode across all active standalone AP nodes."""
+        results = await asyncio.gather(
+            *(client.async_set_led_quiet_mode(enabled) for client in self._clients),
+            return_exceptions=True,
+        )
+        for res in results:
+            if isinstance(res, asyncio.CancelledError):
+                raise res
+        errors = [res for res in results if isinstance(res, BaseException)]
+        if len(errors) == len(results) and errors:
+            raise errors[0]
+
     async def async_set_ssid_password(self, profile_name: str, passphrase: str) -> None:
         """Update an SSID profile WPA passphrase across node clients advertising it."""
         matching_indices = [
@@ -582,6 +621,30 @@ class MultiApClusterClient(BaseArubaClusterClient):
                 raise res
         errors = [res for res in results if isinstance(res, BaseException)]
         if len(errors) == len(results):
+            raise errors[0]
+
+    def get_led_quiet_mode(self) -> bool | None:
+        """Return True if any active standalone AP node reports LED quiet mode."""
+        vals = [
+            val
+            for client in self._clients
+            if (val := client.get_led_quiet_mode()) is not None
+        ]
+        if not vals:
+            return None
+        return any(vals)
+
+    async def async_set_led_quiet_mode(self, enabled: bool) -> None:
+        """Toggle LED quiet mode across all active standalone AP nodes."""
+        results = await asyncio.gather(
+            *(client.async_set_led_quiet_mode(enabled) for client in self._clients),
+            return_exceptions=True,
+        )
+        for res in results:
+            if isinstance(res, asyncio.CancelledError):
+                raise res
+        errors = [res for res in results if isinstance(res, BaseException)]
+        if len(errors) == len(results) and errors:
             raise errors[0]
 
     async def async_upgrade_firmware(
@@ -604,4 +667,28 @@ class MultiApClusterClient(BaseArubaClusterClient):
                 raise res
         errors = [res for res in results if isinstance(res, BaseException)]
         if len(errors) == len(results):
+            raise errors[0]
+
+    def get_led_quiet_mode(self) -> bool | None:
+        """Return True if any active standalone AP node reports LED quiet mode."""
+        vals = [
+            val
+            for client in self._clients
+            if (val := client.get_led_quiet_mode()) is not None
+        ]
+        if not vals:
+            return None
+        return any(vals)
+
+    async def async_set_led_quiet_mode(self, enabled: bool) -> None:
+        """Toggle LED quiet mode across all active standalone AP nodes."""
+        results = await asyncio.gather(
+            *(client.async_set_led_quiet_mode(enabled) for client in self._clients),
+            return_exceptions=True,
+        )
+        for res in results:
+            if isinstance(res, asyncio.CancelledError):
+                raise res
+        errors = [res for res in results if isinstance(res, BaseException)]
+        if len(errors) == len(results) and errors:
             raise errors[0]

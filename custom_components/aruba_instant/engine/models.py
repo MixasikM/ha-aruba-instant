@@ -241,6 +241,7 @@ class ClusterSnapshot:
     firmware_check: FirmwareCheckResult | None = None
     cluster_stats: ClusterTrafficStats | None = None
     ssid_configs: tuple[SsidSecurityConfig, ...] = ()
+    led_quiet_mode: bool | None = None
 
     @property
     def all_ssids(self) -> list[str]:
@@ -275,6 +276,7 @@ def merge_snapshots(
     first_fw_check: FirmwareCheckResult | None = None
     node_cluster_stats: list[ClusterTrafficStats] = []
     merged_ssid_configs: dict[str, SsidSecurityConfig] = {}
+    led_quiet_values: list[bool] = []
 
     for node, snap in node_results:
         host = str(node.get("host", "")).strip()
@@ -308,6 +310,8 @@ def merge_snapshots(
             prev_cfg = merged_ssid_configs.get(scfg.profile_name)
             if prev_cfg is None or (not prev_cfg.passphrase and scfg.passphrase):
                 merged_ssid_configs[scfg.profile_name] = scfg
+        if snap.led_quiet_mode is not None:
+            led_quiet_values.append(snap.led_quiet_mode)
 
         if snap.access_points:
             for ap in snap.access_points:
@@ -410,6 +414,10 @@ def merge_snapshots(
             frames_out_fps=sum(fout_vals) if fout_vals else None,
         )
 
+    merged_led_quiet: bool | None = None
+    if led_quiet_values:
+        merged_led_quiet = any(led_quiet_values)
+
     return ClusterSnapshot(
         summary=summary,
         networks=final_networks,
@@ -421,4 +429,5 @@ def merge_snapshots(
         firmware_check=first_fw_check,
         cluster_stats=merged_stats,
         ssid_configs=tuple(merged_ssid_configs.values()),
+        led_quiet_mode=merged_led_quiet,
     )

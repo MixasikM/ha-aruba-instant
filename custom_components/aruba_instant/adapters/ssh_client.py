@@ -27,6 +27,7 @@ from ..engine.parsers import (
     parse_cpu_memory,
     parse_global_stats,
     parse_interface_counters,
+    parse_led_quiet_mode,
     parse_ssid_security_configs,
 )
 from ..engine.qr import validate_wpa_passphrase
@@ -163,6 +164,7 @@ class ArubaSshClient(BaseArubaClusterClient):
         self._unusable_vc_ips: set[str] = set()
         self._vc_vip_failures: dict[str, int] = {}
         self._vc_vip_cooldown: dict[str, int] = {}
+        self._last_led_quiet_mode: bool | None = None
         self._lock = asyncio.Lock()
 
     @property
@@ -572,9 +574,11 @@ class ArubaSshClient(BaseArubaClusterClient):
             outputs = await self._run_pty_commands(
                 ["show interface counters", "show running-config no-encrypt"]
             )
-            ssid_configs = parse_ssid_security_configs(
-                outputs.get("show running-config no-encrypt", "")
-            )
+            run_cfg = outputs.get("show running-config no-encrypt", "")
+            ssid_configs = parse_ssid_security_configs(run_cfg)
+            led_mode = parse_led_quiet_mode(run_cfg)
+            if led_mode is not None:
+                self._last_led_quiet_mode = led_mode
             iface_by_ip: dict[str, dict[str, Any]] = {}
             local_ip = (
                 self._local_ap_ip
@@ -724,3 +728,22 @@ class ArubaSshClient(BaseArubaClusterClient):
             raise ArubaConnectionError("Firmware image URL must start with http:// or https://", host=self.host)
         async with self._lock:
             await self._run_privileged_commands([f"upgrade-image {url_clean}"])
+
+    def get_led_quiet_mode(self) -> bool | None:
+        """Return latest parsed cluster LED quiet mode (`led-off`) if known."""
+        return self._last_led_quiet_mode
+
+    async def async_set_led_quiet_mode(self, enabled: bool) -> None:
+        """Toggle cluster AP LED quiet mode (`led-off` / `no led-off`) via privileged SSH CLI."""
+        cmd = "led-off" if enabled else "no led-off"
+        async with self._lock:
+            await self._run_privileged_commands(
+                [
+                    "configure terminal",
+                    cmd,
+                    "end",
+                    "commit apply",
+                    "write memory",
+                ]
+            )
+            self._last_led_quiet_mode = enabled

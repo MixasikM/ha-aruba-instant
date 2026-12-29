@@ -120,3 +120,13 @@ class BaseArubaClusterClient(ABC):
     def get_vc_vip_failure_count(self, vc_ip: str) -> int:
         """Return consecutive connection failure count for an advertised VC VIP."""
         return 0
+
+    def get_led_quiet_mode(self) -> bool | None:
+        """Return latest parsed cluster LED quiet mode (`led-off`) if known."""
+        return None
+
+    async def async_set_led_quiet_mode(self, enabled: bool) -> None:
+        """Enable or disable cluster AP LED quiet mode (opt-in write operation)."""
+        raise ArubaReadOnlyCliError(
+            "LED quiet mode control is not supported by this transport client"
+        )

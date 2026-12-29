@@ -148,6 +148,7 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
         self._active_uplink_issue_ids: set[str] = set()
         self._last_conductor_name: str | None = None
         self._last_auto_purge: datetime | None = None
+        self._led_quiet_mode: bool | None = None
         self._store: Store[dict[str, Any]] = Store(
             hass,
             version=1,
@@ -183,6 +184,19 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
     def enable_write_controls(self) -> bool:
         """Return True if opt-in write controls (switches, reboot button, firmware install) are enabled."""
         return bool(self.config_entry.options.get(CONF_ENABLE_WRITE_CONTROLS, False))
+
+    def set_led_quiet_mode_optimistic(self, enabled: bool) -> None:
+        """Optimistically update LED quiet mode after successful CLI toggle."""
+        self._led_quiet_mode = enabled
+        if self.data is not None:
+            updated = enrich_snapshot_with_telemetry(
+                self.data,
+                led_quiet_mode=enabled,
+            )
+            if hasattr(self, "async_set_updated_data"):
+                self.async_set_updated_data(updated)
+            else:
+                self.data = updated
 
     @property
     def show_guest_password(self) -> bool:
@@ -443,6 +457,15 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                     registry.async_update_entity(reg_entry.entity_id, disabled_by=None)
                 continue
             elif reg_entry.domain == Platform.SWITCH and suffix.endswith("_enabled"):
+                if not self.enable_write_controls and reg_entry.disabled_by is None:
+                    registry.async_update_entity(
+                        reg_entry.entity_id,
+                        disabled_by=er.RegistryEntryDisabler.INTEGRATION,
+                    )
+                elif self.enable_write_controls and reg_entry.disabled_by == er.RegistryEntryDisabler.INTEGRATION:
+                    registry.async_update_entity(reg_entry.entity_id, disabled_by=None)
+                continue
+            elif reg_entry.domain == Platform.LIGHT and suffix == "status_leds":
                 if not self.enable_write_controls and reg_entry.disabled_by is None:
                     registry.async_update_entity(
                         reg_entry.entity_id,
@@ -712,6 +735,9 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                     )
             else:
                 self._last_interface_fetch = now
+            get_led = getattr(self.client, "get_led_quiet_mode", None)
+            if callable(get_led) and (led_val := get_led()) is not None:
+                self._led_quiet_mode = led_val
 
         snapshot = enrich_snapshot_with_telemetry(
             snapshot,
@@ -719,6 +745,7 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
             ap_stats_by_ip=self._ap_stats_by_ip,
             interface_by_ip=self._interface_by_ip,
             ssid_configs=self._ssid_configs,
+            led_quiet_mode=self._led_quiet_mode,
         )
 
         if missing_ids:
