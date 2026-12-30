@@ -120,11 +120,12 @@ Or install it from the default catalog in the Home Assistant UI:
    - **Minimum SNR signal threshold**: default `0` (disabled; range `0-99`)
    - **Excluded MAC addresses**: comma-separated MAC list
    - **Create per-client roaming sensors (AP & SSID)**: default `false`
-   - **Enable AP & SSID write controls**: default `false` (keep off for read-only polling; opt-in enables SSID toggle switches, AP reboot buttons, Guest Wi-Fi password rotation, and firmware upgrade actions)
+   - **Enable AP & SSID write controls**: default `false` (keep off for read-only polling; opt-in enables SSID toggle switches, cluster status LEDs, per-AP LED blink, AP reboot buttons, Guest Wi-Fi password rotation, and firmware upgrade actions)
    - **Show plaintext Guest Wi-Fi password on QR code**: default `false` (when enabled, renders SSID and cleartext password below the QR image and exposes a live unrecorded `password` attribute while the SSID is active)
    - **Additional SSIDs for Wi-Fi QR codes**: optional extra SSIDs that should expose a QR code entity even if configured under Aruba network type `employee`
    - **Polling interval (seconds)**: default `15s` (range `5-300s`)
    - **Consider home duration (seconds)**: default `180s` (range `0-1800s`)
+   - **Auto-purge stale offline clients (days)**: default `0` (disabled; range `0-365`; periodically removes offline trackers not seen for the chosen number of days while protecting `person.*`-linked trackers)
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/setup-consent-multi-ap.png" alt="Home Assistant Aruba Instant setup dialog for explicit allow-rest-api consent and Multi-AP AOS 10 configuration" width="860" />
@@ -134,7 +135,7 @@ Or install it from the default catalog in the Home Assistant UI:
 
 ## Entities, Sensors & Device Tracker Attributes
 
-All entities start with an **`aruba_`** prefix (`device_tracker.aruba_*`, `sensor.aruba_*`, `binary_sensor.aruba_*`, `image.aruba_*`, `update.aruba_*`, `button.aruba_*`, `switch.aruba_*`) so they never collide with other trackers or area-prefixed entities.
+All entities start with an **`aruba_`** prefix (`device_tracker.aruba_*`, `sensor.aruba_*`, `binary_sensor.aruba_*`, `image.aruba_*`, `light.aruba_*`, `update.aruba_*`, `button.aruba_*`, `switch.aruba_*`) so they never collide with other trackers or area-prefixed entities.
 
 On the **Devices & Services** page, the hub and Access Points are grouped under **Cluster & Access Points**, while tracked Wi-Fi devices stay neatly separated in a collapsible **Wi-Fi Clients** section:
 
@@ -196,12 +197,19 @@ For reliable single-tracker presence on your trusted home network(s), disable MA
 
 #### AP & Guest Wi-Fi Management (QR, Opt-In Controls & Services)
 - `image.aruba_<cluster>_ssid_<guest>_qr_code`: Dynamic Wi-Fi QR code PNG for Guest (and opted-in) SSIDs; reports `unavailable` while the SSID is disabled
+- `light.aruba_<cluster>_status_leds`: Opt-in cluster AP status LEDs toggle (`on` = normal LEDs, `off` = LED quiet mode / `led-off`; created only when **Enable AP & SSID write controls** is enabled)
 - `switch.aruba_<cluster>_ssid_<ssid>_enabled`: Opt-in SSID broadcast toggle *(created only when **Enable AP & SSID write controls** is enabled)*
+- `switch.aruba_<ap>_led_blink`: Opt-in per-AP LED blink switch (`ap-leds blink` / `ap-leds normal`) to physically locate an AP *(created only when **Enable AP & SSID write controls** is enabled)*
 - `button.aruba_<cluster>_ssid_<guest>_regenerate_password`: Opt-in 1-click Guest Wi-Fi random `xxxx-xxxx-xxxx` password rotation *(created for Guest SSIDs when **Enable AP & SSID write controls** is enabled)*
 - `button.aruba_<ap>_reboot`: Opt-in AP restart button *(created only when **Enable AP & SSID write controls** is enabled)*
 - `aruba_instant.purge_stale_clients`: Inspect (`dry_run: true` default) or clean up stale `device_tracker.aruba_*` entries older than `stale_days` (optionally filtered by `ssid`). Uses persistent `last_seen` storage and protects trackers bound to `person.*` entities (`skip_person_bound: true` default).
 - `aruba_instant.set_ssid_password`: Set a custom 8-63 character WPA passphrase (or omit `password` to generate a random `xxxx-xxxx-xxxx` passphrase) on a Guest SSID and refresh its QR code immediately *(requires **Enable AP & SSID write controls** enabled; protects non-guest SSIDs unless `allow_non_guest: true` is set)*.
 - `aruba_instant.upgrade_firmware`: Trigger an InstantOS upgrade from a self-hosted HTTP/HTTPS firmware URL *(requires **Enable AP & SSID write controls** enabled)*.
+
+#### Home Assistant Events (Read-Only)
+- `aruba_instant_client_roamed`: Fired when a tracked client moves between access points or switches SSIDs
+- `aruba_instant_new_client`: Fired when a new client is discovered by the integration
+- `aruba_instant_conductor_changed`: Fired when the cluster Conductor / Master AP changes
 
 </details>
 
@@ -290,6 +298,7 @@ The legacy built-in Home Assistant `aruba` `device_tracker` platform is deprecat
 
 ### Common Connection & Polling Issues
 - **HTTP `503` (`REST API Service is not enabled`):** By default, Instant APs disable the `:4343` API until `allow-rest-api` is configured. During setup, accept the explicit prompt to apply `allow-rest-api`, run `configure terminal` -> `allow-rest-api` -> `end` -> `commit apply` -> `write memory` manually, or switch **Transport mode** to **SSH Read-Only (`:22`)**.
+- **AP-side `read-only` accounts (`hash-mgmt-user ... usertype read-only`):** Read-only management accounts work over **SSH Read-Only (`:22`)** for monitoring APs, clients, SSIDs, and uplinks (excluding running-config features such as Wi-Fi QR passphrases or LED state), while **HTTPS REST API (`:4343`)** requires an `admin` account on InstantOS.
 - **Self-signed certificate errors on `:4343`:** Keep **Verify SSL certificate** disabled (`false`) unless you uploaded a trusted CA certificate to your Aruba Virtual Controller or AP.
 - **HTTP `503` even when `allow-rest-api` is enabled:** Aruba Instant APs limit concurrent REST sessions (typically 5-8 slots). Avoid sharing one admin login across multiple external polling scripts; the integration caches one session and logs out cleanly on reload or unload.
 - **Phones flapping `not_home` during brief Wi-Fi sleep:** Increase **Consider home duration (seconds)** in **Configure** (e.g., `240`-`300` seconds; default is `180`). Conversely, decrease to `60` or `0` if Aruba's AP aging already provides enough buffer.

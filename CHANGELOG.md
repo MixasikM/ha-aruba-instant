@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.1.0] - 2026-12-30
+
+### Added
+- **Cluster status LEDs light (`light.aruba_<site>_status_leds`):** Turn access point status LEDs on or off across the cluster (LED quiet mode) when opt-in write controls are enabled.
+- **Per-AP LED blink switch (`switch.aruba_<ap>_led_blink`):** Blink the status LED on a specific access point to locate it physically when opt-in write controls are enabled.
+- **Read-only Home Assistant events:** Fires `aruba_instant_client_roamed`, `aruba_instant_new_client`, and `aruba_instant_conductor_changed` for presence and cluster automations.
+- **Optional scheduled stale-client cleanup:** New `Auto-purge stale offline clients (days)` setting in Setup and Options (`0` = disabled by default) automatically removes long-offline trackers while protecting `person.*`-linked trackers.
+
+### Changed
+- Improved Home Assistant `2026.12` compatibility for conditional form fields, Repairs refresh, unreachable coordinator errors, and diagnostics redaction.
+- Forwarded custom SSH port and legacy SSH settings when REST-configured nodes run on-demand LED commands over SSH.
+- Documented AP-side `read-only` account behavior (`SSH :22` monitoring vs. `HTTPS REST :4343` admin requirement) in `README.md` and `README.de.md`, and refined French and Russian translations.
+- No breaking changes. Tested live on Home Assistant `2026.12.4` and InstantOS `8.10.0.24`.
+
 ## [1.0.1] - 2026-12-28
 
 ### Changed
