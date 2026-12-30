@@ -47,8 +47,6 @@ async def async_setup_entry(
         for net in snapshot.networks:
             if not net.profile_name or net.profile_name in added_profiles:
                 continue
-            if not coordinator.is_qr_enabled_for_network(net):
-                continue
             added_profiles.add(net.profile_name)
             ent = ArubaGuestWifiQrImage(coordinator, site_name, net, hub_info)
             ent.async_on_remove(lambda p=net.profile_name: added_profiles.discard(p))
@@ -82,6 +80,9 @@ class ArubaGuestWifiQrImage(ArubaCoordinatorEntity, ImageEntity):
         self._profile_name = net.profile_name
         self._fallback_essid = net.essid
         self._attr_translation_placeholders = {"ssid": net.essid}
+        self._attr_entity_registry_enabled_default = (
+            coordinator.is_qr_enabled_for_network(net)
+        )
         entry_id = coordinator.config_entry.entry_id
         ArubaCoordinatorEntity.__init__(
             self,

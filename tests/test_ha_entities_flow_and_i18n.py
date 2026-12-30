@@ -1641,9 +1641,19 @@ async def test_v040_telemetry_tiers_guest_qr_password_rotation_and_uplink_repair
     await coord.async_refresh()
     assert nf_5g.native_value == -94
 
-    # 3. Guest Wi-Fi QR ImageEntity: only Guest WiFi created by default, password hidden when show_guest_password=False
-    assert [img.entity_id for img in images] == ["image.aruba_maincluster_ssid_guest_wifi_qr_code"]
-    qr_ent = images[0]
+    # 3. Guest Wi-Fi QR ImageEntity: all SSIDs registered, ONLY Guest WiFi enabled by default
+    assert len(images) == 4
+    enabled_imgs = [
+        img for img in images if getattr(img, "_attr_entity_registry_enabled_default", True)
+    ]
+    disabled_imgs = [
+        img for img in images if not getattr(img, "_attr_entity_registry_enabled_default", True)
+    ]
+    assert [img.entity_id for img in enabled_imgs] == [
+        "image.aruba_maincluster_ssid_guest_wifi_qr_code"
+    ]
+    assert len(disabled_imgs) == 3
+    qr_ent = enabled_imgs[0]
     assert isinstance(qr_ent, ArubaGuestWifiQrImage)
     assert "password" in qr_ent._Entity__combined_unrecorded_attributes
     assert qr_ent.available is True
