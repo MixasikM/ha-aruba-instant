@@ -76,3 +76,21 @@ set_ssid_password:
       default: false
       selector:
         boolean:
+
+exclude_guest_presence_mac:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: aruba_instant
+    mac:
+      required: true
+      example: "aa:bb:cc:11:22:33"
+      selector:
+        text:
+    remove:
+      required: false
+      default: false
+      selector:
+        boolean:

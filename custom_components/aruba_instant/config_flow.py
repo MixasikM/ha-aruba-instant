@@ -49,6 +49,7 @@ from .const import (
     CONF_ENABLE_ROAMING_SENSORS,
     CONF_ENABLE_WRITE_CONTROLS,
     CONF_EXCLUDE_MACS,
+    CONF_GUEST_PRESENCE_EXCLUDED_MACS,
     CONF_HOSTS,
     CONF_INCLUDE_WIRED_CLIENTS,
     CONF_LEGACY_SSH,
@@ -288,6 +289,9 @@ def _extract_filter_options(user_input: Mapping[str, Any]) -> dict[str, Any]:
         CONF_AUTO_PURGE_STALE_DAYS: int(
             user_input.get(CONF_AUTO_PURGE_STALE_DAYS, DEFAULT_AUTO_PURGE_STALE_DAYS)
         ),
+        CONF_GUEST_PRESENCE_EXCLUDED_MACS: str(
+            user_input.get(CONF_GUEST_PRESENCE_EXCLUDED_MACS, "")
+        ),
     }
 
 
@@ -424,6 +428,10 @@ def _build_filter_schema(
             ): NumberSelector(
                 NumberSelectorConfig(min=0, max=3650, step=1, mode=NumberSelectorMode.BOX)
             ),
+            vol.Optional(
+                CONF_GUEST_PRESENCE_EXCLUDED_MACS,
+                default=str(opts.get(CONF_GUEST_PRESENCE_EXCLUDED_MACS, "")),
+            ): TextSelector(),
         }
     )
 

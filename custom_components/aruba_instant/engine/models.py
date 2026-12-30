@@ -9,6 +9,9 @@ import re
 from typing import Any
 
 _MAC_HEX_RE = re.compile(r"[^0-9a-fA-F]")
+_STRICT_MAC_RE = re.compile(
+    r"^(?:[0-9a-fA-F]{2}(?:[:-][0-9a-fA-F]{2}){5}|[0-9a-fA-F]{12})$"
+)
 
 
 def normalize_mac(mac: str) -> str:
@@ -17,6 +20,20 @@ def normalize_mac(mac: str) -> str:
     if len(cleaned) != 12:
         return (mac or "").strip().lower()
     return ":".join(cleaned[i : i + 2] for i in range(0, 12, 2))
+
+
+def is_valid_mac(mac: str) -> bool:
+    """Return True if `mac` is a strict 12-hex MAC address."""
+    return bool(_STRICT_MAC_RE.match((mac or "").strip()))
+
+
+def is_randomized_mac(mac: str) -> bool:
+    """Return True if `mac` is a locally administered unicast (Private/Randomized) MAC."""
+    cleaned = _MAC_HEX_RE.sub("", mac or "")
+    if len(cleaned) != 12:
+        return False
+    first_octet = int(cleaned[:2], 16)
+    return bool(first_octet & 0x02) and not bool(first_octet & 0x01)
 
 
 @dataclass(frozen=True)
@@ -225,6 +242,11 @@ class WirelessClient:
     speed_mbps: int | None
     band: str
     is_wired: bool = False
+
+    @property
+    def randomized_mac(self) -> bool:
+        """Return True if this client uses a locally administered (Private) MAC address."""
+        return is_randomized_mac(self.mac)
 
 
 @dataclass(frozen=True)

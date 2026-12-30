@@ -925,6 +925,7 @@ def _install_ha_stubs() -> None:
 
     class BinarySensorDeviceClass(str, Enum):
         CONNECTIVITY = "connectivity"
+        OCCUPANCY = "occupancy"
 
     class BinarySensorEntity(_BaseEntity):
         pass

@@ -129,7 +129,8 @@
           "qr_ssids": "Zusätzliche SSIDs für WLAN-QR-Codes",
           "scan_interval": "Abfrageintervall (Sekunden)",
           "consider_home": "Nachlaufzeit „Zu Hause“ (Sekunden)",
-          "auto_purge_stale_days": "Veraltete Offline-Clients automatisch entfernen nach (Tagen, 0 = aus)"
+          "auto_purge_stale_days": "Veraltete Offline-Clients automatisch entfernen nach (Tagen, 0 = aus)",
+          "guest_presence_excluded_macs": "MAC-Adressen vom Sensor Gäste anwesend ausschließen"
         },
         "data_description": {
           "tracked_ssids": "Ausgewählte SSIDs erzeugen aktivierte Tracker; leer lassen, um alle erkannten SSIDs zu verfolgen. Sie können auch benutzerdefinierte/zeitgesteuerte SSIDs eintragen.",
@@ -146,7 +147,8 @@
           "qr_ssids": "Netzwerke vom Aruba-Typ „guest“ erhalten automatisch einen WLAN-QR-Code. Wählen Sie hier weitere SSIDs aus, falls Ihr Gastnetz als Typ „employee“ angelegt wurde.",
           "scan_interval": "Wie oft AP- und Client-Daten von Aruba abgerufen werden (5–300 s).",
           "consider_home": "Toleranzzeit, bevor ein schlafendes Smartphone als abwesend markiert wird (verhindert WLAN-Energiespar-Flapping).",
-          "auto_purge_stale_days": "Entfernt Offline-Client-Tracker automatisch nach dieser Anzahl an Tagen (mit Personen verknüpfte Tracker bleiben geschützt; 0 = deaktiviert)."
+          "auto_purge_stale_days": "Entfernt Offline-Client-Tracker automatisch nach dieser Anzahl an Tagen (mit Personen verknüpfte Tracker bleiben geschützt; 0 = deaktiviert).",
+          "guest_presence_excluded_macs": "Kommagetrennte MAC-Adressen fester Geräte im Gast-WLAN, die den Sensor Gäste anwesend nicht auslösen sollen."
         }
       },
       "reauth_confirm": {
@@ -313,7 +315,8 @@
           "qr_ssids": "Zusätzliche SSIDs für WLAN-QR-Codes",
           "scan_interval": "Abfrageintervall (Sekunden)",
           "consider_home": "Nachlaufzeit „Zu Hause“ (Sekunden)",
-          "auto_purge_stale_days": "Veraltete Offline-Clients automatisch entfernen nach (Tagen, 0 = aus)"
+          "auto_purge_stale_days": "Veraltete Offline-Clients automatisch entfernen nach (Tagen, 0 = aus)",
+          "guest_presence_excluded_macs": "MAC-Adressen vom Sensor Gäste anwesend ausschließen"
         },
         "data_description": {
           "tracked_ssids": "Ausgewählte SSIDs erzeugen aktivierte Tracker; leer lassen, um alle erkannten SSIDs zu verfolgen. Sie können auch benutzerdefinierte/zeitgesteuerte SSIDs eintragen.",
@@ -330,7 +333,8 @@
           "qr_ssids": "Netzwerke vom Aruba-Typ „guest“ erhalten automatisch einen WLAN-QR-Code. Wählen Sie hier weitere SSIDs aus, falls Ihr Gastnetz als Typ „employee“ angelegt wurde.",
           "scan_interval": "Wie oft AP- und Client-Daten von Aruba abgerufen werden (5–300 s).",
           "consider_home": "Toleranzzeit, bevor ein schlafendes Smartphone als abwesend markiert wird (verhindert WLAN-Energiespar-Flapping).",
-          "auto_purge_stale_days": "Entfernt Offline-Client-Tracker automatisch nach dieser Anzahl an Tagen (mit Personen verknüpfte Tracker bleiben geschützt; 0 = deaktiviert)."
+          "auto_purge_stale_days": "Entfernt Offline-Client-Tracker automatisch nach dieser Anzahl an Tagen (mit Personen verknüpfte Tracker bleiben geschützt; 0 = deaktiviert).",
+          "guest_presence_excluded_macs": "Kommagetrennte MAC-Adressen fester Geräte im Gast-WLAN, die den Sensor Gäste anwesend nicht auslösen sollen."
         }
       }
     }
@@ -574,6 +578,9 @@
       },
       "ap_conductor": {
         "name": "Aktiver Controller"
+      },
+      "cluster_guests_present": {
+        "name": "Gäste anwesend"
       }
     },
     "update": {
@@ -766,6 +773,24 @@
           "description": "Sicherheitsfreigabe zum Ändern von Passwörtern auf Employee-/IoT-SSIDs (standardmäßig deaktiviert)."
         }
       }
+    },
+    "exclude_guest_presence_mac": {
+      "name": "MAC von Gäste anwesend ausschließen",
+      "description": "Fügt eine MAC-Adresse zur Ausschlussliste von Gäste anwesend hinzu, damit feste Geräte im Gast-WLAN nicht als Gast zählen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Integrationseintrag",
+          "description": "Ziel-Eintrag von Aruba Instant / AOS Wi-Fi (nur bei mehreren Standorten erforderlich)."
+        },
+        "mac": {
+          "name": "MAC-Adresse",
+          "description": "Client-MAC-Adresse, die vom Sensor Gäste anwesend ausgeschlossen werden soll."
+        },
+        "remove": {
+          "name": "Aus Ausschlussliste entfernen",
+          "description": "Auf wahr setzen, um diese MAC wieder als Gast zu zählen."
+        }
+      }
     }
   },
   "exceptions": {
@@ -795,6 +820,9 @@
     },
     "invalid_wpa_password": {
       "message": "Ungültiges WPA-Passwort: {error}"
+    },
+    "invalid_mac_address": {
+      "message": "Ungültige MAC-Adresse: {mac}"
     }
   },
   "issues": {

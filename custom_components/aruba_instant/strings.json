@@ -129,7 +129,8 @@
           "qr_ssids": "Additional SSIDs for Wi-Fi QR codes",
           "scan_interval": "Polling interval (seconds)",
           "consider_home": "Consider home duration (seconds)",
-          "auto_purge_stale_days": "Auto-purge stale offline clients after (days, 0 = off)"
+          "auto_purge_stale_days": "Auto-purge stale offline clients after (days, 0 = off)",
+          "guest_presence_excluded_macs": "MACs excluded from Guests Present sensor"
         },
         "data_description": {
           "tracked_ssids": "Selected SSIDs create enabled trackers; leave empty to track all discovered SSIDs. You can also type custom/scheduled SSIDs.",
@@ -146,7 +147,8 @@
           "qr_ssids": "Networks with Aruba type 'guest' automatically create a Wi-Fi QR code entity. Select extra SSIDs here if your guest network was configured under type 'employee'.",
           "scan_interval": "How often to poll Aruba for AP and client updates (5–300 s).",
           "consider_home": "Grace period before marking a sleeping smartphone away (prevents Wi-Fi power-save flapping).",
-          "auto_purge_stale_days": "Automatically remove offline client trackers not seen for this many days (person-bound trackers are always protected; set 0 to disable)."
+          "auto_purge_stale_days": "Automatically remove offline client trackers not seen for this many days (person-bound trackers are always protected; set 0 to disable).",
+          "guest_presence_excluded_macs": "Comma-separated MAC addresses of permanent devices on your Guest SSID that should not trigger the Guests Present sensor."
         }
       },
       "reauth_confirm": {
@@ -313,7 +315,8 @@
           "qr_ssids": "Additional SSIDs for Wi-Fi QR codes",
           "scan_interval": "Polling interval (seconds)",
           "consider_home": "Consider home duration (seconds)",
-          "auto_purge_stale_days": "Auto-purge stale offline clients after (days, 0 = off)"
+          "auto_purge_stale_days": "Auto-purge stale offline clients after (days, 0 = off)",
+          "guest_presence_excluded_macs": "MACs excluded from Guests Present sensor"
         },
         "data_description": {
           "tracked_ssids": "Selected SSIDs create enabled trackers; leave empty to track all discovered SSIDs. You can also type custom/scheduled SSIDs.",
@@ -330,7 +333,8 @@
           "qr_ssids": "Networks with Aruba type 'guest' automatically create a Wi-Fi QR code entity. Select extra SSIDs here if your guest network was configured under type 'employee'.",
           "scan_interval": "How often to poll Aruba for AP and client updates (5–300 s).",
           "consider_home": "Grace period before marking a sleeping smartphone away (prevents Wi-Fi power-save flapping).",
-          "auto_purge_stale_days": "Automatically remove offline client trackers not seen for this many days (person-bound trackers are always protected; set 0 to disable)."
+          "auto_purge_stale_days": "Automatically remove offline client trackers not seen for this many days (person-bound trackers are always protected; set 0 to disable).",
+          "guest_presence_excluded_macs": "Comma-separated MAC addresses of permanent devices on your Guest SSID that should not trigger the Guests Present sensor."
         }
       }
     }
@@ -574,6 +578,9 @@
       },
       "ap_conductor": {
         "name": "Active Conductor"
+      },
+      "cluster_guests_present": {
+        "name": "Guests present"
       }
     },
     "update": {
@@ -766,6 +773,24 @@
           "description": "Safety override allowing password changes on employee/IoT SSIDs (disabled by default)."
         }
       }
+    },
+    "exclude_guest_presence_mac": {
+      "name": "Exclude MAC from Guests Present",
+      "description": "Add a MAC address to the Guests Present exclusion list so a permanent device on your Guest SSID does not count as a guest.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Integration entry",
+          "description": "Target Aruba Instant / AOS Wi-Fi entry (required only if multiple sites are configured)."
+        },
+        "mac": {
+          "name": "MAC address",
+          "description": "Client MAC address to exclude from the Guests Present occupancy sensor."
+        },
+        "remove": {
+          "name": "Remove from exclusions",
+          "description": "Set to true to restore this MAC back to Guests Present."
+        }
+      }
     }
   },
   "exceptions": {
@@ -795,6 +820,9 @@
     },
     "invalid_wpa_password": {
       "message": "Invalid WPA passphrase: {error}"
+    },
+    "invalid_mac_address": {
+      "message": "Invalid MAC address: {mac}"
     }
   },
   "issues": {

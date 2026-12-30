@@ -129,7 +129,8 @@
           "qr_ssids": "SSID supplémentaires pour les codes QR Wi-Fi",
           "scan_interval": "Intervalle d'interrogation (secondes)",
           "consider_home": "Durée de maintien à la maison (secondes)",
-          "auto_purge_stale_days": "Purge automatique des clients hors ligne après (jours, 0 = désactivé)"
+          "auto_purge_stale_days": "Purge automatique des clients hors ligne après (jours, 0 = désactivé)",
+          "guest_presence_excluded_macs": "Adresses MAC exclues du capteur Invités présents"
         },
         "data_description": {
           "tracked_ssids": "Les SSID sélectionnés créent des trackers activés ; laissez vide pour suivre tous les SSID découverts. Vous pouvez aussi saisir des SSID personnalisés ou planifiés.",
@@ -146,7 +147,8 @@
           "qr_ssids": "Les réseaux de type Aruba 'guest' créent automatiquement une entité code QR Wi-Fi. Sélectionnez des SSID supplémentaires ici si votre réseau invité a été configuré sous le type 'employee'.",
           "scan_interval": "Fréquence d'interrogation d'Aruba pour les mises à jour des points d'accès et clients (5–300 s).",
           "consider_home": "Délai de grâce avant de marquer absent un smartphone en veille (évite les basculements dus à l'économie d'énergie Wi-Fi).",
-          "auto_purge_stale_days": "Supprime automatiquement les trackers hors ligne non vus depuis ce nombre de jours (les trackers liés à une personne restent protégés ; 0 = désactivé)."
+          "auto_purge_stale_days": "Supprime automatiquement les trackers hors ligne non vus depuis ce nombre de jours (les trackers liés à une personne restent protégés ; 0 = désactivé).",
+          "guest_presence_excluded_macs": "Adresses MAC séparées par des virgules des appareils fixes sur le SSID invité qui ne doivent pas déclencher Invités présents."
         }
       },
       "reauth_confirm": {
@@ -313,7 +315,8 @@
           "qr_ssids": "SSID supplémentaires pour les codes QR Wi-Fi",
           "scan_interval": "Intervalle d'interrogation (secondes)",
           "consider_home": "Durée de maintien à la maison (secondes)",
-          "auto_purge_stale_days": "Purge automatique des clients hors ligne après (jours, 0 = désactivé)"
+          "auto_purge_stale_days": "Purge automatique des clients hors ligne après (jours, 0 = désactivé)",
+          "guest_presence_excluded_macs": "Adresses MAC exclues du capteur Invités présents"
         },
         "data_description": {
           "tracked_ssids": "Les SSID sélectionnés créent des trackers activés ; laissez vide pour suivre tous les SSID découverts. Vous pouvez aussi saisir des SSID personnalisés ou planifiés.",
@@ -330,7 +333,8 @@
           "qr_ssids": "Les réseaux de type Aruba 'guest' créent automatiquement une entité code QR Wi-Fi. Sélectionnez des SSID supplémentaires ici si votre réseau invité a été configuré sous le type 'employee'.",
           "scan_interval": "Fréquence d'interrogation d'Aruba pour les mises à jour des points d'accès et clients (5–300 s).",
           "consider_home": "Délai de grâce avant de marquer absent un smartphone en veille (évite les basculements dus à l'économie d'énergie Wi-Fi).",
-          "auto_purge_stale_days": "Supprime automatiquement les trackers hors ligne non vus depuis ce nombre de jours (les trackers liés à une personne restent protégés ; 0 = désactivé)."
+          "auto_purge_stale_days": "Supprime automatiquement les trackers hors ligne non vus depuis ce nombre de jours (les trackers liés à une personne restent protégés ; 0 = désactivé).",
+          "guest_presence_excluded_macs": "Adresses MAC séparées par des virgules des appareils fixes sur le SSID invité qui ne doivent pas déclencher Invités présents."
         }
       }
     }
@@ -574,6 +578,9 @@
       },
       "ap_conductor": {
         "name": "Conducteur actif"
+      },
+      "cluster_guests_present": {
+        "name": "Invités présents"
       }
     },
     "update": {
@@ -766,6 +773,24 @@
           "description": "Contournement de sécurité permettant de modifier le mot de passe sur les SSID employés/IoT (désactivé par défaut)."
         }
       }
+    },
+    "exclude_guest_presence_mac": {
+      "name": "Exclure une MAC d’Invités présents",
+      "description": "Ajoute une adresse MAC à la liste d’exclusion afin qu’un appareil fixe sur le SSID invité ne compte pas comme invité.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrée d’intégration",
+          "description": "Entrée Aruba Instant / AOS Wi-Fi cible (requis uniquement si plusieurs sites sont configurés)."
+        },
+        "mac": {
+          "name": "Adresse MAC",
+          "description": "Adresse MAC client à exclure du capteur Invités présents."
+        },
+        "remove": {
+          "name": "Retirer des exclusions",
+          "description": "Activez pour réintégrer cette adresse MAC dans Invités présents."
+        }
+      }
     }
   },
   "exceptions": {
@@ -795,6 +820,9 @@
     },
     "invalid_wpa_password": {
       "message": "Phrase secrète WPA invalide : {error}"
+    },
+    "invalid_mac_address": {
+      "message": "Adresse MAC invalide : {mac}"
     }
   },
   "issues": {

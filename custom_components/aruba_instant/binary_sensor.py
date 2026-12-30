@@ -20,6 +20,7 @@ from .engine.models import AccessPoint
 from .entity import (
     ArubaCoordinatorEntity,
     build_ap_device_info,
+    build_hub_device_info,
     resolve_active_subentry_id,
 )
 
@@ -33,6 +34,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up binary_sensor entities for each discovered Aruba Access Point."""
     coordinator = entry.runtime_data.coordinator
+    hub_info = build_hub_device_info(entry.entry_id, entry.runtime_data.site_name)
     added_keys: set[str] = set()
 
     @callback
@@ -40,6 +42,15 @@ async def async_setup_entry(
         if coordinator.data is None:
             return
         new_entities: list[BinarySensorEntity] = []
+        if "guests_present" not in added_keys and any(
+            n.is_guest for n in coordinator.data.networks
+        ):
+            added_keys.add("guests_present")
+            guest_bs = ArubaClusterGuestsPresentBinarySensor(
+                coordinator, entry.runtime_data.site_name, hub_info
+            )
+            guest_bs.async_on_remove(lambda: added_keys.discard("guests_present"))
+            new_entities.append(guest_bs)
         for ap in coordinator.data.access_points:
             ap_id = ap.stable_id
             online_key = f"{ap_id}:online"
@@ -160,3 +171,60 @@ class ArubaApConductorBinarySensor(_BaseArubaApBinarySensor):
         """Return True if this Access Point is currently the active Conductor."""
         ap = self._current_ap()
         return ap.is_conductor if ap is not None else None
+
+
+class ArubaClusterGuestsPresentBinarySensor(ArubaCoordinatorEntity, BinarySensorEntity):
+    """Occupancy binary sensor reporting whether any non-excluded guest client is connected."""
+
+    _attr_translation_key = "cluster_guests_present"
+    _attr_device_class = BinarySensorDeviceClass.OCCUPANCY
+    _attr_icon = "mdi:account-group-outline"
+    _unrecorded_attributes = frozenset({"guest_details", "excluded_guest_details"})
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        site_name: str,
+        hub_info: dr.DeviceInfo,
+    ) -> None:
+        entry_id = coordinator.config_entry.entry_id
+        super().__init__(
+            coordinator=coordinator,
+            platform_domain=BINARY_SENSOR_DOMAIN,
+            object_id_slug=f"{site_name}_guests_present",
+            unique_id=f"{entry_id}_guests_present",
+            device_info=hub_info,
+            fallback_slug="cluster_guests_present",
+        )
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return True if at least one non-excluded guest client is home."""
+        if self.coordinator.data is None:
+            return None
+        return self.coordinator.guests_present
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose active guest count, names, and structured details (respecting MAC exclusions)."""
+        guests = self.coordinator.get_active_guest_clients()
+        excluded_guests = self.coordinator.get_excluded_guest_clients()
+
+        def _fmt(c: Any) -> dict[str, Any]:
+            return {
+                "name": c.name or c.mac,
+                "mac": c.mac,
+                "essid": c.essid or None,
+                "ap": c.access_point or None,
+                "ip": c.ip_address or None,
+                "signal": c.signal,
+                "randomized_mac": c.randomized_mac,
+            }
+
+        return {
+            "guest_count": len(guests),
+            "guest_clients": [c.name or c.mac for c in guests],
+            "guest_details": [_fmt(c) for c in guests],
+            "excluded_guest_details": [_fmt(c) for c in excluded_guests],
+            "excluded_macs_count": len(self.coordinator.guest_presence_excluded_macs),
+        }

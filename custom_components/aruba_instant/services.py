@@ -15,13 +15,15 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_GUEST_PRESENCE_EXCLUDED_MACS,
     DOMAIN,
+    SERVICE_EXCLUDE_GUEST_PRESENCE_MAC,
     SERVICE_PURGE_STALE_CLIENTS,
     SERVICE_SET_SSID_PASSWORD,
     SERVICE_UPGRADE_FIRMWARE,
 )
 from .coordinator import ArubaInstantConfigEntry
-from .engine.models import WirelessNetwork, normalize_mac
+from .engine.models import WirelessNetwork, is_valid_mac, normalize_mac
 from .engine.qr import generate_guest_passphrase, validate_wpa_passphrase
 from .ports.cluster_client import ArubaClientError
 
@@ -52,6 +54,14 @@ _SET_SSID_PASSWORD_SCHEMA = vol.Schema(
         vol.Required("ssid"): str,
         vol.Optional("password"): str,
         vol.Optional("allow_non_guest", default=False): bool,
+    }
+)
+
+_EXCLUDE_GUEST_MAC_SCHEMA = vol.Schema(
+    {
+        vol.Optional("config_entry_id"): str,
+        vol.Required("mac"): str,
+        vol.Optional("remove", default=False): bool,
     }
 )
 
@@ -376,4 +386,40 @@ async def async_register_services(hass: HomeAssistant) -> None:
             SERVICE_SET_SSID_PASSWORD,
             _handle_set_ssid_password,
             schema=_SET_SSID_PASSWORD_SCHEMA,
+        )
+
+    if not hass.services.has_service(DOMAIN, SERVICE_EXCLUDE_GUEST_PRESENCE_MAC):
+
+        async def _handle_exclude_guest_mac(call: ServiceCall) -> None:
+            entry = _resolve_target_entries(hass, call, allow_multiple=False)[0]
+            raw_mac = str(call.data["mac"]).strip()
+            if not is_valid_mac(raw_mac):
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="invalid_mac_address",
+                    translation_placeholders={"mac": raw_mac},
+                )
+            norm = normalize_mac(raw_mac)
+            remove = bool(call.data.get("remove", False))
+            coord = entry.runtime_data.coordinator
+            existing = set(coord.guest_presence_excluded_macs)
+            changed = False
+            if remove:
+                if norm in existing:
+                    existing.discard(norm)
+                    changed = True
+            elif norm not in existing:
+                existing.add(norm)
+                changed = True
+            if changed:
+                new_opts = dict(entry.options)
+                new_opts[CONF_GUEST_PRESENCE_EXCLUDED_MACS] = ", ".join(sorted(existing))
+                hass.config_entries.async_update_entry(entry, options=new_opts)
+                coord._notify_listeners()
+
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_EXCLUDE_GUEST_PRESENCE_MAC,
+            _handle_exclude_guest_mac,
+            schema=_EXCLUDE_GUEST_MAC_SCHEMA,
         )

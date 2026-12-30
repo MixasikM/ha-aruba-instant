@@ -899,6 +899,7 @@ async def test_integration_setup_unload_binary_sensors_roaming_and_enable_rest(
     bin_entities: list[Any] = []
     await async_setup_binary_sensor(hass, entry, _collect(bin_entities))  # type: ignore[arg-type]
     assert {b.entity_id for b in bin_entities} == {
+        "binary_sensor.aruba_maincluster_guests_present",
         "binary_sensor.aruba_ap_lobby_online",
         "binary_sensor.aruba_ap_lab_desk_online",
         "binary_sensor.aruba_ap_floor2_online",

@@ -33,6 +33,7 @@ from .const import (
     CONF_ENABLE_ROAMING_SENSORS,
     CONF_ENABLE_WRITE_CONTROLS,
     CONF_EXCLUDE_MACS,
+    CONF_GUEST_PRESENCE_EXCLUDED_MACS,
     CONF_INCLUDE_WIRED_CLIENTS,
     CONF_MIN_SIGNAL,
     CONF_QR_SSIDS,
@@ -225,6 +226,80 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
     def show_guest_password(self) -> bool:
         """Return True if plaintext guest password should be rendered on QR and attributes."""
         return bool(self.config_entry.options.get(CONF_SHOW_GUEST_PASSWORD, False))
+
+    @property
+    def guest_presence_excluded_macs(self) -> frozenset[str]:
+        """Return normalized MACs excluded from the Guests Present occupancy sensor."""
+        return frozenset(
+            parse_mac_set(
+                self.config_entry.options.get(CONF_GUEST_PRESENCE_EXCLUDED_MACS, "")
+            )
+        )
+
+    def get_active_guest_clients(self) -> list[WirelessClient]:
+        """Return currently connected/consider_home clients on guest SSIDs excluding ignored MACs."""
+        if self.data is None:
+            return []
+        guest_essids = {
+            net.essid.strip().lower()
+            for net in self.data.networks
+            if net.is_guest and net.essid and net.essid != "--"
+        }
+        if not guest_essids:
+            return []
+        excluded = self.guest_presence_excluded_macs
+        active: list[WirelessClient] = []
+        seen_macs: set[str] = set()
+        for client in self.data.clients:
+            norm = normalize_mac(client.mac)
+            if norm in excluded or norm in seen_macs:
+                continue
+            if (client.essid or "").strip().lower() in guest_essids:
+                active.append(client)
+                seen_macs.add(norm)
+        for norm, prev_client in self.known_clients.items():
+            if norm in excluded or norm in seen_macs:
+                continue
+            if (prev_client.essid or "").strip().lower() in guest_essids and self.is_client_connected(norm):
+                active.append(prev_client)
+                seen_macs.add(norm)
+        return active
+
+    def get_excluded_guest_clients(self) -> list[WirelessClient]:
+        """Return currently connected/consider_home clients on guest SSIDs whose MAC is excluded."""
+        if self.data is None:
+            return []
+        excluded = self.guest_presence_excluded_macs
+        if not excluded:
+            return []
+        guest_essids = {
+            net.essid.strip().lower()
+            for net in self.data.networks
+            if net.is_guest and net.essid and net.essid != "--"
+        }
+        if not guest_essids:
+            return []
+        found: list[WirelessClient] = []
+        seen_macs: set[str] = set()
+        for client in self.data.clients:
+            norm = normalize_mac(client.mac)
+            if norm not in excluded or norm in seen_macs:
+                continue
+            if (client.essid or "").strip().lower() in guest_essids:
+                found.append(client)
+                seen_macs.add(norm)
+        for norm, prev_client in self.known_clients.items():
+            if norm not in excluded or norm in seen_macs:
+                continue
+            if (prev_client.essid or "").strip().lower() in guest_essids and self.is_client_connected(norm):
+                found.append(prev_client)
+                seen_macs.add(norm)
+        return found
+
+    @property
+    def guests_present(self) -> bool:
+        """Return True if at least one non-excluded guest client is present."""
+        return bool(self.get_active_guest_clients())
 
     @property
     def qr_ssids(self) -> set[str]:

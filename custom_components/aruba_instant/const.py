@@ -75,6 +75,7 @@ CONF_QR_SSIDS = "qr_ssids"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_CONSIDER_HOME = "consider_home"
 CONF_AUTO_PURGE_STALE_DAYS = "auto_purge_stale_days"
+CONF_GUEST_PRESENCE_EXCLUDED_MACS = "guest_presence_excluded_macs"
 DEFAULT_AUTO_PURGE_STALE_DAYS = 0
 
 UNSELECTED_SSID_IGNORE = "ignore"
@@ -92,6 +93,7 @@ ACTIVE_UPGRADE_FIRMWARE_REFRESH_SECONDS: Final = 30
 SERVICE_PURGE_STALE_CLIENTS: Final = "purge_stale_clients"
 SERVICE_UPGRADE_FIRMWARE: Final = "upgrade_firmware"
 SERVICE_SET_SSID_PASSWORD: Final = "set_ssid_password"
+SERVICE_EXCLUDE_GUEST_PRESENCE_MAC: Final = "exclude_guest_presence_mac"
 
 EVENT_CLIENT_ROAMED: Final = "aruba_instant_client_roamed"
 EVENT_NEW_CLIENT: Final = "aruba_instant_new_client"
