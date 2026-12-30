@@ -12,6 +12,7 @@ import pytest
 from custom_components.aruba_instant.adapters.multi_ap_client import (
     AutoTransportClient,
     MultiApClusterClient,
+    build_node_client,
 )
 from custom_components.aruba_instant.adapters.rest_client import ArubaRestClient
 from custom_components.aruba_instant.adapters.ssh_client import ArubaSshClient
@@ -338,3 +339,24 @@ async def test_ap_led_blink_switch_setup_toggle_and_offline_reset() -> None:
 
     with pytest.raises(HomeAssistantError):
         await blink_sw.async_turn_on()
+
+
+def test_rest_client_forwards_ssh_port_and_legacy_ssh_to_delegate() -> None:
+    """REST-only nodes forward configured ssh_port and legacy_ssh to the CLI SSH delegate."""
+    session = types.SimpleNamespace()
+    client = build_node_client(
+        session,  # type: ignore[arg-type]
+        {
+            "host": "192.0.2.10",
+            "username": "admin",
+            "password": "secret",
+            "transport": "rest",
+            "ssh_port": 2222,
+            "legacy_ssh": True,
+        },
+    )
+    assert isinstance(client, ArubaRestClient)
+    delegate = client._build_cli_ssh_delegate()
+    assert isinstance(delegate, ArubaSshClient)
+    assert delegate.port == 2222
+    assert delegate.legacy_ssh is True

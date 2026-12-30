@@ -290,6 +290,8 @@ def build_node_client(
         password=password,
         port=rest_port,
         verify_ssl=verify_ssl,
+        ssh_port=ssh_port,
+        legacy_ssh=legacy_ssh,
     )
     ssh_client = ArubaSshClient(
         host=host,
@@ -583,41 +585,6 @@ class MultiApClusterClient(BaseArubaClusterClient):
         if len(errors) == len(results):
             raise errors[0]
 
-    def get_led_quiet_mode(self) -> bool | None:
-        """Return True if any active standalone AP node reports LED quiet mode."""
-        vals = [
-            val
-            for client in self._clients
-            if (val := client.get_led_quiet_mode()) is not None
-        ]
-        if not vals:
-            return None
-        return any(vals)
-
-    async def async_set_led_quiet_mode(self, enabled: bool) -> None:
-        """Toggle LED quiet mode across all active standalone AP nodes."""
-        results = await asyncio.gather(
-            *(client.async_set_led_quiet_mode(enabled) for client in self._clients),
-            return_exceptions=True,
-        )
-        for res in results:
-            if isinstance(res, asyncio.CancelledError):
-                raise res
-        errors = [res for res in results if isinstance(res, BaseException)]
-        if len(errors) == len(results) and errors:
-            raise errors[0]
-
-    async def async_set_ap_led_blink(self, ap_ip: str, blinking: bool) -> None:
-        """Toggle physical identify/blink LED mode on the matching standalone AP."""
-        target = ap_ip.strip()
-        for idx, node in enumerate(self._nodes):
-            host = str(node.get("host", "")).strip()
-            known_ips = self._node_ap_ips.get(idx, {host})
-            if target == host or target in known_ips:
-                await self._clients[idx].async_set_ap_led_blink(target, blinking)
-                return
-        raise ArubaConnectionError(f"No configured AP node matches IP {target}")
-
     async def async_set_ssid_password(self, profile_name: str, passphrase: str) -> None:
         """Update an SSID profile WPA passphrase across node clients advertising it."""
         matching_indices = [
@@ -638,41 +605,6 @@ class MultiApClusterClient(BaseArubaClusterClient):
         errors = [res for res in results if isinstance(res, BaseException)]
         if len(errors) == len(results):
             raise errors[0]
-
-    def get_led_quiet_mode(self) -> bool | None:
-        """Return True if any active standalone AP node reports LED quiet mode."""
-        vals = [
-            val
-            for client in self._clients
-            if (val := client.get_led_quiet_mode()) is not None
-        ]
-        if not vals:
-            return None
-        return any(vals)
-
-    async def async_set_led_quiet_mode(self, enabled: bool) -> None:
-        """Toggle LED quiet mode across all active standalone AP nodes."""
-        results = await asyncio.gather(
-            *(client.async_set_led_quiet_mode(enabled) for client in self._clients),
-            return_exceptions=True,
-        )
-        for res in results:
-            if isinstance(res, asyncio.CancelledError):
-                raise res
-        errors = [res for res in results if isinstance(res, BaseException)]
-        if len(errors) == len(results) and errors:
-            raise errors[0]
-
-    async def async_set_ap_led_blink(self, ap_ip: str, blinking: bool) -> None:
-        """Toggle physical identify/blink LED mode on the matching standalone AP."""
-        target = ap_ip.strip()
-        for idx, node in enumerate(self._nodes):
-            host = str(node.get("host", "")).strip()
-            known_ips = self._node_ap_ips.get(idx, {host})
-            if target == host or target in known_ips:
-                await self._clients[idx].async_set_ap_led_blink(target, blinking)
-                return
-        raise ArubaConnectionError(f"No configured AP node matches IP {target}")
 
     async def async_upgrade_firmware(
         self,

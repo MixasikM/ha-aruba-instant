@@ -650,7 +650,7 @@
         }
       },
       "ap_led_blink": {
-        "name": "Identifier le PA (clignoter LED)"
+        "name": "Identifier le point d'accès (faire clignoter la LED)"
       }
     },
     "device_tracker": {

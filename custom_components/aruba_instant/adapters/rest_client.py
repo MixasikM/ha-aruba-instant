@@ -241,6 +241,8 @@ class ArubaRestClient(BaseArubaClusterClient):
         port: int = 4343,
         verify_ssl: bool = False,
         timeout: float = 15.0,
+        ssh_port: int = 22,
+        legacy_ssh: bool = False,
     ) -> None:
         self._session = session
         self.host = host.strip()
@@ -248,6 +250,8 @@ class ArubaRestClient(BaseArubaClusterClient):
         self.password = password
         self.port = port
         self.verify_ssl = verify_ssl
+        self._ssh_port = ssh_port
+        self._legacy_ssh = legacy_ssh
         self._timeout = aiohttp.ClientTimeout(total=timeout)
         self._sid: str | None = None
         self._active_host: str = self.host
@@ -1190,6 +1194,8 @@ class ArubaRestClient(BaseArubaClusterClient):
             host=self._active_host or self.host,
             username=self.username,
             password=self.password,
+            port=self._ssh_port,
+            legacy_ssh=self._legacy_ssh,
         )
         delegate.set_known_peer_ips(self._known_peer_ips)
         return delegate
