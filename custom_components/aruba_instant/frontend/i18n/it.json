@@ -67,5 +67,14 @@
   "ed_show_qr_preview": "Mostra anteprima compatta codice QR",
   "ed_allow_non_guest": "Consenti rotazione password non ospiti (per SSID ospiti di tipo 'employee')",
   "ed_auto": "Rileva automaticamente il primo disponibile",
-  "ed_qr_enable_hint": "attiva QR"
+  "ed_qr_enable_hint": "attiva QR",
+  "badge_private_mac": "MAC privato",
+  "connected_guests_title": "Ospiti connessi",
+  "no_guests_connected": "Nessun ospite connesso al momento.",
+  "exclude_guest_btn": "Non ospite",
+  "guest_excluded_ok": "Escluso dalla presenza ospiti:",
+  "ed_show_guest_list": "Mostra elenco dispositivi connessi",
+  "excluded_guests_title": "Esclusi (non ospiti)",
+  "restore_guest_btn": "Ripristina",
+  "guest_restored_ok": "Ripristinato in presenza ospiti:"
 }

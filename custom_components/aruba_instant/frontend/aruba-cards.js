@@ -75,6 +75,15 @@ const EN_FALLBACK = {
   ed_ap: "Access Point",
   ed_qr_entity: "Wi-Fi network (SSID)",
   ed_qr_enable_hint: "activates QR",
+  badge_private_mac: "Private MAC",
+  connected_guests_title: "Connected guests",
+  no_guests_connected: "No guests currently connected",
+  exclude_guest_btn: "Exclude",
+  guest_excluded_ok: "Excluded from guest presence:",
+  ed_show_guest_list: "Show connected devices list",
+  excluded_guests_title: "Excluded from guest presence",
+  restore_guest_btn: "Restore",
+  guest_restored_ok: "Restored to guest presence:",
   ed_title: "Custom card title (optional)",
   ed_subtitle: "Custom subtitle (optional)",
   ed_show_ssids: "Show SSID client breakdown",
@@ -1571,7 +1580,7 @@ class ArubaGuestControlCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this._config = { show_qr_preview: true, allow_non_guest: false };
+    this._config = { show_qr_preview: true, show_guest_list: true, allow_non_guest: false };
     this._hass = null;
     this._skeletonBuilt = false;
     this._confirmingRotate = false;
@@ -1581,6 +1590,7 @@ class ArubaGuestControlCard extends HTMLElement {
     this._feedback = null;
     this._lastMainSig = "";
     this._lastRotateSig = "";
+    this._lastGuestSig = null;
     this._unsubI18n = null;
   }
 
@@ -1589,6 +1599,7 @@ class ArubaGuestControlCard extends HTMLElement {
       this._unsubI18n = onI18nLoaded(() => {
         this._lastMainSig = "";
         this._lastRotateSig = "";
+        this._lastGuestSig = null;
         this._updateView();
       });
     }
@@ -1611,9 +1622,10 @@ class ArubaGuestControlCard extends HTMLElement {
 
   setConfig(config) {
     if (!config) throw new Error("Invalid configuration");
-    this._config = { show_qr_preview: true, allow_non_guest: false, ...config };
+    this._config = { show_qr_preview: true, show_guest_list: true, allow_non_guest: false, ...config };
     this._lastMainSig = "";
     this._lastRotateSig = "";
+    this._lastGuestSig = null;
     this._updateView();
   }
 
@@ -1746,6 +1758,11 @@ class ArubaGuestControlCard extends HTMLElement {
         .toggle-btn {
           min-width: 74px;
         }
+        .chip-btn {
+          padding: 5px 10px;
+          font-size: 11px;
+          border-radius: 999px;
+        }
         .msg {
           margin-top: 8px;
           padding: 7px 10px;
@@ -1760,6 +1777,34 @@ class ArubaGuestControlCard extends HTMLElement {
           background: rgba(219, 68, 55, 0.16);
           color: var(--error-color, #db4437);
         }
+        .g-sec {
+          margin-top: 12px;
+          padding-top: 10px;
+          border-top: 1px solid var(--divider-color, rgba(127, 127, 127, 0.22));
+        }
+        .g-hdr {
+          font-size: 11px;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+          color: var(--secondary-text-color);
+          margin-bottom: 6px;
+          display: flex;
+          justify-content: space-between;
+        }
+        .g-list { display: flex; flex-direction: column; gap: 6px; }
+        .g-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 7px 9px;
+          border-radius: 10px;
+          background: var(--secondary-background-color, rgba(127, 127, 127, 0.08));
+        }
+        .g-main { min-width: 0; flex: 1; }
+        .g-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .g-meta { font-size: 11px; color: var(--secondary-text-color); margin-top: 2px; }
       </style>
       <ha-card>
         <div id="slot-main"></div>
@@ -1775,6 +1820,7 @@ class ArubaGuestControlCard extends HTMLElement {
             <button class="btn primary" id="pw-save" type="submit"></button>
           </form>
         </div>
+        <div id="slot-guests"></div>
         <div id="slot-feedback"></div>
       </ha-card>
     `;
@@ -1797,6 +1843,136 @@ class ArubaGuestControlCard extends HTMLElement {
   _setFeedback(kind, text) {
     this._feedback = text ? { kind, text } : null;
     this._renderFeedback();
+  }
+
+  _renderGuestList(guestsSlot, bundle) {
+    if (this._config.show_guest_list === false || !this._hass) {
+      guestsSlot.innerHTML = "";
+      return;
+    }
+    const states = this._hass.states || {};
+    const guestSensor = Object.entries(states).find(
+      ([eid]) => eid.startsWith("binary_sensor.aruba_") && eid.endsWith("_guests_present")
+    )?.[1];
+    const targetEssid = String(bundle?.essid || "").trim().toLowerCase();
+    const matchBundle = (g) =>
+      !targetEssid || !g?.essid || String(g.essid).trim().toLowerCase() === targetEssid;
+    const details = (
+      Array.isArray(guestSensor?.attributes?.guest_details)
+        ? guestSensor.attributes.guest_details
+        : []
+    ).filter(matchBundle);
+    const excludedDetails = (
+      Array.isArray(guestSensor?.attributes?.excluded_guest_details)
+        ? guestSensor.attributes.excluded_guest_details
+        : []
+    ).filter(matchBundle);
+    const guestSig = JSON.stringify([i18nSig(this._hass), this._busy, details, excludedDetails]);
+    if (guestSig === this._lastGuestSig) return;
+    this._lastGuestSig = guestSig;
+
+    guestsSlot.innerHTML = `
+      <div class="g-sec">
+        <div class="g-hdr">
+          <span>${esc(tr(this._hass, "connected_guests_title"))}</span>
+          <span>${details.length}</span>
+        </div>
+        ${
+          details.length === 0
+            ? `<div class="sub">${esc(tr(this._hass, "no_guests_connected"))}</div>`
+            : `<div class="g-list">
+                ${details
+                  .map(
+                    (g) => `
+                    <div class="g-row">
+                      <div class="g-main">
+                        <div class="g-name">${esc(g.name || g.mac)}</div>
+                        <div class="g-meta">
+                          ${esc(g.ap || "-")}${g.signal != null ? ` · ${g.signal} dB` : ""}${g.randomized_mac ? ` · ${esc(tr(this._hass, "badge_private_mac"))}` : ""}
+                        </div>
+                      </div>
+                      <button class="btn chip-btn" data-excl-mac="${esc(g.mac)}" data-excl-name="${esc(g.name || g.mac)}" type="button" ${this._busy ? "disabled" : ""}>
+                        <ha-icon icon="mdi:account-minus-outline" style="--mdc-icon-size:14px"></ha-icon>
+                        ${esc(tr(this._hass, "exclude_guest_btn"))}
+                      </button>
+                    </div>
+                  `
+                  )
+                  .join("")}
+              </div>`
+        }
+        ${
+          excludedDetails.length > 0
+            ? `
+            <div class="g-hdr" style="margin-top:10px;opacity:0.8">
+              <span>${esc(tr(this._hass, "excluded_guests_title"))}</span>
+              <span>${excludedDetails.length}</span>
+            </div>
+            <div class="g-list">
+              ${excludedDetails
+                .map(
+                  (g) => `
+                  <div class="g-row" style="opacity:0.78">
+                    <div class="g-main">
+                      <div class="g-name">${esc(g.name || g.mac)}</div>
+                      <div class="g-meta">
+                        ${esc(g.ap || "-")}${g.signal != null ? ` · ${g.signal} dB` : ""}${g.randomized_mac ? ` · ${esc(tr(this._hass, "badge_private_mac"))}` : ""}
+                      </div>
+                    </div>
+                    <button class="btn chip-btn" data-rest-mac="${esc(g.mac)}" data-rest-name="${esc(g.name || g.mac)}" type="button" ${this._busy ? "disabled" : ""}>
+                      <ha-icon icon="mdi:account-plus-outline" style="--mdc-icon-size:14px"></ha-icon>
+                      ${esc(tr(this._hass, "restore_guest_btn"))}
+                    </button>
+                  </div>
+                `
+                )
+                .join("")}
+            </div>
+          `
+            : ""
+        }
+      </div>
+    `;
+
+    const handleToggleExclude = async (mac, name, remove) => {
+      if (!mac || this._busy) return;
+      this._busy = true;
+      this._setFeedback(null, "");
+      try {
+        const payload = { mac, ...(remove ? { remove: true } : {}) };
+        if (bundle?.config_entry_id) payload.config_entry_id = bundle.config_entry_id;
+        await this._hass.callService(DOMAIN, "exclude_guest_presence_mac", payload);
+        this._setFeedback(
+          "ok",
+          `${tr(this._hass, remove ? "guest_restored_ok" : "guest_excluded_ok")} ${name}`
+        );
+      } catch (err) {
+        this._setFeedback("err", err?.message || String(err));
+      } finally {
+        this._busy = false;
+        this._lastGuestSig = null;
+        this._updateView();
+      }
+    };
+
+    guestsSlot.querySelectorAll("button[data-excl-mac]").forEach((btn) => {
+      btn.addEventListener("click", () =>
+        handleToggleExclude(
+          btn.getAttribute("data-excl-mac"),
+          btn.getAttribute("data-excl-name") || btn.getAttribute("data-excl-mac"),
+          false
+        )
+      );
+    });
+    guestsSlot.querySelectorAll("button[data-rest-mac]").forEach((btn) => {
+      btn.addEventListener("click", () =>
+        handleToggleExclude(
+          btn.getAttribute("data-rest-mac"),
+          btn.getAttribute("data-rest-name") || btn.getAttribute("data-rest-mac"),
+          true
+        )
+      );
+    });
   }
 
   _renderFeedback() {
@@ -1903,9 +2079,13 @@ class ArubaGuestControlCard extends HTMLElement {
     const rotateSlot = this.shadowRoot.getElementById("slot-rotate");
     const pwInput = this.shadowRoot.getElementById("pw-input");
     const pwSave = this.shadowRoot.getElementById("pw-save");
+    const guestsSlot = this.shadowRoot.getElementById("slot-guests");
     if (!mainSlot || !ctrlWrap || !rotateSlot || !pwInput || !pwSave) return;
 
     const bundle = this._resolveBundle();
+    if (guestsSlot) {
+      this._renderGuestList(guestsSlot, bundle);
+    }
     if (!bundle) {
       const emptySig = `empty:${i18nSig(this._hass)}`;
       if (this._lastMainSig !== emptySig) {
@@ -2402,6 +2582,10 @@ class ArubaGuestControlCardEditor extends _BaseArubaCardEditor {
           <span>${esc(tr(this._hass, "ed_show_qr_preview"))}</span>
         </label>
         <label class="chk">
+          <input id="f-glist" type="checkbox" ${this._config.show_guest_list !== false ? "checked" : ""} />
+          <span>${esc(tr(this._hass, "ed_show_guest_list"))}</span>
+        </label>
+        <label class="chk">
           <input id="f-non-guest" type="checkbox" ${this._config.allow_non_guest ? "checked" : ""} />
           <span>${esc(tr(this._hass, "ed_allow_non_guest"))}</span>
         </label>
@@ -2419,6 +2603,7 @@ class ArubaGuestControlCardEditor extends _BaseArubaCardEditor {
     });
     this.shadowRoot.getElementById("f-title")?.addEventListener("input", (e) => this._update("title", e.target.value));
     this.shadowRoot.getElementById("f-prev")?.addEventListener("change", (e) => this._update("show_qr_preview", e.target.checked));
+    this.shadowRoot.getElementById("f-glist")?.addEventListener("change", (e) => this._update("show_guest_list", e.target.checked));
     this.shadowRoot.getElementById("f-non-guest")?.addEventListener("change", (e) => this._update("allow_non_guest", e.target.checked));
   }
 }

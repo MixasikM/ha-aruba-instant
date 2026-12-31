@@ -67,5 +67,14 @@
   "ed_show_qr_preview": "Pokaż kompaktowy podgląd kodu QR",
   "ed_allow_non_guest": "Zezwól na rotację hasła dla sieci niegościnnych (dla SSID gości typu 'employee')",
   "ed_auto": "Wykryj automatycznie pierwszą dostępną",
-  "ed_qr_enable_hint": "aktywuje QR"
+  "ed_qr_enable_hint": "aktywuje QR",
+  "badge_private_mac": "Prywatny MAC",
+  "connected_guests_title": "Połączeni goście",
+  "no_guests_connected": "Brak aktualnie połączonych gości.",
+  "exclude_guest_btn": "Nie gość",
+  "guest_excluded_ok": "Wykluczono z obecności gości:",
+  "ed_show_guest_list": "Pokaż listę połączonych urządzeń",
+  "excluded_guests_title": "Wykluczone (nie goście)",
+  "restore_guest_btn": "Przywróć",
+  "guest_restored_ok": "Przywrócono do obecności gości:"
 }

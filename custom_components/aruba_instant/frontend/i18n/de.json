@@ -67,5 +67,14 @@
   "ed_show_qr_preview": "Kompakte QR-Vorschau anzeigen",
   "ed_allow_non_guest": "Passwortrotation für Nicht-Gast-SSIDs erlauben (für Gast-SSIDs vom Typ „employee“)",
   "ed_auto": "Automatisch erkennen",
-  "ed_qr_enable_hint": "aktiviert QR"
+  "ed_qr_enable_hint": "aktiviert QR",
+  "badge_private_mac": "Private MAC",
+  "connected_guests_title": "Verbundene Gäste",
+  "no_guests_connected": "Derzeit sind keine Gäste verbunden.",
+  "exclude_guest_btn": "Kein Gast",
+  "guest_excluded_ok": "Aus Gäste-Anwesenheit ausgeschlossen:",
+  "ed_show_guest_list": "Liste verbundener Geräte anzeigen",
+  "excluded_guests_title": "Ausgeschlossen (keine Gäste)",
+  "restore_guest_btn": "Wiederherstellen",
+  "guest_restored_ok": "Wieder als Gast gezählt:"
 }

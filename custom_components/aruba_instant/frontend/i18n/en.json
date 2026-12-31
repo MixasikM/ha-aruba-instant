@@ -67,5 +67,14 @@
   "ed_show_qr_preview": "Show compact QR code preview",
   "ed_allow_non_guest": "Allow non-guest password rotation (for 'employee'-typed guest SSIDs)",
   "ed_auto": "Auto-detect first available",
-  "ed_qr_enable_hint": "activates QR"
+  "ed_qr_enable_hint": "activates QR",
+  "badge_private_mac": "Private MAC",
+  "connected_guests_title": "Connected guests",
+  "no_guests_connected": "No guests currently connected.",
+  "exclude_guest_btn": "Not a guest",
+  "guest_excluded_ok": "Excluded from guest presence:",
+  "ed_show_guest_list": "Show connected devices list",
+  "excluded_guests_title": "Excluded (not guests)",
+  "restore_guest_btn": "Restore",
+  "guest_restored_ok": "Restored to guest presence:"
 }

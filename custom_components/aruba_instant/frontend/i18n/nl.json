@@ -67,5 +67,14 @@
   "ed_show_qr_preview": "Compacte QR-codevoorbeeld tonen",
   "ed_allow_non_guest": "Wachtwoordrotatie voor niet-gast-SSID's toestaan (voor gast-SSID's van type 'employee')",
   "ed_auto": "Eerste beschikbare automatisch detecteren",
-  "ed_qr_enable_hint": "activeert QR"
+  "ed_qr_enable_hint": "activeert QR",
+  "badge_private_mac": "Privé-MAC",
+  "connected_guests_title": "Verbonden gasten",
+  "no_guests_connected": "Momenteel geen gasten verbonden.",
+  "exclude_guest_btn": "Geen gast",
+  "guest_excluded_ok": "Uitgesloten van gasten-aanwezigheid:",
+  "ed_show_guest_list": "Lijst met verbonden apparaten tonen",
+  "excluded_guests_title": "Uitgesloten (geen gasten)",
+  "restore_guest_btn": "Herstellen",
+  "guest_restored_ok": "Hersteld naar gasten-aanwezigheid:"
 }

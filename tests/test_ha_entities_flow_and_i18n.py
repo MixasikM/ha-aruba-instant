@@ -1937,12 +1937,16 @@ class FakeShadowRoot {
     this.byId = new Map();
     this.rows = [];
     this.wrap = null;
+    this.exclBtns = [];
+    this.restBtns = [];
   }
   set innerHTML(val) {
     this._html = String(val);
     this.byId.clear();
     this.rows = [];
     this.wrap = null;
+    this.exclBtns = [];
+    this.restBtns = [];
     if (this._html.includes('class="ed-wrap"')) {
       this.wrap = new FakeElement("div");
       this.wrap._dom = this;
@@ -1958,6 +1962,20 @@ class FakeShadowRoot {
       const r = new FakeElement("div");
       r.setAttribute("data-eid", m[1]);
       this.rows.push(r);
+    }
+    const exclRe = /data-excl-mac="([^"]+)"\s+data-excl-name="([^"]*)"/gi;
+    while ((m = exclRe.exec(this._html)) !== null) {
+      const b = new FakeElement("button");
+      b.setAttribute("data-excl-mac", m[1]);
+      b.setAttribute("data-excl-name", m[2]);
+      this.exclBtns.push(b);
+    }
+    const restRe = /data-rest-mac="([^"]+)"\s+data-rest-name="([^"]*)"/gi;
+    while ((m = restRe.exec(this._html)) !== null) {
+      const b = new FakeElement("button");
+      b.setAttribute("data-rest-mac", m[1]);
+      b.setAttribute("data-rest-name", m[2]);
+      this.restBtns.push(b);
     }
   }
   get innerHTML() { return this._html; }
@@ -1976,6 +1994,8 @@ class FakeShadowRoot {
   }
   querySelectorAll(sel) {
     if (sel.startsWith(".ap-row")) return this.rows;
+    if (sel === "button[data-excl-mac]") return this.exclBtns;
+    if (sel === "button[data-rest-mac]") return this.restBtns;
     return [];
   }
 }
@@ -2365,6 +2385,81 @@ const makeHass = (guestOn = true, showPw = false, lang = "ru", qrReady = guestOn
   }
   if (byType["aruba-guest-control-card"].getEntitySuggestion(hass1, "image.other_qr_code") !== null) {
     throw new Error("Guest control card suggested for non-Aruba entity");
+  }
+
+  // Guest list section in aruba-guest-control-card (connected + excluded + exclude/restore service calls)
+  const guestServiceCalls = [];
+  const baseGuestHass = makeHass(true, false, "en");
+  const guestListHass = {
+    ...baseGuestHass,
+    states: {
+      ...baseGuestHass.states,
+      "binary_sensor.aruba_maincluster_guests_present": {
+        state: "on",
+        attributes: {
+          guest_details: [
+            {
+              mac: "aa:bb:cc:11:22:33",
+              name: "Guest Phone",
+              ap: "AP-Lobby",
+              essid: "Guest WiFi",
+              signal: 38,
+              randomized_mac: true,
+            },
+          ],
+          excluded_guest_details: [
+            {
+              mac: "aa:bb:cc:44:55:66",
+              name: "Work Laptop",
+              ap: "AP-Office",
+              essid: "Guest WiFi",
+              signal: 42,
+              randomized_mac: false,
+            },
+          ],
+        },
+      },
+    },
+    callService: async (domain, service, data) => {
+      guestServiceCalls.push({ domain, service, data });
+    },
+  };
+  const glCard = document.createElement("aruba-guest-control-card");
+  glCard.setConfig({});
+  glCard.hass = guestListHass;
+  const gSlot = glCard.shadowRoot.getElementById("slot-guests");
+  if (
+    !gSlot ||
+    !gSlot.innerHTML.includes("Guest Phone") ||
+    !gSlot.innerHTML.includes("Private MAC") ||
+    !gSlot.innerHTML.includes("Work Laptop")
+  ) {
+    throw new Error("Guest list did not render connected and excluded guests");
+  }
+  const exclBtn = gSlot.querySelectorAll("button[data-excl-mac]")[0];
+  const restBtn = gSlot.querySelectorAll("button[data-rest-mac]")[0];
+  if (!exclBtn || !restBtn) {
+    throw new Error("Missing exclude or restore buttons in guest list");
+  }
+  exclBtn.dispatchEvent({ type: "click" });
+  await new Promise((r) => setTimeout(r, 10));
+  restBtn.dispatchEvent({ type: "click" });
+  await new Promise((r) => setTimeout(r, 10));
+  if (
+    guestServiceCalls.length !== 2 ||
+    guestServiceCalls[0].domain !== "aruba_instant" ||
+    guestServiceCalls[0].service !== "exclude_guest_presence_mac" ||
+    guestServiceCalls[0].data.mac !== "aa:bb:cc:11:22:33" ||
+    guestServiceCalls[0].data.remove !== undefined ||
+    guestServiceCalls[1].service !== "exclude_guest_presence_mac" ||
+    guestServiceCalls[1].data.mac !== "aa:bb:cc:44:55:66" ||
+    guestServiceCalls[1].data.remove !== true
+  ) {
+    throw new Error("Unexpected guest list service calls: " + JSON.stringify(guestServiceCalls));
+  }
+  glCard.setConfig({ show_guest_list: false });
+  if (glCard.shadowRoot.getElementById("slot-guests").innerHTML !== "") {
+    throw new Error("show_guest_list: false did not hide guest list");
   }
 
   console.log("ALL_CARDS_OK");
