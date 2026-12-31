@@ -613,7 +613,9 @@ async def test_coordinator_consider_home_reauth_entities_and_diagnostics() -> No
     assert by_eid["device_tracker.aruba_away_phone"].is_connected is False
     assert by_eid["device_tracker.aruba_away_phone"].state == "not_home"
     assert by_eid["device_tracker.aruba_away_phone"].available is True
-    assert ArubaClientScannerEntity._unrecorded_attributes == frozenset({"signal", "speed_mbps"})
+    assert ArubaClientScannerEntity._unrecorded_attributes == frozenset(
+        {"signal", "speed_mbps", "tx_rate_mbps", "rx_rate_mbps", "tx_kbps", "rx_kbps"}
+    )
     assert getattr(
         ArubaClientScannerEntity, "_Entity__combined_unrecorded_attributes", frozenset()
     ) >= frozenset({"signal", "speed_mbps"})

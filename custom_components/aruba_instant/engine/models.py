@@ -3,6 +3,7 @@
 """Pure Python domain models for Aruba Instant / AOS Wi-Fi clusters."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 import re
@@ -34,6 +35,27 @@ def is_randomized_mac(mac: str) -> bool:
         return False
     first_octet = int(cleaned[:2], 16)
     return bool(first_octet & 0x02) and not bool(first_octet & 0x01)
+
+
+def parse_client_sensor_unique_id(
+    entry_id: str,
+    unique_id: str,
+    suffixes: Iterable[str],
+) -> tuple[str, str] | None:
+    """Parse a per-client diagnostic sensor `unique_id` into `(normalized_mac, metric_kind)`."""
+    prefix = f"{entry_id}_"
+    if not unique_id.startswith(prefix):
+        return None
+    remainder = unique_id[len(prefix) :]
+    for kind in sorted({str(s) for s in suffixes if str(s)}, key=len, reverse=True):
+        marker = f"_{kind}"
+        if not remainder.endswith(marker):
+            continue
+        raw_mac = remainder[: -len(marker)]
+        if raw_mac.startswith("ap_") or not _STRICT_MAC_RE.match(raw_mac):
+            return None
+        return (normalize_mac(raw_mac), kind)
+    return None
 
 
 @dataclass(frozen=True)

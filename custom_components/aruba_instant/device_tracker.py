@@ -107,7 +107,16 @@ class ArubaClientScannerEntity(ArubaCoordinatorEntity, ScannerEntity):
     """Tracked Wi-Fi (or optionally wired) client on an Aruba network."""
 
     _attr_translation_key = "wifi_client"
-    _unrecorded_attributes = frozenset({"signal", "speed_mbps"})
+    _unrecorded_attributes = frozenset(
+        {
+            "signal",
+            "speed_mbps",
+            "tx_rate_mbps",
+            "rx_rate_mbps",
+            "tx_kbps",
+            "rx_kbps",
+        }
+    )
 
     def __init__(
         self,
@@ -178,9 +187,21 @@ class ArubaClientScannerEntity(ArubaCoordinatorEntity, ScannerEntity):
         client = self.coordinator.get_client(self._mac)
         if client is None:
             return {}
+        traffic_attrs: dict[str, Any] = {}
+        rate = self.coordinator.get_client_traffic(self._mac)
+        if rate is not None:
+            for attr_key, attr_val in (
+                ("tx_rate_mbps", rate.tx_rate_mbps),
+                ("rx_rate_mbps", rate.rx_rate_mbps),
+                ("tx_kbps", rate.tx_kbps),
+                ("rx_kbps", rate.rx_kbps),
+            ):
+                if attr_val is not None:
+                    traffic_attrs[attr_key] = attr_val
         return {
             "essid": client.essid or None,
             "access_point": client.access_point or None,
+            "ap_area": self.coordinator.get_client_ap_area(self._mac),
             "band": client.band or None,
             "channel": client.channel if client.channel not in ("", "--") else None,
             "phy_type": client.phy_type if client.phy_type not in ("", "--") else None,
@@ -189,4 +210,6 @@ class ArubaClientScannerEntity(ArubaCoordinatorEntity, ScannerEntity):
             "os": client.os or None,
             "role": client.role or None,
             "ipv6": client.ipv6_address,
+            "randomized_mac": client.randomized_mac,
+            **traffic_attrs,
         }

@@ -108,3 +108,23 @@ SUBENTRY_TYPE_INFRASTRUCTURE: Final = "infrastructure"
 SUBENTRY_TITLE_INFRASTRUCTURE: Final = "Cluster & Access Points"
 SUBENTRY_TYPE_CLIENTS: Final = "clients"
 SUBENTRY_TITLE_CLIENTS: Final = "Wi-Fi Clients"
+
+# Per-client diagnostic sensor suffixes (5 core enabled by default, 5 radio/traffic opt-in)
+CLIENT_CORE_SENSOR_SUFFIXES: Final[tuple[str, ...]] = (
+    "access_point",
+    "area",
+    "ssid",
+    "ip_address",
+    "os",
+)
+CLIENT_RADIO_SENSOR_SUFFIXES: Final[tuple[str, ...]] = (
+    "signal",
+    "speed",
+    "band_channel",
+    "rx_rate",
+    "tx_rate",
+)
+CLIENT_ALL_SENSOR_SUFFIXES: Final[tuple[str, ...]] = (
+    *CLIENT_CORE_SENSOR_SUFFIXES,
+    *CLIENT_RADIO_SENSOR_SUFFIXES,
+)

@@ -123,7 +123,7 @@
           "require_ip": "Exiger une adresse IPv4 attribuée",
           "min_signal": "Seuil minimal de signal SNR",
           "exclude_macs": "Adresses MAC exclues",
-          "enable_roaming_sensors": "Créer des capteurs d'itinérance par client (point d'accès et SSID)",
+          "enable_roaming_sensors": "Activer les capteurs radio détaillés par client (Signal, Débit, Bande et canal)",
           "enable_write_controls": "Activer les commandes d'écriture des points d'accès et SSID",
           "show_guest_password": "Afficher le mot de passe du Wi-Fi invité en clair sur le code QR",
           "qr_ssids": "SSID supplémentaires pour les codes QR Wi-Fi",
@@ -141,7 +141,7 @@
           "require_ip": "Ignorer les clients affichant 0.0.0.0 pendant l'authentification.",
           "min_signal": "Ignorer les associations voisines faibles sous cette valeur SNR (0 désactive).",
           "exclude_macs": "Liste d'adresses MAC séparées par des virgules à exclure complètement.",
-          "enable_roaming_sensors": "Ajoute des capteurs de diagnostic de point d'accès et de SSID par client (désactivé par défaut pour réduire le nombre d'entités).",
+          "enable_roaming_sensors": "Les capteurs principaux du client (Point d’accès, Zone, SSID, IP, OS) sont activés automatiquement. Activez cette option pour activer aussi par défaut les capteurs radio détaillés (Signal SNR, Débit, Bande et canal).",
           "enable_write_controls": "Interrupteurs de contrôle optionnels, boutons de redémarrage des points d'accès, rotation du mot de passe Wi-Fi invité et actions de mise à jour du firmware. Laissez désactivé pour un fonctionnement 100 % en mode lecture seule (non pris en charge sur AOS 10 géré par Central en lecture seule).",
           "show_guest_password": "Désactivé par défaut pour la confidentialité. Activez pour afficher le SSID et le mot de passe en clair sous l'image QR Wi-Fi et l'exposer comme attribut dynamique non enregistré tant qu'il est actif.",
           "qr_ssids": "Les réseaux de type Aruba 'guest' créent automatiquement une entité code QR Wi-Fi. Sélectionnez des SSID supplémentaires ici si votre réseau invité a été configuré sous le type 'employee'.",
@@ -309,7 +309,7 @@
           "require_ip": "Exiger une adresse IPv4 attribuée",
           "min_signal": "Seuil minimal de signal SNR",
           "exclude_macs": "Adresses MAC exclues",
-          "enable_roaming_sensors": "Créer des capteurs d'itinérance par client (point d'accès et SSID)",
+          "enable_roaming_sensors": "Activer les capteurs radio détaillés par client (Signal, Débit, Bande et canal)",
           "enable_write_controls": "Activer les commandes d'écriture des points d'accès et SSID",
           "show_guest_password": "Afficher le mot de passe du Wi-Fi invité en clair sur le code QR",
           "qr_ssids": "SSID supplémentaires pour les codes QR Wi-Fi",
@@ -327,7 +327,7 @@
           "require_ip": "Ignorer les clients affichant 0.0.0.0 pendant l'authentification.",
           "min_signal": "Ignorer les associations voisines faibles sous cette valeur SNR (0 désactive).",
           "exclude_macs": "Liste d'adresses MAC séparées par des virgules à exclure complètement.",
-          "enable_roaming_sensors": "Ajoute des capteurs de diagnostic de point d'accès et de SSID par client.",
+          "enable_roaming_sensors": "Les capteurs principaux du client (Point d’accès, Zone, SSID, IP, OS) sont activés automatiquement. Activez cette option pour activer aussi par défaut les capteurs radio détaillés (Signal SNR, Débit, Bande et canal).",
           "enable_write_controls": "Interrupteurs de contrôle optionnels, boutons de redémarrage des points d'accès, rotation du mot de passe Wi-Fi invité et actions de mise à jour du firmware. Laissez désactivé pour un fonctionnement 100 % en mode lecture seule (non pris en charge sur AOS 10 géré par Central en lecture seule).",
           "show_guest_password": "Désactivé par défaut pour la confidentialité. Activez pour afficher le SSID et le mot de passe en clair sous l'image QR Wi-Fi et l'exposer comme attribut dynamique non enregistré tant qu'il est actif.",
           "qr_ssids": "Les réseaux de type Aruba 'guest' créent automatiquement une entité code QR Wi-Fi. Sélectionnez des SSID supplémentaires ici si votre réseau invité a été configuré sous le type 'employee'.",
@@ -550,6 +550,54 @@
       },
       "client_ssid": {
         "name": "SSID Aruba"
+      },
+      "client_area": {
+        "name": "Zone",
+        "state_attributes": {
+          "area_id": {
+            "name": "ID de zone"
+          },
+          "access_point": {
+            "name": "Point d’accès"
+          }
+        }
+      },
+      "client_ip_address": {
+        "name": "Adresse IP",
+        "state_attributes": {
+          "ipv6": {
+            "name": "Adresse IPv6"
+          }
+        }
+      },
+      "client_os": {
+        "name": "Système d’exploitation"
+      },
+      "client_signal": {
+        "name": "Signal Wi-Fi (SNR)"
+      },
+      "client_speed": {
+        "name": "Débit de liaison"
+      },
+      "client_band_channel": {
+        "name": "Bande et canal",
+        "state_attributes": {
+          "band": {
+            "name": "Bande de fréquence"
+          },
+          "channel": {
+            "name": "Canal"
+          },
+          "phy_type": {
+            "name": "Mode PHY"
+          }
+        }
+      },
+      "client_rx_rate": {
+        "name": "Débit RX Aruba"
+      },
+      "client_tx_rate": {
+        "name": "Débit TX Aruba"
       }
     },
     "binary_sensor": {

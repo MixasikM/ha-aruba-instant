@@ -1149,6 +1149,38 @@ def _install_ha_stubs() -> None:
     ir_mod.async_refresh_issues = async_refresh_issues  # type: ignore[attr-defined]
     helpers_mod.issue_registry = ir_mod  # type: ignore[attr-defined]
 
+    ar_mod = types.ModuleType("homeassistant.helpers.area_registry")
+
+    @dataclass
+    class AreaEntry:
+        id: str
+        name: str
+
+    class FakeAreaRegistry:
+        def __init__(self) -> None:
+            self.areas: dict[str, AreaEntry] = {}
+
+        def async_create(self, name: str, *, id: str | None = None) -> AreaEntry:
+            area_id = id or re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or uuid.uuid4().hex[:8]
+            entry = AreaEntry(id=area_id, name=name)
+            self.areas[area_id] = entry
+            return entry
+
+        def async_get_area(self, area_id: str) -> AreaEntry | None:
+            return self.areas.get(area_id)
+
+        def async_get_area_by_name(self, name: str) -> AreaEntry | None:
+            lower = name.strip().lower()
+            return next((a for a in self.areas.values() if a.name.lower() == lower), None)
+
+    def ar_async_get(hass: HomeAssistant) -> FakeAreaRegistry:
+        return hass.data.setdefault("_area_registry", FakeAreaRegistry())
+
+    ar_mod.AreaEntry = AreaEntry  # type: ignore[attr-defined]
+    ar_mod.AreaRegistry = FakeAreaRegistry  # type: ignore[attr-defined]
+    ar_mod.async_get = ar_async_get  # type: ignore[attr-defined]
+    helpers_mod.area_registry = ar_mod  # type: ignore[attr-defined]
+
     diag_comp = types.ModuleType("homeassistant.components.diagnostics")
     REDACTED = "**REDACTED**"
 

@@ -15,6 +15,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import (
+    area_registry as ar,
     device_registry as dr,
     entity_registry as er,
     issue_registry as ir,
@@ -29,6 +30,8 @@ UpdateFailedUnreachable = getattr(_uc, "UpdateFailedUnreachable", UpdateFailed)
 
 from .const import (
     ACTIVE_UPGRADE_FIRMWARE_REFRESH_SECONDS,
+    CLIENT_ALL_SENSOR_SUFFIXES,
+    CLIENT_RADIO_SENSOR_SUFFIXES,
     CONF_AUTO_PURGE_STALE_DAYS,
     CONF_CONSIDER_HOME,
     CONF_ENABLE_ROAMING_SENSORS,
@@ -81,6 +84,7 @@ from .engine.models import (
     WirelessClient,
     WirelessNetwork,
     normalize_mac,
+    parse_client_sensor_unique_id,
 )
 from .engine.parsers import enrich_snapshot_with_firmware, enrich_snapshot_with_telemetry
 from .ports.cluster_client import (
@@ -541,6 +545,66 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                     return client
         return self.known_clients.get(norm)
 
+    def get_client_ap_area_info(self, mac: str) -> tuple[str | None, str | None]:
+        """Resolve `(area_name, area_id)` of the AP currently hosting a connected client."""
+        if not self.is_client_connected(mac) or self.data is None:
+            return (None, None)
+        client = self.get_client(mac)
+        ap_ref = (client.access_point or "").strip() if client is not None else ""
+        if not ap_ref or ap_ref == "--":
+            return (None, None)
+
+        ap_ref_lower = ap_ref.lower()
+        matched_ap: AccessPoint | None = None
+        for ap in self.data.access_points:
+            if ap.name.strip() == ap_ref:
+                matched_ap = ap
+                break
+        if matched_ap is None:
+            for ap in self.data.access_points:
+                if (
+                    ap.name.strip().lower() == ap_ref_lower
+                    or ap.ip_address.rstrip("*").strip() == ap_ref
+                    or ap.stable_id == ap_ref
+                ):
+                    matched_ap = ap
+                    break
+        if matched_ap is None:
+            return (None, None)
+
+        dev_reg = dr.async_get(self.hass)
+        ap_dev = dev_reg.async_get_device_by_identifier(
+            (DOMAIN, f"ap_{self.config_entry.entry_id}_{matched_ap.stable_id}"),
+            self.config_entry.entry_id,
+        )
+        if ap_dev is None or not getattr(ap_dev, "area_id", None):
+            return (None, None)
+
+        area = ar.async_get(self.hass).async_get_area(ap_dev.area_id)
+        if area is None:
+            return (None, None)
+        return (area.name, area.id)
+
+    def get_client_ap_area(self, mac: str) -> str | None:
+        """Return the HA Area name assigned to the AP currently hosting this client."""
+        return self.get_client_ap_area_info(mac)[0]
+
+    def has_any_ap_area(self) -> bool:
+        """Return True if at least one AP DeviceEntry for this hub has an HA Area assigned."""
+        dev_reg = dr.async_get(self.hass)
+        area_reg = ar.async_get(self.hass)
+        for dev in dr.async_entries_for_config_entry(dev_reg, self.config_entry.entry_id):
+            area_id = getattr(dev, "area_id", None)
+            if not area_id:
+                continue
+            if any(
+                domain == DOMAIN and str(val).startswith("ap_")
+                for domain, val in getattr(dev, "identifiers", ())
+            ):
+                if area_reg.async_get_area(area_id) is not None:
+                    return True
+        return False
+
     @callback
     def sync_registry_filters(self) -> None:
         """Apply updated SSID / MAC / roaming-sensor filters to existing registry entries."""
@@ -551,6 +615,7 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
         cfg = self.filter_config
         prefix = f"{self.config_entry.entry_id}_"
         roaming_enabled = self.enable_roaming_sensors
+        has_ap_area = self.has_any_ap_area()
 
         for reg_entry in entries:
             uid = reg_entry.unique_id
@@ -558,17 +623,20 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                 continue
             suffix = uid[len(prefix) :]
 
-            # Detect per-client tracker vs per-client roaming sensor
+            # Detect per-client tracker vs per-client diagnostic sensor
             mac: str | None = None
-            is_roaming_sensor = False
+            is_radio_sensor = False
+            is_area_sensor = False
             if reg_entry.domain == "device_tracker":
                 mac = normalize_mac(suffix)
             elif reg_entry.domain == "sensor" and (
-                suffix.endswith("_access_point") or suffix.endswith("_ssid")
-            ):
-                is_roaming_sensor = True
-                raw_mac = suffix.removesuffix("_access_point").removesuffix("_ssid")
-                mac = normalize_mac(raw_mac)
+                parsed_cs := parse_client_sensor_unique_id(
+                    self.config_entry.entry_id, uid, CLIENT_ALL_SENSOR_SUFFIXES
+                )
+            ) is not None:
+                mac, sensor_kind = parsed_cs
+                is_radio_sensor = sensor_kind in CLIENT_RADIO_SENSOR_SUFFIXES
+                is_area_sensor = sensor_kind == "area"
 
             elif reg_entry.domain == Platform.BUTTON and (
                 suffix.endswith("_reboot") or suffix.endswith("_regenerate_password")
@@ -631,7 +699,7 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
             if mac is None:
                 continue
 
-            if is_roaming_sensor and not roaming_enabled:
+            if is_radio_sensor and not roaming_enabled:
                 if reg_entry.disabled_by is None:
                     registry.async_update_entity(
                         reg_entry.entity_id,
@@ -650,6 +718,25 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                 continue
 
             known = self.known_clients.get(mac)
+            if is_area_sensor:
+                if not has_ap_area:
+                    if (
+                        known is not None
+                        and known.essid
+                        and evaluate_client(known, cfg) == ClientDecision.IGNORE
+                    ):
+                        registry.async_remove(reg_entry.entity_id)
+                    elif reg_entry.disabled_by is None:
+                        registry.async_update_entity(
+                            reg_entry.entity_id,
+                            disabled_by=er.RegistryEntryDisabler.INTEGRATION,
+                        )
+                    continue
+                if known is None or not known.essid:
+                    if reg_entry.disabled_by == er.RegistryEntryDisabler.INTEGRATION:
+                        registry.async_update_entity(reg_entry.entity_id, disabled_by=None)
+                    continue
+
             if known is None or not known.essid:
                 # Offline/away client without current ESSID: preserve existing disabled state
                 continue
@@ -665,7 +752,8 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                     )
             elif decision == ClientDecision.TRACK_ENABLED:
                 if reg_entry.disabled_by == er.RegistryEntryDisabler.INTEGRATION:
-                    registry.async_update_entity(reg_entry.entity_id, disabled_by=None)
+                    if not is_radio_sensor or roaming_enabled:
+                        registry.async_update_entity(reg_entry.entity_id, disabled_by=None)
 
     async def _async_update_data(self) -> ClusterSnapshot:
         """Fetch latest snapshot from Aruba cluster or Multi-AP pool."""

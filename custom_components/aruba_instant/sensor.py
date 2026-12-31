@@ -25,13 +25,21 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CLIENT_ALL_SENSOR_SUFFIXES,
+    CLIENT_CORE_SENSOR_SUFFIXES,
+    CLIENT_RADIO_SENSOR_SUFFIXES,
     NOISE_FLOOR_DRIFT_TOLERANCE_DB,
     TOPOLOGY_CLUSTER,
     UPTIME_BOOT_DRIFT_TOLERANCE_SECONDS,
 )
 from .coordinator import ArubaDataUpdateCoordinator, ArubaInstantConfigEntry
 from .engine.filters import ClientDecision, evaluate_client
-from .engine.models import AccessPoint, WirelessClient, normalize_mac
+from .engine.models import (
+    AccessPoint,
+    WirelessClient,
+    normalize_mac,
+    parse_client_sensor_unique_id,
+)
 from .entity import (
     ArubaCoordinatorEntity,
     build_ap_device_info,
@@ -77,56 +85,45 @@ async def async_setup_entry(
     added_ap_keys: set[str] = set()
     added_roaming_keys: set[tuple[str, str]] = set()
 
-    # Restore each client roaming sensor independently using DeviceEntry name (not translated entity name)
-    if coordinator.enable_roaming_sensors:
-        registry = er.async_get(hass)
-        dev_registry = dr.async_get(hass)
-        prefix = f"{entry.entry_id}_"
-        restored_roaming: list[SensorEntity] = []
-        for reg_entry in registry.entities.get_entries_for_config_entry_id(entry.entry_id):
-            if reg_entry.domain != SENSOR_DOMAIN or not reg_entry.unique_id.startswith(prefix):
-                continue
-            suffix = reg_entry.unique_id[len(prefix) :]
-            sensor_kind: str | None = None
-            if suffix.endswith("_access_point"):
-                sensor_kind = "access_point"
-                raw_mac = suffix.removesuffix("_access_point")
-            elif suffix.endswith("_ssid"):
-                sensor_kind = "ssid"
-                raw_mac = suffix.removesuffix("_ssid")
-            else:
-                continue
-
-            mac = normalize_mac(raw_mac)
-            key = (mac, sensor_kind)
-            if key in added_roaming_keys:
-                continue
-            device_id = getattr(reg_entry, "device_id", None)
-            dev_entry = dev_registry.async_get(device_id) if device_id else None
-            device_name = (
-                (getattr(dev_entry, "name_by_user", None) or dev_entry.name)
-                if dev_entry is not None
-                else None
-            )
-            coordinator.restore_client(mac, device_name)
-            client = coordinator.get_client(mac)
-            if client is not None:
-                added_roaming_keys.add(key)
-                enabled = reg_entry.disabled_by is None
-                ent: SensorEntity = (
-                    ArubaClientAccessPointSensor(coordinator, client, enabled)
-                    if sensor_kind == "access_point"
-                    else ArubaClientSsidSensor(coordinator, client, enabled)
-                )
-                ent.async_on_remove(lambda k=key: added_roaming_keys.discard(k))
-                restored_roaming.append(ent)
-        if restored_roaming:
-            async_add_entities(
-                restored_roaming,
-                config_subentry_id=resolve_active_subentry_id(
-                    entry, getattr(runtime_data, "clients_subentry_id", None)
-                ),
-            )
+    # Restore each client diagnostic sensor independently using DeviceEntry name (not translated entity name)
+    registry = er.async_get(hass)
+    dev_registry = dr.async_get(hass)
+    restored_roaming: list[SensorEntity] = []
+    for reg_entry in registry.entities.get_entries_for_config_entry_id(entry.entry_id):
+        if reg_entry.domain != SENSOR_DOMAIN:
+            continue
+        parsed_cs = parse_client_sensor_unique_id(
+            entry.entry_id, reg_entry.unique_id, CLIENT_ALL_SENSOR_SUFFIXES
+        )
+        if parsed_cs is None:
+            continue
+        mac, sensor_kind = parsed_cs
+        key = (mac, sensor_kind)
+        if key in added_roaming_keys:
+            continue
+        device_id = getattr(reg_entry, "device_id", None)
+        dev_entry = dev_registry.async_get(device_id) if device_id else None
+        device_name = (
+            (getattr(dev_entry, "name_by_user", None) or dev_entry.name)
+            if dev_entry is not None
+            else None
+        )
+        coordinator.restore_client(mac, device_name)
+        client = coordinator.get_client(mac)
+        if client is not None:
+            added_roaming_keys.add(key)
+            enabled = reg_entry.disabled_by is None
+            cls = _CLIENT_SENSOR_CLASSES[sensor_kind]
+            ent = cls(coordinator, client, enabled)
+            ent.async_on_remove(lambda k=key: added_roaming_keys.discard(k))
+            restored_roaming.append(ent)
+    if restored_roaming:
+        async_add_entities(
+            restored_roaming,
+            config_subentry_id=resolve_active_subentry_id(
+                entry, getattr(runtime_data, "clients_subentry_id", None)
+            ),
+        )
 
     @callback
     def _async_discover_dynamic_sensors() -> None:
@@ -199,25 +196,35 @@ async def async_setup_entry(
                         ent_6g.async_on_remove(lambda k=uid_6g: added_ap_keys.discard(k))
                         new_infra_entities.append(ent_6g)
 
-        # 3. Opt-in diagnostic client roaming sensors
-        if coordinator.enable_roaming_sensors:
-            cfg = coordinator.filter_config
-            for client in snapshot.clients:
-                mac = normalize_mac(client.mac)
-                decision = evaluate_client(client, cfg)
-                if decision == ClientDecision.IGNORE:
-                    continue
-                enabled = decision == ClientDecision.TRACK_ENABLED
-                for sensor_kind, cls in (
-                    ("access_point", ArubaClientAccessPointSensor),
-                    ("ssid", ArubaClientSsidSensor),
-                ):
-                    rkey = (mac, sensor_kind)
-                    if rkey not in added_roaming_keys:
-                        added_roaming_keys.add(rkey)
-                        r_ent = cls(coordinator, client, enabled)
-                        r_ent.async_on_remove(lambda k=rkey: added_roaming_keys.discard(k))
-                        new_client_entities.append(r_ent)
+        # 3. Per-client diagnostic sensors (5 lightweight core enabled by default, 5 radio/traffic opt-in)
+        cfg = coordinator.filter_config
+        radio_default_enabled = coordinator.enable_roaming_sensors
+        has_ap_area = coordinator.has_any_ap_area()
+        for client in snapshot.clients:
+            mac = normalize_mac(client.mac)
+            decision = evaluate_client(client, cfg)
+            if decision == ClientDecision.IGNORE:
+                continue
+            track_enabled = decision == ClientDecision.TRACK_ENABLED
+            for sensor_kind in CLIENT_CORE_SENSOR_SUFFIXES:
+                rkey = (mac, sensor_kind)
+                if rkey not in added_roaming_keys:
+                    cls = _CLIENT_SENSOR_CLASSES[sensor_kind]
+                    added_roaming_keys.add(rkey)
+                    core_enabled = track_enabled and (
+                        has_ap_area if sensor_kind == "area" else True
+                    )
+                    r_ent = cls(coordinator, client, core_enabled)
+                    r_ent.async_on_remove(lambda k=rkey: added_roaming_keys.discard(k))
+                    new_client_entities.append(r_ent)
+            for sensor_kind in CLIENT_RADIO_SENSOR_SUFFIXES:
+                rkey = (mac, sensor_kind)
+                if rkey not in added_roaming_keys:
+                    cls = _CLIENT_SENSOR_CLASSES[sensor_kind]
+                    added_roaming_keys.add(rkey)
+                    r_ent = cls(coordinator, client, track_enabled and radio_default_enabled)
+                    r_ent.async_on_remove(lambda k=rkey: added_roaming_keys.discard(k))
+                    new_client_entities.append(r_ent)
 
         if new_infra_entities:
             async_add_entities(
@@ -1219,3 +1226,254 @@ class ArubaClientSsidSensor(_BaseClientRoamingSensor):
             return None
         client = self.coordinator.get_client(self._mac)
         return client.essid or None if client is not None else None
+
+
+class ArubaClientAreaSensor(_BaseClientRoamingSensor):
+    """Diagnostic sensor reporting the live HA Area of the hosting Access Point."""
+
+    _attr_translation_key = "client_area"
+    _attr_icon = "mdi:map-marker-radius"
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        client: WirelessClient,
+        enabled_default: bool,
+    ) -> None:
+        super().__init__(coordinator, client, enabled_default, "area")
+
+    @property
+    def native_value(self) -> str | None:
+        return self.coordinator.get_client_ap_area(self._mac)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        area_name, area_id = self.coordinator.get_client_ap_area_info(self._mac)
+        if area_name is None:
+            return {}
+        client = self.coordinator.get_client(self._mac)
+        return {
+            "area_id": area_id,
+            "access_point": client.access_point or None if client is not None else None,
+        }
+
+
+class ArubaClientIpAddressSensor(_BaseClientRoamingSensor):
+    """Diagnostic sensor reporting the client's current IPv4/IPv6 address."""
+
+    _attr_translation_key = "client_ip_address"
+    _attr_icon = "mdi:ip-network"
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        client: WirelessClient,
+        enabled_default: bool,
+    ) -> None:
+        super().__init__(coordinator, client, enabled_default, "ip_address")
+
+    @property
+    def native_value(self) -> str | None:
+        if not self.coordinator.is_client_connected(self._mac):
+            return None
+        client = self.coordinator.get_client(self._mac)
+        if client is None or client.ip_address in ("", "0.0.0.0", "--"):
+            return None
+        return client.ip_address
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        if not self.coordinator.is_client_connected(self._mac):
+            return {}
+        client = self.coordinator.get_client(self._mac)
+        if client is None or not client.ipv6_address:
+            return {}
+        return {"ipv6": client.ipv6_address}
+
+
+class ArubaClientOsSensor(_BaseClientRoamingSensor):
+    """Diagnostic sensor reporting the client's fingerprinted OS."""
+
+    _attr_translation_key = "client_os"
+    _attr_icon = "mdi:devices"
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        client: WirelessClient,
+        enabled_default: bool,
+    ) -> None:
+        super().__init__(coordinator, client, enabled_default, "os")
+
+    @property
+    def native_value(self) -> str | None:
+        if not self.coordinator.is_client_connected(self._mac):
+            return None
+        client = self.coordinator.get_client(self._mac)
+        if client is None:
+            return None
+        os_name = client.os.strip()
+        return os_name if os_name not in ("", "-", "--") else None
+
+
+class ArubaClientSignalSensor(_BaseClientRoamingSensor):
+    """Diagnostic sensor reporting the client's Wi-Fi signal-to-noise ratio (SNR in dB)."""
+
+    _attr_translation_key = "client_signal"
+    _attr_icon = "mdi:wifi-strength-3"
+    _attr_native_unit_of_measurement = "dB"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        client: WirelessClient,
+        enabled_default: bool,
+    ) -> None:
+        super().__init__(coordinator, client, enabled_default, "signal")
+
+    @property
+    def native_value(self) -> int | None:
+        if not self.coordinator.is_client_connected(self._mac):
+            return None
+        client = self.coordinator.get_client(self._mac)
+        return client.signal if client is not None else None
+
+
+class ArubaClientSpeedSensor(_BaseClientRoamingSensor):
+    """Diagnostic sensor reporting the client's current Wi-Fi PHY link speed."""
+
+    _attr_translation_key = "client_speed"
+    _attr_icon = "mdi:speedometer"
+    _attr_device_class = SensorDeviceClass.DATA_RATE
+    _attr_native_unit_of_measurement = UnitOfDataRate.MEGABITS_PER_SECOND
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        client: WirelessClient,
+        enabled_default: bool,
+    ) -> None:
+        super().__init__(coordinator, client, enabled_default, "speed")
+
+    @property
+    def native_value(self) -> int | None:
+        if not self.coordinator.is_client_connected(self._mac):
+            return None
+        client = self.coordinator.get_client(self._mac)
+        return client.speed_mbps if client is not None else None
+
+
+class ArubaClientBandChannelSensor(_BaseClientRoamingSensor):
+    """Diagnostic sensor reporting the client's active Wi-Fi band, channel, and PHY."""
+
+    _attr_translation_key = "client_band_channel"
+    _attr_icon = "mdi:radio-tower"
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        client: WirelessClient,
+        enabled_default: bool,
+    ) -> None:
+        super().__init__(coordinator, client, enabled_default, "band_channel")
+
+    def _clean_radio_parts(self) -> tuple[str | None, str | None, str | None]:
+        client = self.coordinator.get_client(self._mac)
+        if client is None:
+            return (None, None, None)
+        band = (client.band or "").strip()
+        ch = (client.channel or "").strip()
+        phy = (client.phy_type or "").strip()
+        return (
+            band if band not in ("", "-", "--") else None,
+            ch if ch not in ("", "-", "--") else None,
+            phy if phy not in ("", "-", "--") else None,
+        )
+
+    @property
+    def native_value(self) -> str | None:
+        if not self.coordinator.is_client_connected(self._mac):
+            return None
+        band, ch, _phy = self._clean_radio_parts()
+        if band and ch:
+            return f"{band} · Ch {ch}"
+        if band:
+            return band
+        if ch:
+            return f"Ch {ch}"
+        return None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        if not self.coordinator.is_client_connected(self._mac):
+            return {}
+        band, ch, phy = self._clean_radio_parts()
+        return {
+            "band": band,
+            "channel": ch,
+            "phy_type": phy,
+        }
+
+
+class ArubaClientRxRateSensor(_BaseClientRoamingSensor):
+    """Diagnostic sensor reporting the client's live RX traffic rate in kbit/s."""
+
+    _attr_translation_key = "client_rx_rate"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "kbit/s"
+    _attr_icon = "mdi:download-network-outline"
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        client: WirelessClient,
+        enabled_default: bool,
+    ) -> None:
+        super().__init__(coordinator, client, enabled_default, "rx_rate")
+
+    @property
+    def native_value(self) -> float | None:
+        if not self.coordinator.is_client_connected(self._mac):
+            return None
+        rate = self.coordinator.get_client_traffic(self._mac)
+        return rate.rx_kbps if rate is not None else None
+
+
+class ArubaClientTxRateSensor(_BaseClientRoamingSensor):
+    """Diagnostic sensor reporting the client's live TX traffic rate in kbit/s."""
+
+    _attr_translation_key = "client_tx_rate"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "kbit/s"
+    _attr_icon = "mdi:upload-network-outline"
+
+    def __init__(
+        self,
+        coordinator: ArubaDataUpdateCoordinator,
+        client: WirelessClient,
+        enabled_default: bool,
+    ) -> None:
+        super().__init__(coordinator, client, enabled_default, "tx_rate")
+
+    @property
+    def native_value(self) -> float | None:
+        if not self.coordinator.is_client_connected(self._mac):
+            return None
+        rate = self.coordinator.get_client_traffic(self._mac)
+        return rate.tx_kbps if rate is not None else None
+
+
+_CLIENT_SENSOR_CLASSES: dict[str, type[_BaseClientRoamingSensor]] = {
+    "access_point": ArubaClientAccessPointSensor,
+    "area": ArubaClientAreaSensor,
+    "ssid": ArubaClientSsidSensor,
+    "ip_address": ArubaClientIpAddressSensor,
+    "os": ArubaClientOsSensor,
+    "signal": ArubaClientSignalSensor,
+    "speed": ArubaClientSpeedSensor,
+    "band_channel": ArubaClientBandChannelSensor,
+    "rx_rate": ArubaClientRxRateSensor,
+    "tx_rate": ArubaClientTxRateSensor,
+}

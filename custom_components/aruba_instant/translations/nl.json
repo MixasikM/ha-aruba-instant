@@ -123,7 +123,7 @@
           "require_ip": "Toegewezen IPv4-adres vereisen",
           "min_signal": "Minimale SNR-signaaldrempel",
           "exclude_macs": "Uitgesloten MAC-adressen",
-          "enable_roaming_sensors": "Roaming-sensoren per client aanmaken (AP & SSID)",
+          "enable_roaming_sensors": "Gedetailleerde radiosensoren per client inschakelen (Signaal, Snelheid, Band & kanaal)",
           "enable_write_controls": "Schrijfbediening voor AP & SSID inschakelen",
           "show_guest_password": "Gast-wifi-wachtwoord in leesbare tekst op QR-code tonen",
           "qr_ssids": "Extra SSID's voor wifi-QR-codes",
@@ -141,7 +141,7 @@
           "require_ip": "Negeer clients die 0.0.0.0 tonen tijdens het authenticeren.",
           "min_signal": "Negeer zwakke buur-associaties onder deze SNR-waarde (0 schakelt dit uit).",
           "exclude_macs": "Kommagescheiden lijst van MAC-adressen om volledig uit te sluiten.",
-          "enable_roaming_sensors": "Voegt diagnostische Access Point- en SSID-sensoren per client toe (standaard uitgeschakeld om het aantal entiteiten te beperken).",
+          "enable_roaming_sensors": "Basissensoren per client (Access Point, Ruimte, SSID, IP, OS) staan standaard aan. Schakel dit in om ook gedetailleerde radiosensoren (SNR-signaal, Verbindingssnelheid, Band & kanaal) standaard te activeren.",
           "enable_write_controls": "Optionele bedieningsschakelaars, knoppen om AP's te herstarten, Gast-wifi-wachtwoordrotatie en firmware-upgrade-acties. Laat uitgeschakeld voor 100% alleen-lezen werking (niet ondersteund op door Central beheerde alleen-lezen AOS 10).",
           "show_guest_password": "Standaard uitgeschakeld voor privacy. Schakel in om de SSID en het wachtwoord in leesbare tekst onder de wifi-QR-afbeelding af te drukken en als live niet-opgeslagen attribuut weer te geven.",
           "qr_ssids": "Netwerken met Aruba-type 'guest' maken automatisch een wifi-QR-code-entiteit aan. Selecteer hier extra SSID's als je gastnetwerk is geconfigureerd onder het type 'employee'.",
@@ -309,7 +309,7 @@
           "require_ip": "Toegewezen IPv4-adres vereisen",
           "min_signal": "Minimale SNR-signaaldrempel",
           "exclude_macs": "Uitgesloten MAC-adressen",
-          "enable_roaming_sensors": "Roaming-sensoren per client aanmaken (AP & SSID)",
+          "enable_roaming_sensors": "Gedetailleerde radiosensoren per client inschakelen (Signaal, Snelheid, Band & kanaal)",
           "enable_write_controls": "Schrijfbediening voor AP & SSID inschakelen",
           "show_guest_password": "Gast-wifi-wachtwoord in leesbare tekst op QR-code tonen",
           "qr_ssids": "Extra SSID's voor wifi-QR-codes",
@@ -327,7 +327,7 @@
           "require_ip": "Negeer clients die 0.0.0.0 tonen tijdens het authenticeren.",
           "min_signal": "Negeer zwakke buur-associaties onder deze SNR-waarde (0 schakelt dit uit).",
           "exclude_macs": "Kommagescheiden lijst van MAC-adressen om volledig uit te sluiten.",
-          "enable_roaming_sensors": "Voegt diagnostische Access Point- en SSID-sensoren per client toe.",
+          "enable_roaming_sensors": "Basissensoren per client (Access Point, Ruimte, SSID, IP, OS) staan standaard aan. Schakel dit in om ook gedetailleerde radiosensoren (SNR-signaal, Verbindingssnelheid, Band & kanaal) standaard te activeren.",
           "enable_write_controls": "Optionele bedieningsschakelaars, knoppen om AP's te herstarten, Gast-wifi-wachtwoordrotatie en firmware-upgrade-acties. Laat uitgeschakeld voor 100% alleen-lezen werking (niet ondersteund op door Central beheerde alleen-lezen AOS 10).",
           "show_guest_password": "Standaard uitgeschakeld voor privacy. Schakel in om de SSID en het wachtwoord in leesbare tekst onder de wifi-QR-afbeelding af te drukken en als live niet-opgeslagen attribuut weer te geven.",
           "qr_ssids": "Netwerken met Aruba-type 'guest' maken automatisch een wifi-QR-code-entiteit aan. Selecteer hier extra SSID's als je gastnetwerk is geconfigureerd onder het type 'employee'.",
@@ -550,6 +550,54 @@
       },
       "client_ssid": {
         "name": "Aruba SSID"
+      },
+      "client_area": {
+        "name": "Ruimte",
+        "state_attributes": {
+          "area_id": {
+            "name": "Ruimte-ID"
+          },
+          "access_point": {
+            "name": "Access Point"
+          }
+        }
+      },
+      "client_ip_address": {
+        "name": "IP-adres",
+        "state_attributes": {
+          "ipv6": {
+            "name": "IPv6-adres"
+          }
+        }
+      },
+      "client_os": {
+        "name": "Besturingssysteem"
+      },
+      "client_signal": {
+        "name": "Wi-Fi-signaal (SNR)"
+      },
+      "client_speed": {
+        "name": "Verbindingssnelheid"
+      },
+      "client_band_channel": {
+        "name": "Band & kanaal",
+        "state_attributes": {
+          "band": {
+            "name": "Frequentieband"
+          },
+          "channel": {
+            "name": "Kanaal"
+          },
+          "phy_type": {
+            "name": "PHY-modus"
+          }
+        }
+      },
+      "client_rx_rate": {
+        "name": "Aruba RX-snelheid"
+      },
+      "client_tx_rate": {
+        "name": "Aruba TX-snelheid"
       }
     },
     "binary_sensor": {
