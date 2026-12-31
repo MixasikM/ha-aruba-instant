@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator, Iterable, Mapping
 import contextlib
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -20,6 +20,11 @@ from urllib.parse import urlparse
 
 import aiohttp
 
+from ..engine.client_traffic import (
+    CLIENT_TABLE_COMMAND,
+    ClientTrafficSample,
+    parse_client_table,
+)
 from ..engine.models import (
     ApHardwareStats,
     ClusterSnapshot,
@@ -1214,3 +1219,35 @@ class ArubaRestClient(BaseArubaClusterClient):
         """Toggle physical identify/blink LED mode on a single AP via SSH CLI."""
         delegate = self._build_cli_ssh_delegate()
         await delegate.async_set_ap_led_blink(ap_ip, blinking)
+
+    async def async_fetch_client_traffic(
+        self,
+        ap_targets: Mapping[str, str],
+    ) -> tuple[dict[str, list[ClientTrafficSample]], list[str]]:
+        """Fetch per-AP client traffic counters via REST `/rest/show-cmd`."""
+        per_ap: dict[str, list[ClientTrafficSample]] = {}
+        failed: list[str] = []
+        async with self._lock:
+            if not self._sid:
+                await self._login()
+            for ap_name, raw_ip in ap_targets.items():
+                ap_ip = str(raw_ip or "").rstrip("*").strip()
+                if not ap_ip:
+                    continue
+                try:
+                    raw_out = await self._show_cmd(
+                        CLIENT_TABLE_COMMAND, iap_ip_override=ap_ip
+                    )
+                except ArubaAuthError:
+                    raise
+                except ArubaClientError as err:
+                    _LOGGER.debug(
+                        "REST client-table fetch failed for %s (%s): %s",
+                        ap_name,
+                        ap_ip,
+                        err,
+                    )
+                    failed.append(ap_name)
+                    continue
+                per_ap[ap_name] = parse_client_table(raw_out)
+        return per_ap, failed

@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Any
 
+from ..engine.client_traffic import ClientTrafficSample
 from ..engine.models import (
     ApHardwareStats,
     ClusterSnapshot,
@@ -81,6 +82,13 @@ class BaseArubaClusterClient(ABC):
     ) -> tuple[dict[str, dict[str, Any]], tuple[SsidSecurityConfig, ...]]:
         """Fetch optional 300s Ethernet interface counters and WLAN PSK/QR configs."""
         return ({}, ())
+
+    async def async_fetch_client_traffic(
+        self,
+        ap_targets: Mapping[str, str],
+    ) -> tuple[dict[str, list[ClientTrafficSample]], list[str]]:
+        """Fetch optional per-AP client byte/rate counters from `show ap debug client-table`."""
+        return ({}, [])
 
     async def async_reboot_ap(self, ap_ip: str) -> None:
         """Reboot a single Access Point by IP address (opt-in write operation)."""

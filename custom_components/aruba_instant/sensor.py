@@ -433,6 +433,7 @@ class ArubaSsidClientsSensor(ArubaCoordinatorEntity, SensorEntity):
 
     _attr_translation_key = "ssid_clients"
     _attr_state_class = SensorStateClass.MEASUREMENT
+    _unrecorded_attributes = frozenset({"rx_kbps", "tx_kbps", "total_mbps"})
 
     def __init__(
         self,
@@ -460,6 +461,17 @@ class ArubaSsidClientsSensor(ArubaCoordinatorEntity, SensorEntity):
             if net.essid == self._ssid:
                 return net.clients
         return sum(1 for c in self.coordinator.data.clients if c.essid == self._ssid)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        rx_kbps, tx_kbps = self.coordinator.get_ssid_traffic_kbps(self._ssid)
+        total_mbps = round((rx_kbps + tx_kbps) / 1000.0, 2)
+        return {
+            "ssid": self._ssid,
+            "rx_kbps": rx_kbps,
+            "tx_kbps": tx_kbps,
+            "total_mbps": total_mbps,
+        }
 
 
 class _BaseArubaApSensor(ArubaCoordinatorEntity, SensorEntity):

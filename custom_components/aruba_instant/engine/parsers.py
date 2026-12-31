@@ -1268,6 +1268,7 @@ def enrich_snapshot_with_telemetry(
     interface_by_ip: dict[str, dict[str, int | str | bool | None]] | None = None,
     ssid_configs: tuple[SsidSecurityConfig, ...] | None = None,
     led_quiet_mode: bool | None = None,
+    client_traffic: Any = None,
 ) -> ClusterSnapshot:
     """Attach 60s traffic/CPU/memory stats and 300s Ethernet/WLAN details to a snapshot."""
     stats_map = ap_stats_by_ip or {}
@@ -1278,6 +1279,7 @@ def enrich_snapshot_with_telemetry(
         and not iface_map
         and not ssid_configs
         and led_quiet_mode is None
+        and client_traffic is None
         and snapshot.cluster_stats is None
     ):
         has_inline_ap_throughput = any(
@@ -1362,4 +1364,5 @@ def enrich_snapshot_with_telemetry(
         cluster_stats=effective_cluster_stats,
         ssid_configs=ssid_configs if ssid_configs is not None else snapshot.ssid_configs,
         led_quiet_mode=led_quiet_mode if led_quiet_mode is not None else snapshot.led_quiet_mode,
+        client_traffic=client_traffic if client_traffic is not None else snapshot.client_traffic,
     )

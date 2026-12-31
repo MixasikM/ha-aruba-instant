@@ -4,13 +4,14 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Any
 
 import aiohttp
 
+from ..engine.client_traffic import ClientTrafficSample
 from ..engine.models import (
     ApHardwareStats,
     ApUpgradeEntry,
@@ -241,6 +242,26 @@ class AutoTransportClient(BaseArubaClusterClient):
         """Toggle physical identify/blink LED mode on a single AP via SSH CLI."""
         self._ssh_client.set_known_peer_ips(self._rest_client.get_known_peer_ips())
         await self._ssh_client.async_set_ap_led_blink(ap_ip, blinking)
+
+    async def async_fetch_client_traffic(
+        self,
+        ap_targets: Mapping[str, str],
+    ) -> tuple[dict[str, list[ClientTrafficSample]], list[str]]:
+        """Fetch per-AP client traffic counters via preferred transport with SSH fallback."""
+        client = self._preferred_client()
+        try:
+            return await client.async_fetch_client_traffic(ap_targets)
+        except ArubaAuthError:
+            raise
+        except (ArubaRestApiDisabledError, ArubaConnectionError):
+            if client is self._ssh_client:
+                return ({}, list(ap_targets.keys()))
+            try:
+                return await self._ssh_client.async_fetch_client_traffic(ap_targets)
+            except ArubaAuthError:
+                raise
+            except Exception:
+                return ({}, list(ap_targets.keys()))
 
     async def async_upgrade_firmware(
         self,
@@ -662,3 +683,45 @@ class MultiApClusterClient(BaseArubaClusterClient):
                 await self._clients[idx].async_set_ap_led_blink(target, blinking)
                 return
         raise ArubaConnectionError(f"No configured AP node matches IP {target}")
+
+    async def async_fetch_client_traffic(
+        self,
+        ap_targets: Mapping[str, str],
+    ) -> tuple[dict[str, list[ClientTrafficSample]], list[str]]:
+        """Fetch per-AP client traffic counters across matching Multi-AP nodes."""
+        node_batches: dict[int, dict[str, str]] = {}
+        for ap_name, raw_ip in ap_targets.items():
+            target = str(raw_ip or "").rstrip("*").strip()
+            if not target:
+                continue
+            for idx, node in enumerate(self._nodes):
+                host = str(node.get("host", "")).strip()
+                known_ips = self._node_ap_ips.get(idx, {host})
+                if target == host or target in known_ips:
+                    node_batches.setdefault(idx, {})[ap_name] = target
+                    break
+
+        if not node_batches:
+            return ({}, [])
+
+        results = await asyncio.gather(
+            *(
+                self._clients[idx].async_fetch_client_traffic(batch)
+                for idx, batch in node_batches.items()
+            ),
+            return_exceptions=True,
+        )
+        merged_per_ap: dict[str, list[ClientTrafficSample]] = {}
+        merged_failed: list[str] = []
+        for (_idx, batch), res in zip(node_batches.items(), results):
+            if isinstance(res, asyncio.CancelledError):
+                raise res
+            if isinstance(res, ArubaAuthError):
+                raise res
+            if isinstance(res, BaseException):
+                merged_failed.extend(batch.keys())
+                continue
+            per_ap_part, failed_part = res
+            merged_per_ap.update(per_ap_part)
+            merged_failed.extend(failed_part)
+        return merged_per_ap, merged_failed

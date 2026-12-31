@@ -264,6 +264,7 @@ class ClusterSnapshot:
     cluster_stats: ClusterTrafficStats | None = None
     ssid_configs: tuple[SsidSecurityConfig, ...] = ()
     led_quiet_mode: bool | None = None
+    client_traffic: Any = None
 
     @property
     def all_ssids(self) -> list[str]:

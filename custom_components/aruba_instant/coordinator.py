@@ -7,6 +7,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import logging
+import time
 from typing import Any, TypeAlias
 
 from homeassistant.config_entries import SOURCE_REAUTH, SOURCE_RECONFIGURE, ConfigEntry
@@ -45,6 +46,7 @@ from .const import (
     CONF_TRACKED_SSIDS,
     CONF_UNSELECTED_SSID_MODE,
     DEFAULT_AUTO_PURGE_STALE_DAYS,
+    DEFAULT_CLIENT_TRAFFIC_REFRESH_SECONDS,
     DEFAULT_CONSIDER_HOME,
     DEFAULT_FIRMWARE_REFRESH_SECONDS,
     DEFAULT_INTERFACE_REFRESH_SECONDS,
@@ -60,6 +62,12 @@ from .const import (
     TOPOLOGY_CLUSTER,
     UNSELECTED_SSID_DISABLE,
     UNSELECTED_SSID_IGNORE,
+)
+from .engine.client_traffic import (
+    ClientTrafficRate,
+    ClientTrafficSnapshot,
+    aggregate_ssid_traffic_kbps,
+    compute_client_traffic,
 )
 from .engine.filters import ClientDecision, FilterConfig, evaluate_client, parse_mac_set
 from .engine.models import (
@@ -151,6 +159,9 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
         self._last_auto_purge: datetime | None = None
         self._led_quiet_mode: bool | None = None
         self._ap_led_blinking: dict[str, bool] = {}
+        self._client_traffic: ClientTrafficSnapshot | None = None
+        self._client_traffic_counters: dict[str, tuple[float, int, int]] = {}
+        self._last_client_traffic_fetch: datetime | None = None
         self._store: Store[dict[str, Any]] = Store(
             hass,
             version=1,
@@ -300,6 +311,22 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
     def guests_present(self) -> bool:
         """Return True if at least one non-excluded guest client is present."""
         return bool(self.get_active_guest_clients())
+
+    def get_client_traffic(self, mac: str) -> ClientTrafficRate | None:
+        """Return latest computed traffic rate for `mac`, if available."""
+        snap = self.data
+        traffic = getattr(snap, "client_traffic", None) if snap is not None else self._client_traffic
+        if traffic is None:
+            return None
+        return traffic.clients_by_mac.get(normalize_mac(mac))
+
+    def get_ssid_traffic_kbps(self, essid: str) -> tuple[float, float]:
+        """Return aggregate `(rx_kbps, tx_kbps)` across connected clients on `essid`."""
+        snap = self.data
+        if snap is None:
+            return (0.0, 0.0)
+        traffic = getattr(snap, "client_traffic", None)
+        return aggregate_ssid_traffic_kbps(traffic, snap.clients, essid)
 
     @property
     def qr_ssids(self) -> set[str]:
@@ -839,6 +866,43 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
             if callable(get_led) and (led_val := get_led()) is not None:
                 self._led_quiet_mode = led_val
 
+        online_ap_targets = {
+            ap.name: ap.ip_address.rstrip("*").strip()
+            for ap in snapshot.access_points
+            if ap.online and ap.name and ap.ip_address
+        }
+        if (
+            self._last_client_traffic_fetch is None
+            or (now - self._last_client_traffic_fetch).total_seconds()
+            >= DEFAULT_CLIENT_TRAFFIC_REFRESH_SECONDS
+        ):
+            fetch_traffic = getattr(self.client, "async_fetch_client_traffic", None)
+            if callable(fetch_traffic) and online_ap_targets:
+                try:
+                    per_ap_samples, failed_aps = await fetch_traffic(online_ap_targets)
+                    if per_ap_samples:
+                        self._client_traffic, self._client_traffic_counters = (
+                            compute_client_traffic(
+                                per_ap_samples,
+                                self._client_traffic_counters,
+                                now_monotonic=time.monotonic(),
+                                collected_at=now,
+                                failed_aps=failed_aps,
+                            )
+                        )
+                    self._last_client_traffic_fetch = now
+                except ArubaAuthError:
+                    self._last_client_traffic_fetch = now
+                except ArubaClientError as exc:
+                    self._last_client_traffic_fetch = now
+                    _LOGGER.debug(
+                        "Auxiliary client traffic refresh skipped for %s: %s",
+                        self.site_name,
+                        exc,
+                    )
+            elif not callable(fetch_traffic):
+                self._last_client_traffic_fetch = now
+
         snapshot = enrich_snapshot_with_telemetry(
             snapshot,
             cluster_stats=self._cluster_stats,
@@ -846,6 +910,7 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
             interface_by_ip=self._interface_by_ip,
             ssid_configs=self._ssid_configs,
             led_quiet_mode=self._led_quiet_mode,
+            client_traffic=self._client_traffic,
         )
 
         if missing_ids:

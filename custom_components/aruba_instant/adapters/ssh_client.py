@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import datetime, timezone
 import ipaddress
 import re
@@ -12,6 +12,11 @@ from typing import Any
 
 import asyncssh
 
+from ..engine.client_traffic import (
+    CLIENT_TABLE_COMMAND,
+    ClientTrafficSample,
+    parse_client_table,
+)
 from ..engine.models import (
     ApHardwareStats,
     ClusterSnapshot,
@@ -770,3 +775,40 @@ class ArubaSshClient(BaseArubaClusterClient):
         )
         async with self._lock:
             await self._run_privileged_commands([cmd], target_host=dial_host)
+
+    async def async_fetch_client_traffic(
+        self,
+        ap_targets: Mapping[str, str],
+    ) -> tuple[dict[str, list[ClientTrafficSample]], list[str]]:
+        """Fetch per-AP client traffic counters over SSH CLI."""
+        per_ap: dict[str, list[ClientTrafficSample]] = {}
+        failed: list[str] = []
+        async with self._lock:
+            local_ip = (
+                self._local_ap_ip
+                or (self._active_host if _is_usable_ip(self._active_host) else None)
+            )
+            for ap_name, raw_ip in ap_targets.items():
+                ap_ip = str(raw_ip or "").rstrip("*").strip()
+                if not ap_ip or not _is_usable_ip(ap_ip):
+                    continue
+                try:
+                    if (
+                        local_ip is None
+                        or ap_ip == local_ip
+                        or (len(ap_targets) == 1 and not _is_usable_ip(self.host))
+                    ):
+                        cmd_outputs = await self._run_pty_commands([CLIENT_TABLE_COMMAND])
+                    else:
+                        cmd_outputs = await self._run_pty_commands_on_host(
+                            ap_ip, [CLIENT_TABLE_COMMAND]
+                        )
+                except ArubaAuthError:
+                    raise
+                except ArubaClientError:
+                    failed.append(ap_name)
+                    continue
+                per_ap[ap_name] = parse_client_table(
+                    cmd_outputs.get(CLIENT_TABLE_COMMAND, "")
+                )
+        return per_ap, failed
