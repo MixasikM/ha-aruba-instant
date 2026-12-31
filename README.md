@@ -37,16 +37,16 @@
 ### Presence & Device Tracking (`device_tracker`)
 - Tracks connected Wi-Fi clients with configurable `consider_home` hysteresis (`180s` default) to bridge brief phone sleep. Away devices restore as `not_home` on startup instead of `unavailable`, and up to 2 brief poll timeouts are tolerated without flapping.
 - Pre-selects your SSIDs during setup so IoT or guest networks can be excluded, with additional filters for **Minimum SNR**, **Require assigned IPv4 (skips 0.0.0.0)**, **Excluded MAC addresses**, unnamed clients, and **Include wired AP downlink clients**.
-- Exposes roaming attributes (`essid`, `access_point`, `band`, `channel`, `phy_type`, `signal`, `speed_mbps`, `os`, `role`, `ipv6`) while keeping fast-changing `signal` and `speed_mbps` values out of Recorder history. You can also enable per-client roaming sensors (`sensor.aruba_<client>_access_point` and `sensor.aruba_<client>_ssid`) in Options and clean up old trackers safely with `aruba_instant.purge_stale_clients` (protects `person.*`-linked trackers).
+- Exposes roaming and traffic attributes (`essid`, `access_point`, `ap_area`, `band`, `channel`, `phy_type`, `signal`, `speed_mbps`, `os`, `role`, `ipv6`, `randomized_mac`, plus live `tx_rate_mbps`, `rx_rate_mbps`, `tx_kbps`, `rx_kbps`) while keeping fast-changing signal, link speed, and traffic values out of Recorder history. Five core per-client sensors (`access_point`, `area`, `ssid`, `ip_address`, `os`) are enabled by default for tracked clients, with five more radio and traffic sensors (`signal`, `speed`, `band_channel`, `rx_rate`, `tx_rate`) available in Options. Also adds a `guests_present` occupancy sensor with MAC exclusions (`aruba_instant.exclude_guest_presence_mac`) and safe tracker cleanup (`aruba_instant.purge_stale_clients`, protecting `person.*`-linked trackers).
 - Every entity uses an `aruba_` prefix (`device_tracker.aruba_*`, `sensor.aruba_*`, `binary_sensor.aruba_*`, `image.aruba_*`, `update.aruba_*`, `switch.aruba_*`, `button.aruba_*`) so trackers stay separate from MikroTik, mobile app, or area-named entities.
 
 ### Cluster & Access Point Telemetry (Read-Only)
-- Monitors cluster and per-AP throughput (`Mbit/s`), active Conductor / Master AP, per-SSID client counts, AP CPU `%` and free RAM (`MB`), Ethernet uplink speed (`Mbit/s`, port, duplex, CRC errors, with automatic Repairs alerts if an uplink drops to `100 Mbit/s` or half duplex), lifetime `RX`/`TX` counters (`GB`), `2.4 / 5 / 6 GHz` channel utilization, active channels, TX power (`dBm`), noise floor (`dBm`, `2 dB` deadband filtered), neighboring/rogue AP counts, AP uptime, and firmware update status.
+- Monitors cluster and per-AP throughput (`Mbit/s`), active Conductor / Master AP, per-SSID client counts (with live unrecorded `rx_kbps`, `tx_kbps`, and `total_mbps` attributes), AP CPU `%` and free RAM (`MB`), Ethernet uplink speed (`Mbit/s`, port, duplex, CRC errors, with automatic Repairs alerts if an uplink drops to `100 Mbit/s` or half duplex), lifetime `RX`/`TX` counters (`GB`), `2.4 / 5 / 6 GHz` channel utilization, active channels, TX power (`dBm`), noise floor (`dBm`, `2 dB` deadband filtered), neighboring/rogue AP counts, AP uptime, and firmware update status.
 - Works with Virtual Controller clusters, single standalone APs, and Multi-AP `AOS 8` / `AOS 10` pools over HTTPS REST (`:4343`) or SSH (`:22`). Sibling cluster APs are discovered automatically, Master AP failovers are followed, unplugged allowlisted APs stay marked offline (`off`), and decommissioned APs are removed cleanly.
 
 ### AP & Guest Wi-Fi Management (Opt-In Controls & QR)
 - **Read-only mode is enforced by the integration:** Standard polling only runs `show` commands and never changes your AP configuration. All write controls stay disabled unless you explicitly turn on **Enable AP & SSID write controls** in Options.
-- **Wi-Fi QR Code (`image.aruba_*_qr_code`):** Generates a scannable Wi-Fi QR PNG for Guest SSIDs and any extra SSID selected under **Additional SSIDs for Wi-Fi QR codes** in Options. Hides the QR image while the SSID is off, and keeps cleartext password display off by default.
+- **Wi-Fi QR Code (`image.aruba_*_qr_code`):** Registers a scannable Wi-Fi QR PNG entity for every discovered SSID. Guest SSIDs and networks selected under **Additional SSIDs for Wi-Fi QR codes** are enabled by default; all other SSIDs are registered disabled by default in the Entity Registry so you can enable any SSID manually. Hides the QR image while the SSID is off, and keeps cleartext password display off by default.
 - **Opt-in controls:** Enabling **Enable AP & SSID write controls** adds per-SSID broadcast switches (`switch.aruba_*_enabled`), random `xxxx-xxxx-xxxx` or custom Guest Wi-Fi password rotation (`button.aruba_*_regenerate_password` and `aruba_instant.set_ssid_password`), AP reboot buttons (`button.aruba_*_reboot`), and self-hosted firmware upgrades (`aruba_instant.upgrade_firmware`).
 
 ### Built-in Dashboard Cards (4 Cards, 8 Languages)
@@ -119,13 +119,14 @@ Or install it from the default catalog in the Home Assistant UI:
    - **Require assigned IPv4 (skips 0.0.0.0)**: default `false`
    - **Minimum SNR signal threshold**: default `0` (disabled; range `0-99`)
    - **Excluded MAC addresses**: comma-separated MAC list
-   - **Create per-client roaming sensors (AP & SSID)**: default `false`
+   - **Enable detailed per-client radio & traffic sensors (Signal, Speed, Band & channel, RX/TX rate)**: default `false` (core client sensors `Access Point`, `Area`, `SSID`, `IP`, and `OS` are enabled automatically for tracked clients; this option enables the five detailed radio and traffic sensors by default too)
    - **Enable AP & SSID write controls**: default `false` (keep off for read-only polling; opt-in enables SSID toggle switches, cluster status LEDs, per-AP LED blink, AP reboot buttons, Guest Wi-Fi password rotation, and firmware upgrade actions)
    - **Show plaintext Guest Wi-Fi password on QR code**: default `false` (when enabled, renders SSID and cleartext password below the QR image and exposes a live unrecorded `password` attribute while the SSID is active)
    - **Additional SSIDs for Wi-Fi QR codes**: optional extra SSIDs that should expose a QR code entity even if configured under Aruba network type `employee`
    - **Polling interval (seconds)**: default `15s` (range `5-300s`)
    - **Consider home duration (seconds)**: default `180s` (range `0-1800s`)
    - **Auto-purge stale offline clients (days)**: default `0` (disabled; range `0-365`; periodically removes offline trackers not seen for the chosen number of days while protecting `person.*`-linked trackers)
+   - **MACs excluded from Guests Present sensor**: optional comma-separated MAC addresses of permanent devices on your Guest SSID that should not trigger `binary_sensor.aruba_<cluster>_guests_present`
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/MixasikM/ha-aruba-instant/main/images/setup-consent-multi-ap.png" alt="Home Assistant Aruba Instant setup dialog for explicit allow-rest-api consent and Multi-AP AOS 10 configuration" width="860" />
@@ -145,8 +146,8 @@ On the **Devices & Services** page, the hub and Access Points are grouped under 
 
 ### Presence & Client Tracking (`device_tracker.aruba_<client>`)
 - **State:** `home` / `not_home` (away devices are restored at startup as `not_home` rather than `unavailable`; up to 2 brief poll timeouts keep the last known state before marking `unavailable`)
-- **Attributes:** `essid`, `access_point`, `band` (`2.4 GHz` / `5 GHz` / `6 GHz` / `Wired`), `channel`, `phy_type`, `signal` (SNR dB), `speed_mbps`, `os`, `role`, `ipv6` (`signal` and `speed_mbps` stay live in the UI without being written to Recorder history)
-- **Optional per-client roaming sensors** (when **Create per-client roaming sensors (AP & SSID)** is enabled in Options): `sensor.aruba_<client>_access_point` and `sensor.aruba_<client>_ssid`
+- **Attributes:** `essid`, `access_point`, `ap_area`, `band` (`2.4 GHz` / `5 GHz` / `6 GHz` / `Wired`), `channel`, `phy_type`, `signal` (SNR dB), `speed_mbps`, `os`, `role`, `ipv6`, `randomized_mac`, and live traffic rates `tx_rate_mbps`, `rx_rate_mbps`, `tx_kbps`, `rx_kbps` (`signal`, `speed_mbps`, `tx_rate_mbps`, `rx_rate_mbps`, `tx_kbps`, and `rx_kbps` stay live in the UI without being written to Recorder history)
+- **Per-client diagnostic sensors:** Five core sensors are enabled by default for tracked clients: `sensor.aruba_<client>_access_point`, `sensor.aruba_<client>_area` (auto-enabled once at least one AP has a Home Assistant Area assigned), `sensor.aruba_<client>_ssid`, `sensor.aruba_<client>_ip_address`, and `sensor.aruba_<client>_os`. Five opt-in radio and traffic sensors (`signal`, `speed`, `band_channel`, `rx_rate`, `tx_rate`) can be enabled by default in Options.
 
 > **Two-stage departure timing (`1000s (~16 min) + 180s (3 min)`):** When a Wi-Fi client leaves without sending an explicit 802.11 deauth frame, departure detection happens in two steps: (1) Aruba InstantOS keeps the client in its active table until the SSID's station inactivity timer expires (`inactivity-timeout` under `wlan ssid-profile`, `1000s` / `~16 min` default), and (2) Home Assistant's **Consider home duration** (`180s` / `3 min` default in **Configure**) adds a short grace period after the client drops from the AP table. Both timers can be tuned independently.
 
@@ -175,7 +176,8 @@ For reliable single-tracker presence on your trusted home network(s), disable MA
 - `sensor.aruba_<cluster>_master_ap`: Current Conductor / Master AP name *(Virtual Controller / Cluster mode only)*
 - `sensor.aruba_<cluster>_firmware`: Active primary firmware build with `backup_firmware`, `image_classes`, `model_version`, `last_reboot_cause`, `upgrade_in_progress`, and `drt_version` attributes *(Virtual Controller / Cluster mode only)*
 - `update.aruba_<cluster>_firmware`: Built-in Home Assistant update entity for cluster firmware (`on`, `off`, or `unknown` when offline / check unavailable). Shows installed vs. available versions, backup partition, live upgrade progress, and direct HPE InstantOS `8.6` / `8.10+` release notes links *(Virtual Controller / Cluster mode only)*
-- `sensor.aruba_<cluster>_ssid_<ssid>_clients`: Active client count per discovered SSID
+- `binary_sensor.aruba_<cluster>_guests_present`: Occupancy sensor reporting whether any non-excluded client is connected to a Guest SSID (created when a Guest SSID exists; exposes `guest_count`, `guest_clients`, `excluded_macs_count`, and unrecorded `guest_details` / `excluded_guest_details`)
+- `sensor.aruba_<cluster>_ssid_<ssid>_clients`: Active client count per discovered SSID (with live unrecorded `rx_kbps`, `tx_kbps`, and `total_mbps` attributes)
 
 #### Access Point Devices (`Aruba <AP>`)
 - `binary_sensor.aruba_<ap>_online`: Reachability / online status in the cluster or Multi-AP pool (`ip_address`, `mac_address`, `serial_number`, `model`, `ap_class`, `is_conductor` attributes)
@@ -196,7 +198,7 @@ For reliable single-tracker presence on your trusted home network(s), disable MA
 - `sensor.aruba_<ap>_uptime`: AP last boot timestamp (`timestamp`, diagnostic; suppresses up to `120s` drift, includes `last_reboot_cause` attribute)
 
 #### AP & Guest Wi-Fi Management (QR, Opt-In Controls & Services)
-- `image.aruba_<cluster>_ssid_<guest>_qr_code`: Dynamic Wi-Fi QR code PNG for Guest (and opted-in) SSIDs; reports `unavailable` while the SSID is disabled
+- `image.aruba_<cluster>_ssid_<ssid>_qr_code`: Dynamic Wi-Fi QR code PNG registered for every discovered SSID (enabled by default for Guest and opted-in SSIDs, disabled by default for others; manually enabled entities stay enabled across reloads; reports `unavailable` while the SSID is disabled)
 - `light.aruba_<cluster>_status_leds`: Opt-in cluster AP status LEDs toggle (`on` = normal LEDs, `off` = LED quiet mode / `led-off`; created only when **Enable AP & SSID write controls** is enabled)
 - `switch.aruba_<cluster>_ssid_<ssid>_enabled`: Opt-in SSID broadcast toggle *(created only when **Enable AP & SSID write controls** is enabled)*
 - `switch.aruba_<ap>_led_blink`: Opt-in per-AP LED blink switch (`ap-leds blink` / `ap-leds normal`) to physically locate an AP *(created only when **Enable AP & SSID write controls** is enabled)*
@@ -205,6 +207,7 @@ For reliable single-tracker presence on your trusted home network(s), disable MA
 - `aruba_instant.purge_stale_clients`: Inspect (`dry_run: true` default) or clean up stale `device_tracker.aruba_*` entries older than `stale_days` (optionally filtered by `ssid`). Uses persistent `last_seen` storage and protects trackers bound to `person.*` entities (`skip_person_bound: true` default).
 - `aruba_instant.set_ssid_password`: Set a custom 8-63 character WPA passphrase (or omit `password` to generate a random `xxxx-xxxx-xxxx` passphrase) on a Guest SSID and refresh its QR code immediately *(requires **Enable AP & SSID write controls** enabled; protects non-guest SSIDs unless `allow_non_guest: true` is set)*.
 - `aruba_instant.upgrade_firmware`: Trigger an InstantOS upgrade from a self-hosted HTTP/HTTPS firmware URL *(requires **Enable AP & SSID write controls** enabled)*.
+- `aruba_instant.exclude_guest_presence_mac`: Add (or remove with `remove: true`) a client MAC address from the `Guests present` exclusion list so permanent devices on a Guest SSID do not trigger occupancy.
 
 #### Home Assistant Events (Read-Only)
 - `aruba_instant_client_roamed`: Fired when a tracked client moves between access points or switches SSIDs

@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.2.0] - 2026-12-31
+
+### Added
+- **Per-client room presence and diagnostic sensors:** Five core sensors are now enabled by default for tracked clients (`access_point`, `area` from the hosting AP's Home Assistant Area once assigned, `ssid`, `ip_address`, `os`). Five additional radio and traffic sensors (`signal`, `speed`, `band_channel`, `rx_rate`, `tx_rate`) can be enabled by default in Options.
+- **Per-client and per-SSID traffic rates:** Polls `show ap debug client-table` every 60 seconds to expose live unrecorded `rx_kbps`, `tx_kbps`, `rx_rate_mbps`, and `tx_rate_mbps` on `device_tracker.aruba_*` and `rx_kbps`, `tx_kbps`, and `total_mbps` on SSID client count sensors.
+- **Guest occupancy sensor and MAC exclusions:** Adds `binary_sensor.aruba_<site>_guests_present`, the `MACs excluded from Guests Present sensor` option, and the `aruba_instant.exclude_guest_presence_mac` service for permanent devices on a Guest SSID.
+- **Private MAC detection:** Exposes `randomized_mac` and `ap_area` attributes on `device_tracker.aruba_*`.
+
+### Changed
+- **Wi-Fi QR code entities for all SSIDs:** `image.aruba_<site>_ssid_<ssid>_qr_code` is now registered for every discovered SSID (enabled by default for Guest and opted-in SSIDs, disabled by default for others). Manually enabled QR entities stay enabled across reloads.
+- **Diagnostics redaction:** Redacts `guest_presence_excluded_macs` and summarizes `client_traffic` without raw client MAC addresses or AP names.
+- **Data-rate units and translations:** Added `data_rate` device class (`kbit/s`) to client RX/TX rate sensors for built-in Home Assistant unit conversion, and added attribute translations across all 8 languages.
+- No breaking changes. Tested live on Home Assistant `2026.12.4` and InstantOS `8.10.0.24`.
+
 ## [1.1.0] - 2026-12-30
 
 ### Added
