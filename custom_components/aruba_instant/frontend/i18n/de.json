@@ -55,7 +55,7 @@
   "no_qr_found": "Keine WLAN-QR-Entität gefunden. Stellen Sie sicher, dass eine Gast-SSID existiert oder wählen Sie eine SSID unter Zusätzliche SSIDs für WLAN-QR-Codes in den Aruba-Instant-Optionen aus.",
   "ed_hub": "Aruba-Cluster / Standort",
   "ed_ap": "Access Point",
-  "ed_qr_entity": "WLAN-QR-Entität (Gast- oder gewählte SSID)",
+  "ed_qr_entity": "WLAN-Netzwerk (SSID)",
   "ed_title": "Eigener Kartentitel (optional)",
   "ed_subtitle": "Eigener Untertitel (optional)",
   "ed_show_ssids": "SSID-Übersicht anzeigen",
@@ -66,5 +66,6 @@
   "ed_show_pw_chip": "Passwort-Feld anzeigen (falls in Optionen aktiviert)",
   "ed_show_qr_preview": "Kompakte QR-Vorschau anzeigen",
   "ed_allow_non_guest": "Passwortrotation für Nicht-Gast-SSIDs erlauben (für Gast-SSIDs vom Typ „employee“)",
-  "ed_auto": "Automatisch erkennen"
+  "ed_auto": "Automatisch erkennen",
+  "ed_qr_enable_hint": "aktiviert QR"
 }

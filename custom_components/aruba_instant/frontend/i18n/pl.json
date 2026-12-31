@@ -55,7 +55,7 @@
   "no_qr_found": "Nie znaleziono encji kodu QR Wi-Fi. Upewnij się, że istnieje sieć SSID dla gości lub wybierz SSID w opcjach Aruba Instant (Dodatkowe sieci SSID dla kodów QR Wi-Fi).",
   "ed_hub": "Klaster / lokalizacja Aruba",
   "ed_ap": "Punkt dostępowy",
-  "ed_qr_entity": "Encja QR Wi-Fi (SSID dla gości lub wybrana)",
+  "ed_qr_entity": "Sieć Wi-Fi (SSID)",
   "ed_title": "Własny tytuł karty (opcjonalnie)",
   "ed_subtitle": "Własny podtytuł (opcjonalnie)",
   "ed_show_ssids": "Pokaż podział klientów według SSID",
@@ -66,5 +66,6 @@
   "ed_show_pw_chip": "Pokaż plakietkę hasła, gdy włączono w opcjach integracji",
   "ed_show_qr_preview": "Pokaż kompaktowy podgląd kodu QR",
   "ed_allow_non_guest": "Zezwól na rotację hasła dla sieci niegościnnych (dla SSID gości typu 'employee')",
-  "ed_auto": "Wykryj automatycznie pierwszą dostępną"
+  "ed_auto": "Wykryj automatycznie pierwszą dostępną",
+  "ed_qr_enable_hint": "aktywuje QR"
 }

@@ -1899,6 +1899,12 @@ class FakeElement {
     this.disabled = false;
     this.placeholder = "";
     this.textContent = "";
+    this.style = {};
+    this.children = [];
+  }
+  prepend(el) {
+    this.children.unshift(el);
+    if (el && el.id && this._dom) this._dom.byId.set(el.id, el);
   }
   _ensureDom() {
     if (!this._dom) this._dom = new FakeShadowRoot(this);
@@ -1930,11 +1936,17 @@ class FakeShadowRoot {
     this._html = "";
     this.byId = new Map();
     this.rows = [];
+    this.wrap = null;
   }
   set innerHTML(val) {
     this._html = String(val);
     this.byId.clear();
     this.rows = [];
+    this.wrap = null;
+    if (this._html.includes('class="ed-wrap"')) {
+      this.wrap = new FakeElement("div");
+      this.wrap._dom = this;
+    }
     const idRe = /<([a-z0-9-]+)[^>]*\bid="([^"]+)"[^>]*>/gi;
     let m;
     while ((m = idRe.exec(this._html)) !== null) {
@@ -1959,6 +1971,7 @@ class FakeShadowRoot {
   }
   querySelector(sel) {
     if (sel.startsWith("#")) return this.getElementById(sel.slice(1));
+    if (sel === ".ed-wrap") return this.wrap;
     return null;
   }
   querySelectorAll(sel) {
@@ -2007,7 +2020,7 @@ const cardTypes = window.customCards.map((c) => c.type);
 const expected = [
   "aruba-cluster-card",
   "aruba-ap-card",
-  "aruba-guest-qr-card",
+  "aruba-qr-code-card",
   "aruba-guest-control-card",
 ];
 if (JSON.stringify(cardTypes) !== JSON.stringify(expected)) {
@@ -2269,6 +2282,89 @@ const makeHass = (guestOn = true, showPw = false, lang = "ru", qrReady = guestOn
   plApCard.disconnectedCallback();
   if (global.__TEST_I18N_LISTENERS.size !== 0) {
     throw new Error("I18N_LISTENERS leaked listeners after disconnect: " + global.__TEST_I18N_LISTENERS.size);
+  }
+
+  // Legacy aruba-guest-qr-card alias + deprecated editor warning
+  const legacyCard = document.createElement("aruba-guest-qr-card");
+  if (!(legacyCard instanceof registry.get("aruba-guest-qr-card"))) {
+    throw new Error("Legacy aruba-guest-qr-card tag not registered");
+  }
+  const legacyEditor = registry.get("aruba-guest-qr-card").getConfigElement();
+  legacyEditor.setConfig({});
+  legacyEditor.hass = hass1;
+  const legacyWarn = legacyEditor.shadowRoot.getElementById("legacy-qr-warn");
+  if (!legacyWarn || !legacyWarn.textContent.includes("custom:aruba-qr-code-card")) {
+    throw new Error("Legacy aruba-guest-qr-card-editor missing deprecation warning");
+  }
+
+  // All-SSID QR picker shows disabled QR entities with hint and auto-enables via callWS
+  const wsCalls = [];
+  const hassWs = {
+    ...makeHass(true, false, "en"),
+    entities: {
+      ...makeHass(true, false, "en").entities,
+      "image.aruba_maincluster_ssid_iotwifi_qr_code": {
+        platform: "aruba_instant",
+        device_id: "hub1",
+        translation_key: "guest_wifi_qr",
+        disabled_by: "integration",
+      },
+      "sensor.aruba_maincluster_ssid_iotwifi_clients": {
+        platform: "aruba_instant",
+        device_id: "hub1",
+        translation_key: "ssid_clients",
+      },
+    },
+    states: {
+      ...makeHass(true, false, "en").states,
+      "sensor.aruba_maincluster_ssid_iotwifi_clients": {
+        state: "3",
+        attributes: { ssid: "IoTWiFi" },
+      },
+    },
+    callWS: async (msg) => {
+      wsCalls.push(msg);
+      return {};
+    },
+  };
+  const qrEd = registry.get("aruba-qr-code-card").getConfigElement();
+  qrEd.setConfig({});
+  qrEd.hass = hassWs;
+  if (!qrEd.shadowRoot.innerHTML.includes("IoTWiFi (activates QR)")) {
+    throw new Error("Disabled QR entity missing '(activates QR)' hint in picker");
+  }
+  const fEnt = qrEd.shadowRoot.getElementById("f-ent");
+  fEnt.value = "image.aruba_maincluster_ssid_iotwifi_qr_code";
+  fEnt.dispatchEvent({ type: "change", target: fEnt });
+  await new Promise((r) => setTimeout(r, 10));
+  if (
+    wsCalls.length !== 1 ||
+    wsCalls[0].type !== "config/entity_registry/update" ||
+    wsCalls[0].entity_id !== "image.aruba_maincluster_ssid_iotwifi_qr_code" ||
+    wsCalls[0].disabled_by !== null
+  ) {
+    throw new Error("Selecting disabled QR entity did not call config/entity_registry/update: " + JSON.stringify(wsCalls));
+  }
+
+  // HA 2026.11+ getEntitySuggestion for Aruba vs non-Aruba entities
+  const byType = Object.fromEntries(window.customCards.map((c) => [c.type, c]));
+  if (byType["aruba-cluster-card"].getEntitySuggestion(hass1, "sensor.aruba_maincluster_total_clients")?.config?.type !== "custom:aruba-cluster-card") {
+    throw new Error("Cluster card getEntitySuggestion failed");
+  }
+  if (byType["aruba-cluster-card"].getEntitySuggestion(hass1, "sensor.other_total_clients") !== null) {
+    throw new Error("Cluster card suggested for non-Aruba entity");
+  }
+  if (byType["aruba-ap-card"].getEntitySuggestion(hass1, "binary_sensor.aruba_ap_lobby_online")?.config?.type !== "custom:aruba-ap-card") {
+    throw new Error("AP card getEntitySuggestion failed");
+  }
+  if (byType["aruba-qr-code-card"].getEntitySuggestion(hass1, "image.aruba_maincluster_ssid_guest_wifi_qr_code")?.config?.entity !== "image.aruba_maincluster_ssid_guest_wifi_qr_code") {
+    throw new Error("QR card getEntitySuggestion failed");
+  }
+  if (byType["aruba-guest-control-card"].getEntitySuggestion(hass1, "switch.aruba_maincluster_ssid_guest_wifi_enabled")?.config?.switch_entity !== "switch.aruba_maincluster_ssid_guest_wifi_enabled") {
+    throw new Error("Guest control card getEntitySuggestion failed for switch");
+  }
+  if (byType["aruba-guest-control-card"].getEntitySuggestion(hass1, "image.other_qr_code") !== null) {
+    throw new Error("Guest control card suggested for non-Aruba entity");
   }
 
   console.log("ALL_CARDS_OK");

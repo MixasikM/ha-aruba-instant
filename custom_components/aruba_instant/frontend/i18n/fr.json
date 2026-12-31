@@ -55,7 +55,7 @@
   "no_qr_found": "Aucune entité QR Wi-Fi trouvée. Vérifiez qu’un SSID invité existe ou sélectionnez un SSID dans les options Aruba Instant (SSID supplémentaires pour les codes QR Wi-Fi).",
   "ed_hub": "Cluster / Site Aruba",
   "ed_ap": "Point d'accès",
-  "ed_qr_entity": "Entité QR Wi-Fi (SSID invité ou sélectionné)",
+  "ed_qr_entity": "Réseau Wi-Fi (SSID)",
   "ed_title": "Titre personnalisé de la carte (optionnel)",
   "ed_subtitle": "Sous-titre personnalisé (optionnel)",
   "ed_show_ssids": "Afficher la répartition des clients par SSID",
@@ -66,5 +66,6 @@
   "ed_show_pw_chip": "Afficher le badge du mot de passe si activé dans les options de l'intégration",
   "ed_show_qr_preview": "Afficher l'aperçu compact du code QR",
   "ed_allow_non_guest": "Autoriser la rotation du mot de passe non invité (pour les SSID invités de type 'employee')",
-  "ed_auto": "Détection automatique du premier disponible"
+  "ed_auto": "Détection automatique du premier disponible",
+  "ed_qr_enable_hint": "active le QR"
 }

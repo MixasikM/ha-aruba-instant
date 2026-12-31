@@ -73,7 +73,8 @@ const EN_FALLBACK = {
     "No Wi-Fi QR entity found. Ensure a guest SSID exists or select an SSID under Additional SSIDs for Wi-Fi QR codes in Aruba Instant Options.",
   ed_hub: "Aruba Cluster / Site",
   ed_ap: "Access Point",
-  ed_qr_entity: "Wi-Fi QR entity (Guest or selected SSID)",
+  ed_qr_entity: "Wi-Fi network (SSID)",
+  ed_qr_enable_hint: "activates QR",
   ed_title: "Custom card title (optional)",
   ed_subtitle: "Custom subtitle (optional)",
   ed_show_ssids: "Show SSID client breakdown",
@@ -2262,10 +2263,69 @@ class ArubaApCardEditor extends _BaseArubaCardEditor {
   }
 }
 
+function _listAllQrOptions(hass, { includeNonGuest = true } = {}) {
+  const { qrBundles } = discoverArubaTopology(hass);
+  const byEid = new Map();
+  for (const b of qrBundles) {
+    const isGuest =
+      b.is_guest || String(b.network_type || "").toLowerCase() === "guest";
+    if (!includeNonGuest && !isGuest) continue;
+    byEid.set(b.qr_entity_id, {
+      entity_id: b.qr_entity_id,
+      label: b.essid,
+      disabled: false,
+    });
+  }
+  if (includeNonGuest) {
+    const entitiesReg = hass?.entities || {};
+    const states = hass?.states || {};
+    for (const [eid, reg] of Object.entries(entitiesReg)) {
+      if (!reg || byEid.has(eid)) continue;
+      const isArubaQr =
+        (reg.platform === DOMAIN || eid.startsWith("image.aruba_")) &&
+        eid.startsWith("image.") &&
+        eid.endsWith("_qr_code");
+      if (!isArubaQr) continue;
+      const ssidSensorEid = eid.replace(/^image\./, "sensor.").replace(/_qr_code$/, "_clients");
+      const ssidLabel =
+        states[ssidSensorEid]?.attributes?.ssid ||
+        reg.name ||
+        eid.replace(/^image\.aruba_/, "").replace(/_qr_code$/, "");
+      const isDisabled = Boolean(reg.disabled_by);
+      byEid.set(eid, {
+        entity_id: eid,
+        label: isDisabled
+          ? `${ssidLabel} (${tr(hass, "ed_qr_enable_hint")})`
+          : ssidLabel,
+        disabled: isDisabled,
+      });
+    }
+  }
+  return [...byEid.values()].sort(
+    (a, b) => Number(a.disabled) - Number(b.disabled) || a.label.localeCompare(b.label)
+  );
+}
+
+async function _ensureQrEntityEnabled(hass, entityId) {
+  if (!hass || !entityId || typeof hass.callWS !== "function") return;
+  const reg = hass?.entities?.[entityId];
+  if (reg && reg.disabled_by) {
+    try {
+      await hass.callWS({
+        type: "config/entity_registry/update",
+        entity_id: entityId,
+        disabled_by: null,
+      });
+    } catch (_err) {
+      // Ignore if caller lacks admin permission or entity is already enabled
+    }
+  }
+}
+
 class ArubaGuestQrCardEditor extends _BaseArubaCardEditor {
   _render() {
     if (!this._hass || !this.shadowRoot) return;
-    const { qrBundles } = discoverArubaTopology(this._hass);
+    const qrOptions = _listAllQrOptions(this._hass);
     this.shadowRoot.innerHTML = `
       <style>${EDITOR_STYLES}</style>
       <div class="ed-wrap">
@@ -2273,10 +2333,10 @@ class ArubaGuestQrCardEditor extends _BaseArubaCardEditor {
           <span>${esc(tr(this._hass, "ed_qr_entity"))}</span>
           <select id="f-ent">
             <option value="">${esc(tr(this._hass, "ed_auto"))}</option>
-            ${qrBundles
+            ${qrOptions
               .map(
-                (b) =>
-                  `<option value="${esc(b.qr_entity_id)}" ${this._config.entity === b.qr_entity_id ? "selected" : ""}>${esc(b.essid)} (${esc(b.qr_entity_id)})</option>`
+                (opt) =>
+                  `<option value="${esc(opt.entity_id)}" ${this._config.entity === opt.entity_id ? "selected" : ""}>${esc(opt.label)}</option>`
               )
               .join("")}
           </select>
@@ -2299,7 +2359,11 @@ class ArubaGuestQrCardEditor extends _BaseArubaCardEditor {
         </label>
       </div>
     `;
-    this.shadowRoot.getElementById("f-ent")?.addEventListener("change", (e) => this._update("entity", e.target.value));
+    this.shadowRoot.getElementById("f-ent")?.addEventListener("change", (e) => {
+      const val = e.target.value;
+      if (val) _ensureQrEntityEnabled(this._hass, val);
+      this._update("entity", val);
+    });
     this.shadowRoot.getElementById("f-title")?.addEventListener("input", (e) => this._update("title", e.target.value));
     this.shadowRoot.getElementById("f-sub")?.addEventListener("input", (e) => this._update("subtitle", e.target.value));
     this.shadowRoot.getElementById("f-cl")?.addEventListener("change", (e) => this._update("show_clients", e.target.checked));
@@ -2310,7 +2374,9 @@ class ArubaGuestQrCardEditor extends _BaseArubaCardEditor {
 class ArubaGuestControlCardEditor extends _BaseArubaCardEditor {
   _render() {
     if (!this._hass || !this.shadowRoot) return;
-    const { qrBundles } = discoverArubaTopology(this._hass);
+    const qrOptions = _listAllQrOptions(this._hass, {
+      includeNonGuest: Boolean(this._config.allow_non_guest),
+    });
     const curTarget = this._config.qr_entity || this._config.entity || "";
     this.shadowRoot.innerHTML = `
       <style>${EDITOR_STYLES}</style>
@@ -2319,10 +2385,10 @@ class ArubaGuestControlCardEditor extends _BaseArubaCardEditor {
           <span>${esc(tr(this._hass, "ed_qr_entity"))}</span>
           <select id="f-qr">
             <option value="">${esc(tr(this._hass, "ed_auto"))}</option>
-            ${qrBundles
+            ${qrOptions
               .map(
-                (b) =>
-                  `<option value="${esc(b.qr_entity_id)}" ${curTarget === b.qr_entity_id ? "selected" : ""}>${esc(b.essid)} (${esc(b.qr_entity_id)})</option>`
+                (opt) =>
+                  `<option value="${esc(opt.entity_id)}" ${curTarget === opt.entity_id ? "selected" : ""}>${esc(opt.label)}</option>`
               )
               .join("")}
           </select>
@@ -2342,16 +2408,43 @@ class ArubaGuestControlCardEditor extends _BaseArubaCardEditor {
       </div>
     `;
     this.shadowRoot.getElementById("f-qr")?.addEventListener("change", (e) => {
+      const val = e.target.value;
+      if (val) _ensureQrEntityEnabled(this._hass, val);
       const next = { ...this._config };
       delete next.entity;
-      if (!e.target.value) delete next.qr_entity;
-      else next.qr_entity = e.target.value;
+      if (!val) delete next.qr_entity;
+      else next.qr_entity = val;
       this._config = next;
       fireConfigChanged(this, next);
     });
     this.shadowRoot.getElementById("f-title")?.addEventListener("input", (e) => this._update("title", e.target.value));
     this.shadowRoot.getElementById("f-prev")?.addEventListener("change", (e) => this._update("show_qr_preview", e.target.checked));
     this.shadowRoot.getElementById("f-non-guest")?.addEventListener("change", (e) => this._update("allow_non_guest", e.target.checked));
+  }
+}
+
+class ArubaQrCodeCard extends ArubaGuestQrCard {
+  static getConfigElement() {
+    return document.createElement("aruba-qr-code-card-editor");
+  }
+}
+
+class ArubaQrCodeCardEditor extends ArubaGuestQrCardEditor {}
+
+class ArubaLegacyGuestQrCardEditor extends ArubaGuestQrCardEditor {
+  _render() {
+    super._render();
+    if (!this.shadowRoot) return;
+    const wrap = this.shadowRoot.querySelector(".ed-wrap");
+    if (wrap && !this.shadowRoot.getElementById("legacy-qr-warn")) {
+      const note = document.createElement("div");
+      note.id = "legacy-qr-warn";
+      note.style.cssText =
+        "padding:8px 10px;border-radius:8px;background:rgba(255,166,0,0.14);border-left:3px solid var(--warning-color,#ffa600);font-size:12px;margin-bottom:4px;";
+      note.textContent =
+        "Deprecated tag: custom:aruba-guest-qr-card - please switch to custom:aruba-qr-code-card.";
+      wrap.prepend(note);
+    }
   }
 }
 
@@ -2365,10 +2458,20 @@ defineOnce("aruba-cluster-card", ArubaClusterCard);
 defineOnce("aruba-cluster-card-editor", ArubaClusterCardEditor);
 defineOnce("aruba-ap-card", ArubaApCard);
 defineOnce("aruba-ap-card-editor", ArubaApCardEditor);
+defineOnce("aruba-qr-code-card", ArubaQrCodeCard);
+defineOnce("aruba-qr-code-card-editor", ArubaQrCodeCardEditor);
 defineOnce("aruba-guest-qr-card", ArubaGuestQrCard);
-defineOnce("aruba-guest-qr-card-editor", ArubaGuestQrCardEditor);
+defineOnce("aruba-guest-qr-card-editor", ArubaLegacyGuestQrCardEditor);
 defineOnce("aruba-guest-control-card", ArubaGuestControlCard);
 defineOnce("aruba-guest-control-card-editor", ArubaGuestControlCardEditor);
+
+function _isArubaEntity(hass, entityId) {
+  if (!entityId || typeof entityId !== "string") return false;
+  const reg = hass?.entities?.[entityId];
+  if (reg && reg.platform) return reg.platform === DOMAIN;
+  const objId = entityId.split(".")[1] || "";
+  return objId.startsWith("aruba_");
+}
 
 window.customCards = window.customCards || [];
 const CARD_CATALOG = [
@@ -2378,6 +2481,20 @@ const CARD_CATALOG = [
     description: "Cluster / Site Wi-Fi overview, live throughput, SSID client counts, and Access Point status.",
     preview: true,
     documentationURL: "https://github.com/MixasikM/ha-aruba-instant",
+    getEntitySuggestion: (hass, entityId) => {
+      if (!_isArubaEntity(hass, entityId)) return null;
+      if (
+        entityId.startsWith("sensor.") &&
+        (entityId.endsWith("_total_clients") ||
+          entityId.endsWith("_master_ap") ||
+          entityId.endsWith("_throughput_in") ||
+          entityId.endsWith("_throughput_out"))
+      ) {
+        const devId = hass?.entities?.[entityId]?.device_id || "";
+        return { config: { type: "custom:aruba-cluster-card", ...(devId ? { hub_device_id: devId } : {}) } };
+      }
+      return null;
+    },
   },
   {
     type: "aruba-ap-card",
@@ -2385,13 +2502,29 @@ const CARD_CATALOG = [
     description: "Read-only Access Point RF telemetry (2.4/5/6 GHz channels, airtime, TX power, noise floor), CPU, RAM, and Ethernet uplink.",
     preview: true,
     documentationURL: "https://github.com/MixasikM/ha-aruba-instant",
+    getEntitySuggestion: (hass, entityId) => {
+      if (!_isArubaEntity(hass, entityId)) return null;
+      if (
+        (entityId.startsWith("binary_sensor.") && entityId.endsWith("_online")) ||
+        (entityId.startsWith("sensor.") &&
+          (entityId.endsWith("_cpu_utilization") || entityId.endsWith("_5ghz_utilization")))
+      ) {
+        const devId = hass?.entities?.[entityId]?.device_id || "";
+        return { config: { type: "custom:aruba-ap-card", ...(devId ? { ap_device_id: devId } : {}) } };
+      }
+      return null;
+    },
   },
   {
-    type: "aruba-guest-qr-card",
+    type: "aruba-qr-code-card",
     name: "Aruba Wi-Fi QR Card",
-    description: "Wall-tablet kiosk card displaying a scannable Wi-Fi QR code for Guest or selected SSIDs, with no toggles or popups.",
+    description: "Wall-tablet kiosk card displaying a scannable Wi-Fi QR code for any SSID, with no toggles or popups.",
     preview: true,
     documentationURL: "https://github.com/MixasikM/ha-aruba-instant",
+    getEntitySuggestion: (hass, entityId) => {
+      if (!_isArubaEntity(hass, entityId) || !entityId.startsWith("image.")) return null;
+      return { config: { type: "custom:aruba-qr-code-card", entity: entityId } };
+    },
   },
   {
     type: "aruba-guest-control-card",
@@ -2399,6 +2532,16 @@ const CARD_CATALOG = [
     description: "Admin Guest Wi-Fi broadcast toggle, connected guest counter, 1-click random password rotation, and custom password form.",
     preview: true,
     documentationURL: "https://github.com/MixasikM/ha-aruba-instant",
+    getEntitySuggestion: (hass, entityId) => {
+      if (!_isArubaEntity(hass, entityId)) return null;
+      if (entityId.startsWith("image.")) {
+        return { config: { type: "custom:aruba-guest-control-card", qr_entity: entityId } };
+      }
+      if (entityId.startsWith("switch.") && entityId.includes("_ssid_") && entityId.endsWith("_enabled")) {
+        return { config: { type: "custom:aruba-guest-control-card", switch_entity: entityId } };
+      }
+      return null;
+    },
   },
 ];
 

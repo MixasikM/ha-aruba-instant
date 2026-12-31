@@ -55,7 +55,7 @@
   "no_qr_found": "Geen Wi-Fi-QR-entiteit gevonden. Zorg dat er een gast-SSID bestaat of selecteer een SSID onder Extra SSID’s voor Wi-Fi-QR-codes in de Aruba Instant-opties.",
   "ed_hub": "Aruba-cluster / locatie",
   "ed_ap": "Access Point",
-  "ed_qr_entity": "Wi-Fi-QR-entiteit (gast- of gekozen SSID)",
+  "ed_qr_entity": "Wi-Fi-netwerk (SSID)",
   "ed_title": "Aangepaste kaarttitel (optioneel)",
   "ed_subtitle": "Aangepaste ondertitel (optioneel)",
   "ed_show_ssids": "SSID-clientverdeling tonen",
@@ -66,5 +66,6 @@
   "ed_show_pw_chip": "Wachtwoordbadge tonen indien ingeschakeld in integratieopties",
   "ed_show_qr_preview": "Compacte QR-codevoorbeeld tonen",
   "ed_allow_non_guest": "Wachtwoordrotatie voor niet-gast-SSID's toestaan (voor gast-SSID's van type 'employee')",
-  "ed_auto": "Eerste beschikbare automatisch detecteren"
+  "ed_auto": "Eerste beschikbare automatisch detecteren",
+  "ed_qr_enable_hint": "activeert QR"
 }
