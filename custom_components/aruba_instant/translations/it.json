@@ -123,7 +123,7 @@
           "require_ip": "Richiedi indirizzo IPv4 assegnato",
           "min_signal": "Soglia minima segnale SNR",
           "exclude_macs": "Indirizzi MAC esclusi",
-          "enable_roaming_sensors": "Abilita sensori radio dettagliati per client (Segnale, Velocità, Banda e canale)",
+          "enable_roaming_sensors": "Abilita sensori radio e traffico dettagliati per client (Segnale, Velocità, Banda e canale, Velocità RX/TX)",
           "enable_write_controls": "Abilita controlli di scrittura AP e SSID",
           "show_guest_password": "Mostra password Wi-Fi ospiti in chiaro sul codice QR",
           "qr_ssids": "SSID aggiuntivi per i codici QR Wi-Fi",
@@ -141,7 +141,7 @@
           "require_ip": "Ignora i client che mostrano 0.0.0.0 durante l'autenticazione.",
           "min_signal": "Ignora le associazioni deboli di dispositivi vicini sotto questo valore SNR (0 disabilita).",
           "exclude_macs": "Elenco separato da virgole di indirizzi MAC da escludere completamente.",
-          "enable_roaming_sensors": "I sensori principali del client (Access Point, Area, SSID, IP, OS) sono abilitati automaticamente. Attiva questa opzione per abilitare per impostazione predefinita anche i sensori radio dettagliati (Segnale SNR, Velocità, Banda e canale).",
+          "enable_roaming_sensors": "I sensori principali del client (Access Point, Area, SSID, IP, OS) sono abilitati automaticamente. Attiva questa opzione per abilitare per impostazione predefinita anche i sensori radio e traffico dettagliati (Segnale SNR, Velocità, Banda e canale, Velocità RX/TX).",
           "enable_write_controls": "Abilita interruttori di controllo, pulsanti di riavvio AP, rotazione password Wi-Fi ospiti e azioni di aggiornamento firmware. Mantieni disattivato per un funzionamento al 100% in sola lettura (non supportato su AOS 10 gestito da Central in sola lettura).",
           "show_guest_password": "Disattivato per impostazione predefinita per motivi di privacy. Abilita per stampare SSID e password in chiaro sotto l'immagine QR Wi-Fi ed esporla come attributo live non registrato nella cronologia mentre è attiva.",
           "qr_ssids": "Le reti con tipo Aruba 'guest' creano automaticamente un'entità codice QR Wi-Fi. Seleziona qui SSID aggiuntivi se la tua rete ospiti è stata configurata con tipo 'employee'.",
@@ -309,7 +309,7 @@
           "require_ip": "Richiedi indirizzo IPv4 assegnato",
           "min_signal": "Soglia minima segnale SNR",
           "exclude_macs": "Indirizzi MAC esclusi",
-          "enable_roaming_sensors": "Abilita sensori radio dettagliati per client (Segnale, Velocità, Banda e canale)",
+          "enable_roaming_sensors": "Abilita sensori radio e traffico dettagliati per client (Segnale, Velocità, Banda e canale, Velocità RX/TX)",
           "enable_write_controls": "Abilita controlli di scrittura AP e SSID",
           "show_guest_password": "Mostra password Wi-Fi ospiti in chiaro sul codice QR",
           "qr_ssids": "SSID aggiuntivi per i codici QR Wi-Fi",
@@ -327,7 +327,7 @@
           "require_ip": "Ignora i client che mostrano 0.0.0.0 durante l'autenticazione.",
           "min_signal": "Ignora le associazioni deboli di dispositivi vicini sotto questo valore SNR (0 disabilita).",
           "exclude_macs": "Elenco separato da virgole di indirizzi MAC da escludere completamente.",
-          "enable_roaming_sensors": "I sensori principali del client (Access Point, Area, SSID, IP, OS) sono abilitati automaticamente. Attiva questa opzione per abilitare per impostazione predefinita anche i sensori radio dettagliati (Segnale SNR, Velocità, Banda e canale).",
+          "enable_roaming_sensors": "I sensori principali del client (Access Point, Area, SSID, IP, OS) sono abilitati automaticamente. Attiva questa opzione per abilitare per impostazione predefinita anche i sensori radio e traffico dettagliati (Segnale SNR, Velocità, Banda e canale, Velocità RX/TX).",
           "enable_write_controls": "Abilita interruttori di controllo, pulsanti di riavvio AP, rotazione password Wi-Fi ospiti e azioni di aggiornamento firmware. Mantieni disattivato per un funzionamento al 100% in sola lettura (non supportato su AOS 10 gestito da Central in sola lettura).",
           "show_guest_password": "Disattivato per impostazione predefinita per motivi di privacy. Abilita per stampare SSID e password in chiaro sotto l'immagine QR Wi-Fi ed esporla come attributo live non registrato nella cronologia mentre è attiva.",
           "qr_ssids": "Le reti con tipo Aruba 'guest' creano automaticamente un'entità codice QR Wi-Fi. Seleziona qui SSID aggiuntivi se la tua rete ospiti è stata configurata con tipo 'employee'.",
@@ -628,7 +628,24 @@
         "name": "Conductor attivo"
       },
       "cluster_guests_present": {
-        "name": "Ospiti presenti"
+        "name": "Ospiti presenti",
+        "state_attributes": {
+          "guest_count": {
+            "name": "Numero ospiti attivi"
+          },
+          "guest_clients": {
+            "name": "Ospiti connessi"
+          },
+          "excluded_macs_count": {
+            "name": "Numero MAC esclusi"
+          },
+          "guest_details": {
+            "name": "Dettagli ospiti"
+          },
+          "excluded_guest_details": {
+            "name": "Dettagli ospiti esclusi"
+          }
+        }
       }
     },
     "update": {
@@ -741,6 +758,24 @@
           },
           "ipv6": {
             "name": "Indirizzo IPv6"
+          },
+          "ap_area": {
+            "name": "Area dell’Access Point"
+          },
+          "randomized_mac": {
+            "name": "Indirizzo MAC privato"
+          },
+          "tx_rate_mbps": {
+            "name": "Velocità collegamento TX (Mbit/s)"
+          },
+          "rx_rate_mbps": {
+            "name": "Velocità collegamento RX (Mbit/s)"
+          },
+          "tx_kbps": {
+            "name": "Velocità TX (kbit/s)"
+          },
+          "rx_kbps": {
+            "name": "Velocità RX (kbit/s)"
           }
         }
       }
@@ -836,7 +871,7 @@
         },
         "remove": {
           "name": "Rimuovi dalle esclusioni",
-          "description": "Imposta su vero per ripristinare questo MAC in Ospiti presenti."
+          "description": "Attiva per ricontare questo MAC in Ospiti presenti."
         }
       }
     }

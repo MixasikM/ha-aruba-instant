@@ -1421,8 +1421,9 @@ class ArubaClientRxRateSensor(_BaseClientRoamingSensor):
     """Diagnostic sensor reporting the client's live RX traffic rate in kbit/s."""
 
     _attr_translation_key = "client_rx_rate"
+    _attr_device_class = SensorDeviceClass.DATA_RATE
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_native_unit_of_measurement = "kbit/s"
+    _attr_native_unit_of_measurement = UnitOfDataRate.KILOBITS_PER_SECOND
     _attr_icon = "mdi:download-network-outline"
 
     def __init__(
@@ -1445,8 +1446,9 @@ class ArubaClientTxRateSensor(_BaseClientRoamingSensor):
     """Diagnostic sensor reporting the client's live TX traffic rate in kbit/s."""
 
     _attr_translation_key = "client_tx_rate"
+    _attr_device_class = SensorDeviceClass.DATA_RATE
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_native_unit_of_measurement = "kbit/s"
+    _attr_native_unit_of_measurement = UnitOfDataRate.KILOBITS_PER_SECOND
     _attr_icon = "mdi:upload-network-outline"
 
     def __init__(

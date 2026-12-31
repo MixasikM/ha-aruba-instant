@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import (
     CONF_EXCLUDE_MACS,
+    CONF_GUEST_PRESENCE_EXCLUDED_MACS,
     CONF_HOSTS,
     CONF_NETWORK_NAME,
     CONF_QR_SSIDS,
@@ -54,6 +55,9 @@ TO_REDACT = {
     "serial_number",
     "ap_id",
     CONF_EXCLUDE_MACS,
+    CONF_GUEST_PRESENCE_EXCLUDED_MACS,
+    "clients_by_mac",
+    "failed_aps",
     "essid",
     "ssid",
     "ssids",
@@ -90,6 +94,16 @@ async def async_get_config_entry_diagnostics(
     snapshot_dict = asdict(snapshot) if snapshot is not None else None
     if isinstance(snapshot_dict, dict) and snapshot_dict.get("fetched_at") is not None:
         snapshot_dict["fetched_at"] = snapshot_dict["fetched_at"].isoformat()
+    if isinstance(snapshot_dict, dict) and isinstance(snapshot_dict.get("client_traffic"), dict):
+        ct = snapshot_dict["client_traffic"]
+        collected_at = ct.get("collected_at")
+        snapshot_dict["client_traffic"] = {
+            "client_count": len(ct.get("clients_by_mac") or {}),
+            "collected_at": (
+                collected_at.isoformat() if hasattr(collected_at, "isoformat") else collected_at
+            ),
+            "failed_ap_count": len(ct.get("failed_aps") or ()),
+        }
 
     payload = {
         "entry": entry.as_dict(),

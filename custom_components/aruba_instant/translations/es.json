@@ -123,7 +123,7 @@
           "require_ip": "Requerir dirección IPv4 asignada",
           "min_signal": "Umbral mínimo de señal SNR",
           "exclude_macs": "Direcciones MAC excluidas",
-          "enable_roaming_sensors": "Activar sensores de radio detallados por cliente (Señal, Velocidad, Banda y canal)",
+          "enable_roaming_sensors": "Activar sensores de radio y tráfico detallados por cliente (Señal, Velocidad, Banda y canal, Velocidad RX/TX)",
           "enable_write_controls": "Activar controles de escritura para AP y SSID",
           "show_guest_password": "Mostrar contraseña de Wi-Fi de invitados en texto plano en el código QR",
           "qr_ssids": "SSIDs adicionales para códigos QR de Wi-Fi",
@@ -141,7 +141,7 @@
           "require_ip": "Ignorar clientes que muestren 0.0.0.0 durante la autenticación.",
           "min_signal": "Ignorar asociaciones vecinas débiles por debajo de este valor de SNR (0 desactiva el filtro).",
           "exclude_macs": "Lista separada por comas de direcciones MAC que se excluirán por completo.",
-          "enable_roaming_sensors": "Los sensores principales del cliente (Punto de acceso, Área, SSID, IP, SO) se activan automáticamente. Activa esta opción para habilitar también por defecto los sensores de radio detallados (Señal SNR, Velocidad, Banda y canal).",
+          "enable_roaming_sensors": "Los sensores principales del cliente (Punto de acceso, Área, SSID, IP, SO) se activan automáticamente. Activa esta opción para habilitar también por defecto los sensores de radio y tráfico detallados (Señal SNR, Velocidad, Banda y canal, Velocidad RX/TX).",
           "enable_write_controls": "Interruptores de control opcionales, botones de reinicio de AP, rotación de contraseña de Wi-Fi de invitados y acciones de actualización de firmware. Mantener desactivado para un funcionamiento 100 % en modo de solo lectura (no compatible con AOS 10 gestionado por Central en modo de solo lectura).",
           "show_guest_password": "Desactivado por defecto por privacidad. Actívelo para mostrar el SSID y la contraseña en texto plano debajo de la imagen QR de Wi-Fi y exponerla como atributo activo no registrado mientras esté habilitado.",
           "qr_ssids": "Las redes con tipo Aruba 'guest' crean automáticamente una entidad de código QR de Wi-Fi. Seleccione aquí SSIDs adicionales si su red de invitados se configuró con el tipo 'employee'.",
@@ -309,7 +309,7 @@
           "require_ip": "Requerir dirección IPv4 asignada",
           "min_signal": "Umbral mínimo de señal SNR",
           "exclude_macs": "Direcciones MAC excluidas",
-          "enable_roaming_sensors": "Activar sensores de radio detallados por cliente (Señal, Velocidad, Banda y canal)",
+          "enable_roaming_sensors": "Activar sensores de radio y tráfico detallados por cliente (Señal, Velocidad, Banda y canal, Velocidad RX/TX)",
           "enable_write_controls": "Activar controles de escritura para AP y SSID",
           "show_guest_password": "Mostrar contraseña de Wi-Fi de invitados en texto plano en el código QR",
           "qr_ssids": "SSIDs adicionales para códigos QR de Wi-Fi",
@@ -327,7 +327,7 @@
           "require_ip": "Ignorar clientes que muestren 0.0.0.0 durante la autenticación.",
           "min_signal": "Ignorar asociaciones vecinas débiles por debajo de este valor de SNR (0 desactiva el filtro).",
           "exclude_macs": "Lista separada por comas de direcciones MAC que se excluirán por completo.",
-          "enable_roaming_sensors": "Los sensores principales del cliente (Punto de acceso, Área, SSID, IP, SO) se activan automáticamente. Activa esta opción para habilitar también por defecto los sensores de radio detallados (Señal SNR, Velocidad, Banda y canal).",
+          "enable_roaming_sensors": "Los sensores principales del cliente (Punto de acceso, Área, SSID, IP, SO) se activan automáticamente. Activa esta opción para habilitar también por defecto los sensores de radio y tráfico detallados (Señal SNR, Velocidad, Banda y canal, Velocidad RX/TX).",
           "enable_write_controls": "Interruptores de control opcionales, botones de reinicio de AP, rotación de contraseña de Wi-Fi de invitados y acciones de actualización de firmware. Mantener desactivado para un funcionamiento 100 % en modo de solo lectura (no compatible con AOS 10 gestionado por Central en modo de solo lectura).",
           "show_guest_password": "Desactivado por defecto por privacidad. Actívelo para mostrar el SSID y la contraseña en texto plano debajo de la imagen QR de Wi-Fi y exponerla como atributo activo no registrado mientras esté habilitado.",
           "qr_ssids": "Las redes con tipo Aruba 'guest' crean automáticamente una entidad de código QR de Wi-Fi. Seleccione aquí SSIDs adicionales si su red de invitados se configuró con el tipo 'employee'.",
@@ -628,7 +628,24 @@
         "name": "Conductor activo"
       },
       "cluster_guests_present": {
-        "name": "Invitados presentes"
+        "name": "Invitados presentes",
+        "state_attributes": {
+          "guest_count": {
+            "name": "Número de invitados activos"
+          },
+          "guest_clients": {
+            "name": "Invitados conectados"
+          },
+          "excluded_macs_count": {
+            "name": "Número de MAC excluidas"
+          },
+          "guest_details": {
+            "name": "Detalles de invitados"
+          },
+          "excluded_guest_details": {
+            "name": "Detalles de invitados excluidos"
+          }
+        }
       }
     },
     "update": {
@@ -741,6 +758,24 @@
           },
           "ipv6": {
             "name": "Dirección IPv6"
+          },
+          "ap_area": {
+            "name": "Área del punto de acceso"
+          },
+          "randomized_mac": {
+            "name": "Dirección MAC privada"
+          },
+          "tx_rate_mbps": {
+            "name": "Velocidad de enlace TX (Mbit/s)"
+          },
+          "rx_rate_mbps": {
+            "name": "Velocidad de enlace RX (Mbit/s)"
+          },
+          "tx_kbps": {
+            "name": "Velocidad TX (kbit/s)"
+          },
+          "rx_kbps": {
+            "name": "Velocidad RX (kbit/s)"
           }
         }
       }

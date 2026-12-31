@@ -123,7 +123,7 @@
           "require_ip": "Require assigned IPv4 address",
           "min_signal": "Minimum SNR signal threshold",
           "exclude_macs": "Excluded MAC addresses",
-          "enable_roaming_sensors": "Enable detailed per-client radio sensors (Signal, Speed, Band & channel)",
+          "enable_roaming_sensors": "Enable detailed per-client radio & traffic sensors (Signal, Speed, Band & channel, RX/TX rate)",
           "enable_write_controls": "Enable AP & SSID write controls",
           "show_guest_password": "Show plaintext Guest Wi-Fi password on QR code",
           "qr_ssids": "Additional SSIDs for Wi-Fi QR codes",
@@ -141,7 +141,7 @@
           "require_ip": "Ignore clients showing 0.0.0.0 while authenticating.",
           "min_signal": "Ignore weak neighbor associations below this SNR value (0 disables).",
           "exclude_macs": "Comma-separated list of MAC addresses to exclude completely.",
-          "enable_roaming_sensors": "Core client sensors (Access Point, Area, SSID, IP, OS) are enabled automatically. Turn this on to enable detailed RF sensors (Signal SNR, Link speed, Band & channel) by default too.",
+          "enable_roaming_sensors": "Core client sensors (Access Point, Area, SSID, IP, OS) are enabled automatically. Turn this on to enable detailed radio and traffic sensors (Signal SNR, Link speed, Band & channel, RX/TX rate) by default too.",
           "enable_write_controls": "Opt-in control switches, AP restart buttons, Guest Wi-Fi password rotation, and firmware upgrade actions. Keep off for 100% read-only operation (unsupported on Central-managed read-only AOS 10).",
           "show_guest_password": "Off by default for privacy. Enable to print the SSID and cleartext password under the Wi-Fi QR image and expose it as a live unrecorded attribute while active.",
           "qr_ssids": "Networks with Aruba type 'guest' automatically create a Wi-Fi QR code entity. Select extra SSIDs here if your guest network was configured under type 'employee'.",
@@ -309,7 +309,7 @@
           "require_ip": "Require assigned IPv4 address",
           "min_signal": "Minimum SNR signal threshold",
           "exclude_macs": "Excluded MAC addresses",
-          "enable_roaming_sensors": "Enable detailed per-client radio sensors (Signal, Speed, Band & channel)",
+          "enable_roaming_sensors": "Enable detailed per-client radio & traffic sensors (Signal, Speed, Band & channel, RX/TX rate)",
           "enable_write_controls": "Enable AP & SSID write controls",
           "show_guest_password": "Show plaintext Guest Wi-Fi password on QR code",
           "qr_ssids": "Additional SSIDs for Wi-Fi QR codes",
@@ -327,7 +327,7 @@
           "require_ip": "Ignore clients showing 0.0.0.0 while authenticating.",
           "min_signal": "Ignore weak neighbor associations below this SNR value (0 disables).",
           "exclude_macs": "Comma-separated list of MAC addresses to exclude completely.",
-          "enable_roaming_sensors": "Core client sensors (Access Point, Area, SSID, IP, OS) are enabled automatically. Turn this on to enable detailed RF sensors (Signal SNR, Link speed, Band & channel) by default too.",
+          "enable_roaming_sensors": "Core client sensors (Access Point, Area, SSID, IP, OS) are enabled automatically. Turn this on to enable detailed radio and traffic sensors (Signal SNR, Link speed, Band & channel, RX/TX rate) by default too.",
           "enable_write_controls": "Opt-in control switches, AP restart buttons, Guest Wi-Fi password rotation, and firmware upgrade actions. Keep off for 100% read-only operation (unsupported on Central-managed read-only AOS 10).",
           "show_guest_password": "Off by default for privacy. Enable to print the SSID and cleartext password under the Wi-Fi QR image and expose it as a live unrecorded attribute while active.",
           "qr_ssids": "Networks with Aruba type 'guest' automatically create a Wi-Fi QR code entity. Select extra SSIDs here if your guest network was configured under type 'employee'.",
@@ -552,7 +552,7 @@
         "name": "Aruba SSID"
       },
       "client_area": {
-        "name": "Room",
+        "name": "Area",
         "state_attributes": {
           "area_id": {
             "name": "Area ID"
@@ -628,7 +628,24 @@
         "name": "Active Conductor"
       },
       "cluster_guests_present": {
-        "name": "Guests present"
+        "name": "Guests present",
+        "state_attributes": {
+          "guest_count": {
+            "name": "Active guest count"
+          },
+          "guest_clients": {
+            "name": "Connected guests"
+          },
+          "excluded_macs_count": {
+            "name": "Excluded MAC count"
+          },
+          "guest_details": {
+            "name": "Guest details"
+          },
+          "excluded_guest_details": {
+            "name": "Excluded guest details"
+          }
+        }
       }
     },
     "update": {
@@ -741,6 +758,24 @@
           },
           "ipv6": {
             "name": "IPv6 address"
+          },
+          "ap_area": {
+            "name": "Access Point area"
+          },
+          "randomized_mac": {
+            "name": "Private MAC address"
+          },
+          "tx_rate_mbps": {
+            "name": "TX link rate (Mbit/s)"
+          },
+          "rx_rate_mbps": {
+            "name": "RX link rate (Mbit/s)"
+          },
+          "tx_kbps": {
+            "name": "TX rate (kbit/s)"
+          },
+          "rx_kbps": {
+            "name": "RX rate (kbit/s)"
           }
         }
       }

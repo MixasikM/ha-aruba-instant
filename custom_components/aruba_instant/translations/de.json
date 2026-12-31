@@ -123,7 +123,7 @@
           "require_ip": "Zugewiesene IPv4-Adresse voraussetzen",
           "min_signal": "Minimaler SNR-Signalwert",
           "exclude_macs": "Ausgeschlossene MAC-Adressen",
-          "enable_roaming_sensors": "Detaillierte Client-Funk-Sensoren aktivieren (Signal, Rate, Band & Kanal)",
+          "enable_roaming_sensors": "Detaillierte Client-Funk- & Traffic-Sensoren aktivieren (Signal, Rate, Band & Kanal, RX/TX-Rate)",
           "enable_write_controls": "AP- & SSID-Schreibsteuerung aktivieren",
           "show_guest_password": "Gast-WLAN-Passwort im Klartext auf QR-Code anzeigen",
           "qr_ssids": "Zusätzliche SSIDs für WLAN-QR-Codes",
@@ -141,7 +141,7 @@
           "require_ip": "Clients mit 0.0.0.0 während der Authentifizierung ignorieren.",
           "min_signal": "Schwache Nachbar-Assoziationen unterhalb dieses SNR-Werts ignorieren (0 deaktiviert den Filter).",
           "exclude_macs": "Kommagetrennte Liste auszuschließender MAC-Adressen.",
-          "enable_roaming_sensors": "Basis-Client-Sensoren (Access Point, Bereich, SSID, IP, OS) sind automatisch aktiv. Diese Option aktiviert auch detaillierte Funk-Sensoren (Signal SNR, Verbindungsrate, Band & Kanal) standardmäßig.",
+          "enable_roaming_sensors": "Basis-Client-Sensoren (Access Point, Bereich, SSID, IP, OS) sind automatisch aktiv. Diese Option aktiviert auch detaillierte Funk- und Traffic-Sensoren (Signal SNR, Verbindungsrate, Band & Kanal, RX/TX-Rate) standardmäßig.",
           "enable_write_controls": "Optionale Steuerschalter, AP-Neustart-Buttons, Gast-Passwort-Rotation und Firmware-Upgrade-Aktionen. Für reinen Lesebetrieb ausgeschaltet lassen (auf schreibgeschützten Central-/AOS-10-Konten nicht verfügbar).",
           "show_guest_password": "Standardmäßig aus Datenschutzgründen deaktiviert. Aktivieren, um SSID und Klartext-Passwort unter dem QR-Bild einzublenden und live als nicht aufgezeichnetes Attribut bereitzustellen.",
           "qr_ssids": "Netzwerke vom Aruba-Typ „guest“ erhalten automatisch einen WLAN-QR-Code. Wählen Sie hier weitere SSIDs aus, falls Ihr Gastnetz als Typ „employee“ angelegt wurde.",
@@ -309,7 +309,7 @@
           "require_ip": "Zugewiesene IPv4-Adresse voraussetzen",
           "min_signal": "Minimaler SNR-Signalwert",
           "exclude_macs": "Ausgeschlossene MAC-Adressen",
-          "enable_roaming_sensors": "Detaillierte Client-Funk-Sensoren aktivieren (Signal, Rate, Band & Kanal)",
+          "enable_roaming_sensors": "Detaillierte Client-Funk- & Traffic-Sensoren aktivieren (Signal, Rate, Band & Kanal, RX/TX-Rate)",
           "enable_write_controls": "AP- & SSID-Schreibsteuerung aktivieren",
           "show_guest_password": "Gast-WLAN-Passwort im Klartext auf QR-Code anzeigen",
           "qr_ssids": "Zusätzliche SSIDs für WLAN-QR-Codes",
@@ -327,7 +327,7 @@
           "require_ip": "Clients mit 0.0.0.0 während der Authentifizierung ignorieren.",
           "min_signal": "Schwache Nachbar-Assoziationen unterhalb dieses SNR-Werts ignorieren (0 deaktiviert den Filter).",
           "exclude_macs": "Kommagetrennte Liste auszuschließender MAC-Adressen.",
-          "enable_roaming_sensors": "Basis-Client-Sensoren (Access Point, Bereich, SSID, IP, OS) sind automatisch aktiv. Diese Option aktiviert auch detaillierte Funk-Sensoren (Signal SNR, Verbindungsrate, Band & Kanal) standardmäßig.",
+          "enable_roaming_sensors": "Basis-Client-Sensoren (Access Point, Bereich, SSID, IP, OS) sind automatisch aktiv. Diese Option aktiviert auch detaillierte Funk- und Traffic-Sensoren (Signal SNR, Verbindungsrate, Band & Kanal, RX/TX-Rate) standardmäßig.",
           "enable_write_controls": "Optionale Steuerschalter, AP-Neustart-Buttons, Gast-Passwort-Rotation und Firmware-Upgrade-Aktionen. Für reinen Lesebetrieb ausgeschaltet lassen (auf schreibgeschützten Central-/AOS-10-Konten nicht verfügbar).",
           "show_guest_password": "Standardmäßig aus Datenschutzgründen deaktiviert. Aktivieren, um SSID und Klartext-Passwort unter dem QR-Bild einzublenden und live als nicht aufgezeichnetes Attribut bereitzustellen.",
           "qr_ssids": "Netzwerke vom Aruba-Typ „guest“ erhalten automatisch einen WLAN-QR-Code. Wählen Sie hier weitere SSIDs aus, falls Ihr Gastnetz als Typ „employee“ angelegt wurde.",
@@ -628,7 +628,24 @@
         "name": "Aktiver Controller"
       },
       "cluster_guests_present": {
-        "name": "Gäste anwesend"
+        "name": "Gäste anwesend",
+        "state_attributes": {
+          "guest_count": {
+            "name": "Anzahl aktiver Gäste"
+          },
+          "guest_clients": {
+            "name": "Verbundene Gäste"
+          },
+          "excluded_macs_count": {
+            "name": "Anzahl ausgeschlossener MACs"
+          },
+          "guest_details": {
+            "name": "Gästedetails"
+          },
+          "excluded_guest_details": {
+            "name": "Details ausgeschlossener Gäste"
+          }
+        }
       }
     },
     "update": {
@@ -741,6 +758,24 @@
           },
           "ipv6": {
             "name": "IPv6-Adresse"
+          },
+          "ap_area": {
+            "name": "Access-Point-Bereich"
+          },
+          "randomized_mac": {
+            "name": "Private MAC-Adresse"
+          },
+          "tx_rate_mbps": {
+            "name": "TX-Verbindungsrate (Mbit/s)"
+          },
+          "rx_rate_mbps": {
+            "name": "RX-Verbindungsrate (Mbit/s)"
+          },
+          "tx_kbps": {
+            "name": "TX-Rate (kbit/s)"
+          },
+          "rx_kbps": {
+            "name": "RX-Rate (kbit/s)"
           }
         }
       }
@@ -836,7 +871,7 @@
         },
         "remove": {
           "name": "Aus Ausschlussliste entfernen",
-          "description": "Auf wahr setzen, um diese MAC wieder als Gast zu zählen."
+          "description": "Aktivieren, um diese MAC-Adresse wieder als Gast zu zählen."
         }
       }
     }

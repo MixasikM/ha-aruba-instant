@@ -616,6 +616,13 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
         prefix = f"{self.config_entry.entry_id}_"
         roaming_enabled = self.enable_roaming_sensors
         has_ap_area = self.has_any_ap_area()
+        enabled_tracker_macs = {
+            normalize_mac(e.unique_id[len(prefix) :])
+            for e in entries
+            if e.domain == "device_tracker"
+            and e.unique_id.startswith(prefix)
+            and e.disabled_by is None
+        }
 
         for reg_entry in entries:
             uid = reg_entry.unique_id
@@ -682,12 +689,7 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                     )
                     if net is not None:
                         qr_on = self.is_qr_enabled_for_network(net)
-                        if not qr_on and reg_entry.disabled_by is None:
-                            registry.async_update_entity(
-                                reg_entry.entity_id,
-                                disabled_by=er.RegistryEntryDisabler.INTEGRATION,
-                            )
-                        elif (
+                        if (
                             qr_on
                             and reg_entry.disabled_by == er.RegistryEntryDisabler.INTEGRATION
                         ):
@@ -733,7 +735,10 @@ class ArubaDataUpdateCoordinator(DataUpdateCoordinator[ClusterSnapshot]):
                         )
                     continue
                 if known is None or not known.essid:
-                    if reg_entry.disabled_by == er.RegistryEntryDisabler.INTEGRATION:
+                    if (
+                        reg_entry.disabled_by == er.RegistryEntryDisabler.INTEGRATION
+                        and mac in enabled_tracker_macs
+                    ):
                         registry.async_update_entity(reg_entry.entity_id, disabled_by=None)
                     continue
 

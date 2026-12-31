@@ -29,7 +29,9 @@ from custom_components.aruba_instant.engine.models import (
     WirelessNetwork,
 )
 from custom_components.aruba_instant.sensor import async_setup_entry as async_setup_sensor
+from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import UnitOfDataRate
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import (
     area_registry as ar,
@@ -175,6 +177,10 @@ async def test_client_sensors_area_auto_enable_and_tracker_traffic_attrs() -> No
     assert by_uid[f"{entry.entry_id}_{mac}_band_channel"].native_value == "5 GHz · Ch 36"
     assert by_uid[f"{entry.entry_id}_{mac}_rx_rate"].native_value == 8.0
     assert by_uid[f"{entry.entry_id}_{mac}_tx_rate"].native_value == 4.0
+    assert by_uid[f"{entry.entry_id}_{mac}_rx_rate"]._attr_device_class == SensorDeviceClass.DATA_RATE
+    assert by_uid[f"{entry.entry_id}_{mac}_rx_rate"]._attr_native_unit_of_measurement == UnitOfDataRate.KILOBITS_PER_SECOND
+    assert by_uid[f"{entry.entry_id}_{mac}_tx_rate"]._attr_device_class == SensorDeviceClass.DATA_RATE
+    assert by_uid[f"{entry.entry_id}_{mac}_tx_rate"]._attr_native_unit_of_measurement == UnitOfDataRate.KILOBITS_PER_SECOND
 
     # Check device_tracker unrecorded traffic attrs, ap_area, randomized_mac
     trackers: list[Any] = []
@@ -213,3 +219,44 @@ async def test_client_sensors_area_auto_enable_and_tracker_traffic_attrs() -> No
     coord.sync_registry_filters()
     assert ent_reg.entities.items[area_eid].disabled_by is None
     assert ent_reg.entities.items[rx_eid].disabled_by is None
+
+    # Regression: offline unselected-SSID (CREATE_DISABLED) client with disabled tracker
+    # must NOT have its `area` sensor auto-enabled when APs have HA Areas;
+    # offline tracked client with enabled tracker DOES get its `area` sensor enabled.
+    offline_disabled_mac = "02:00:00:99:00:01"
+    offline_enabled_mac = "02:00:00:99:00:02"
+    ent_reg.entities.items["device_tracker.aruba_off_iot"] = er.RegistryEntry(
+        entity_id="device_tracker.aruba_off_iot",
+        domain="device_tracker",
+        platform=DOMAIN,
+        unique_id=f"{entry.entry_id}_{offline_disabled_mac}",
+        config_entry_id=entry.entry_id,
+        disabled_by=er.RegistryEntryDisabler.INTEGRATION,
+    )
+    ent_reg.entities.items["sensor.aruba_off_iot_area"] = er.RegistryEntry(
+        entity_id="sensor.aruba_off_iot_area",
+        domain="sensor",
+        platform=DOMAIN,
+        unique_id=f"{entry.entry_id}_{offline_disabled_mac}_area",
+        config_entry_id=entry.entry_id,
+        disabled_by=er.RegistryEntryDisabler.INTEGRATION,
+    )
+    ent_reg.entities.items["device_tracker.aruba_off_corp"] = er.RegistryEntry(
+        entity_id="device_tracker.aruba_off_corp",
+        domain="device_tracker",
+        platform=DOMAIN,
+        unique_id=f"{entry.entry_id}_{offline_enabled_mac}",
+        config_entry_id=entry.entry_id,
+        disabled_by=None,
+    )
+    ent_reg.entities.items["sensor.aruba_off_corp_area"] = er.RegistryEntry(
+        entity_id="sensor.aruba_off_corp_area",
+        domain="sensor",
+        platform=DOMAIN,
+        unique_id=f"{entry.entry_id}_{offline_enabled_mac}_area",
+        config_entry_id=entry.entry_id,
+        disabled_by=er.RegistryEntryDisabler.INTEGRATION,
+    )
+    coord.sync_registry_filters()
+    assert ent_reg.entities.items["sensor.aruba_off_iot_area"].disabled_by == er.RegistryEntryDisabler.INTEGRATION
+    assert ent_reg.entities.items["sensor.aruba_off_corp_area"].disabled_by is None

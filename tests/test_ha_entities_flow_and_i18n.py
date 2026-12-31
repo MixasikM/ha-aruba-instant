@@ -1739,7 +1739,8 @@ async def test_v040_telemetry_tiers_guest_qr_password_rotation_and_uplink_repair
         == er.RegistryEntryDisabler.INTEGRATION
     )
 
-    # Opt-in QR SSID registry sync: unchecking qr_ssids disables image.aruba_* instead of leaving ghost entity
+    # Opt-in QR SSID registry sync: adding to qr_ssids enables an integration-disabled entity,
+    # while manually enabled non-guest QR entities stay enabled across reload/sync.
     iot_qr_eid = "image.aruba_maincluster_ssid_iotwifi_qr_code"
     ent_reg.entities.items[iot_qr_eid] = er.RegistryEntry(
         entity_id=iot_qr_eid,
@@ -1747,17 +1748,15 @@ async def test_v040_telemetry_tiers_guest_qr_password_rotation_and_uplink_repair
         platform=DOMAIN,
         unique_id=f"{entry.entry_id}_ssid_IoTWiFi_qr",
         config_entry_id=entry.entry_id,
-    )
-    entry.options[CONF_QR_SSIDS] = []
-    coord.sync_registry_filters()
-    assert (
-        ent_reg.entities.items[iot_qr_eid].disabled_by
-        == er.RegistryEntryDisabler.INTEGRATION
+        disabled_by=er.RegistryEntryDisabler.INTEGRATION,
     )
     entry.options[CONF_QR_SSIDS] = ["IoTWiFi"]
     coord.sync_registry_filters()
     assert ent_reg.entities.items[iot_qr_eid].disabled_by is None
+    # User cleared qr_ssids (or manually enabled a non-guest QR): must NOT be forcibly re-disabled
     entry.options[CONF_QR_SSIDS] = []
+    coord.sync_registry_filters()
+    assert ent_reg.entities.items[iot_qr_eid].disabled_by is None
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(
             DOMAIN,
@@ -1772,10 +1771,37 @@ async def test_v040_telemetry_tiers_guest_qr_password_rotation_and_uplink_repair
     await coord.async_refresh_wlan_details_now()
     assert lab_issue_key not in hass.data.get("_issues", {})
 
+    # Seed excluded guest MACs and client_traffic with sensitive MAC / AP name / datetime
+    from custom_components.aruba_instant.const import CONF_GUEST_PRESENCE_EXCLUDED_MACS
+    from custom_components.aruba_instant.engine.client_traffic import (
+        ClientTrafficRate,
+        ClientTrafficSnapshot,
+    )
+
+    entry.options[CONF_GUEST_PRESENCE_EXCLUDED_MACS] = "02:00:00:de:ad:be"
+    coord.data = type(coord.data)(
+        **{
+            **coord.data.__dict__,
+            "client_traffic": ClientTrafficSnapshot(
+                clients_by_mac={
+                    "aa:bb:cc:fe:ed:01": ClientTrafficRate(
+                        mac="aa:bb:cc:fe:ed:01", essid="CorpWiFi", rx_kbps=12.3, tx_kbps=4.5
+                    )
+                },
+                collected_at=datetime(2026, 12, 31, 12, 0, tzinfo=timezone.utc),
+                failed_aps=("AP-Secret-Hallway",),
+            ),
+        }
+    )
     diag = await async_get_config_entry_diagnostics(hass, entry)
     diag_str = json.dumps(diag)
     assert "welcome-guests-26" not in diag_str
     assert "corp-top-secret-psk" not in diag_str
+    assert "02:00:00:de:ad:be" not in diag_str
+    assert "aa:bb:cc:fe:ed:01" not in diag_str
+    assert "AP-Secret-Hallway" not in diag_str
+    assert diag["snapshot"]["client_traffic"]["client_count"] == 1
+    assert diag["snapshot"]["client_traffic"]["failed_ap_count"] == 1
     assert diag["snapshot"]["ssid_configs"] == "**REDACTED**"
 
     # Re-trigger degraded uplink and verify async_unload_entry cleans up Repairs issue

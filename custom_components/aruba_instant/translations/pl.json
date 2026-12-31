@@ -123,7 +123,7 @@
           "require_ip": "Wymagaj przypisanego adresu IPv4",
           "min_signal": "Minimalny próg sygnału SNR",
           "exclude_macs": "Wykluczone adresy MAC",
-          "enable_roaming_sensors": "Włącz szczegółowe sensory radiowe klientów (Sygnał, Prędkość, Pasmo i kanał)",
+          "enable_roaming_sensors": "Włącz szczegółowe sensory radiowe i ruchu klientów (Sygnał, Prędkość, Pasmo i kanał, Prędkość RX/TX)",
           "enable_write_controls": "Włącz sterowanie zapisem AP i SSID",
           "show_guest_password": "Pokaż jawne hasło Wi-Fi dla gości na kodzie QR",
           "qr_ssids": "Dodatkowe sieci SSID dla kodów QR Wi-Fi",
@@ -141,7 +141,7 @@
           "require_ip": "Ignoruj klientów raportujących adres 0.0.0.0 podczas uwierzytelniania.",
           "min_signal": "Ignoruj słabe sąsiednie skojarzenia poniżej tej wartości SNR (0 wyłącza filtr).",
           "exclude_macs": "Lista adresów MAC oddzielona przecinkami, które mają zostać całkowicie wykluczone.",
-          "enable_roaming_sensors": "Podstawowe sensory klienta (Punkt dostępowy, Obszar, SSID, IP, OS) są włączone automatycznie. Włącz tę opcję, aby domyślnie aktywować także szczegółowe sensory radiowe (SNR, Prędkość łącza, Pasmo i kanał).",
+          "enable_roaming_sensors": "Podstawowe sensory klienta (Punkt dostępowy, Obszar, SSID, IP, OS) są włączone automatycznie. Włącz tę opcję, aby domyślnie aktywować także szczegółowe sensory radiowe i ruchu (SNR, Prędkość łącza, Pasmo i kanał, Prędkość RX/TX).",
           "enable_write_controls": "Opcjonalne przełączniki sterujące, przyciski restartu AP, rotacja hasła Wi-Fi dla gości oraz akcje aktualizacji firmware. Pozostaw wyłączone dla trybu w 100% tylko do odczytu (nieobsługiwane w zarządzanym z Central trybie tylko do odczytu AOS 10).",
           "show_guest_password": "Domyślnie wyłączone ze względów prywatności. Włącz, aby wyświetlać SSID i jawne hasło pod obrazem QR Wi-Fi oraz udostępniać je jako nierejestrowany atrybut na żywo podczas aktywności.",
           "qr_ssids": "Sieci typu Aruba 'guest' automatycznie tworzą encję kodu QR Wi-Fi. Wybierz tutaj dodatkowe SSID, jeśli sieć gościnna została skonfigurowana jako typ 'employee'.",
@@ -309,7 +309,7 @@
           "require_ip": "Wymagaj przypisanego adresu IPv4",
           "min_signal": "Minimalny próg sygnału SNR",
           "exclude_macs": "Wykluczone adresy MAC",
-          "enable_roaming_sensors": "Włącz szczegółowe sensory radiowe klientów (Sygnał, Prędkość, Pasmo i kanał)",
+          "enable_roaming_sensors": "Włącz szczegółowe sensory radiowe i ruchu klientów (Sygnał, Prędkość, Pasmo i kanał, Prędkość RX/TX)",
           "enable_write_controls": "Włącz sterowanie zapisem AP i SSID",
           "show_guest_password": "Pokaż jawne hasło Wi-Fi dla gości na kodzie QR",
           "qr_ssids": "Dodatkowe sieci SSID dla kodów QR Wi-Fi",
@@ -327,7 +327,7 @@
           "require_ip": "Ignoruj klientów raportujących adres 0.0.0.0 podczas uwierzytelniania.",
           "min_signal": "Ignoruj słabe sąsiednie skojarzenia poniżej tej wartości SNR (0 wyłącza filtr).",
           "exclude_macs": "Lista adresów MAC oddzielona przecinkami, które mają zostać całkowicie wykluczone.",
-          "enable_roaming_sensors": "Podstawowe sensory klienta (Punkt dostępowy, Obszar, SSID, IP, OS) są włączone automatycznie. Włącz tę opcję, aby domyślnie aktywować także szczegółowe sensory radiowe (SNR, Prędkość łącza, Pasmo i kanał).",
+          "enable_roaming_sensors": "Podstawowe sensory klienta (Punkt dostępowy, Obszar, SSID, IP, OS) są włączone automatycznie. Włącz tę opcję, aby domyślnie aktywować także szczegółowe sensory radiowe i ruchu (SNR, Prędkość łącza, Pasmo i kanał, Prędkość RX/TX).",
           "enable_write_controls": "Opcjonalne przełączniki sterujące, przyciski restartu AP, rotacja hasła Wi-Fi dla gości oraz akcje aktualizacji firmware. Pozostaw wyłączone dla trybu w 100% tylko do odczytu (nieobsługiwane w zarządzanym z Central trybie tylko do odczytu AOS 10).",
           "show_guest_password": "Domyślnie wyłączone ze względów prywatności. Włącz, aby wyświetlać SSID i jawne hasło pod obrazem QR Wi-Fi oraz udostępniać je jako nierejestrowany atrybut na żywo podczas aktywności.",
           "qr_ssids": "Sieci typu Aruba 'guest' automatycznie tworzą encję kodu QR Wi-Fi. Wybierz tutaj dodatkowe SSID, jeśli sieć gościnna została skonfigurowana jako typ 'employee'.",
@@ -628,7 +628,24 @@
         "name": "Aktywny kontroler"
       },
       "cluster_guests_present": {
-        "name": "Obecność gości"
+        "name": "Obecność gości",
+        "state_attributes": {
+          "guest_count": {
+            "name": "Liczba aktywnych gości"
+          },
+          "guest_clients": {
+            "name": "Połączeni goście"
+          },
+          "excluded_macs_count": {
+            "name": "Liczba wykluczonych adresów MAC"
+          },
+          "guest_details": {
+            "name": "Szczegóły gości"
+          },
+          "excluded_guest_details": {
+            "name": "Szczegóły wykluczonych gości"
+          }
+        }
       }
     },
     "update": {
@@ -741,6 +758,24 @@
           },
           "ipv6": {
             "name": "Adres IPv6"
+          },
+          "ap_area": {
+            "name": "Obszar punktu dostępowego"
+          },
+          "randomized_mac": {
+            "name": "Prywatny adres MAC"
+          },
+          "tx_rate_mbps": {
+            "name": "Prędkość łącza TX (Mbit/s)"
+          },
+          "rx_rate_mbps": {
+            "name": "Prędkość łącza RX (Mbit/s)"
+          },
+          "tx_kbps": {
+            "name": "Prędkość TX (kbit/s)"
+          },
+          "rx_kbps": {
+            "name": "Prędkość RX (kbit/s)"
           }
         }
       }
@@ -823,7 +858,7 @@
       }
     },
     "exclude_guest_presence_mac": {
-      "name": "Wyklucz MAC z Obecność gości",
+      "name": "Wyklucz MAC z czujnika Obecność gości",
       "description": "Dodaje adres MAC do listy wykluczeń, aby stałe urządzenie w sieci gościnnej nie było liczone jako gość.",
       "fields": {
         "config_entry_id": {
@@ -836,7 +871,7 @@
         },
         "remove": {
           "name": "Usuń z wykluczeń",
-          "description": "Ustaw na prawdę, aby przywrócić ten MAC do Obecność gości."
+          "description": "Włącz, aby przywrócić ten adres MAC do czujnika Obecność gości."
         }
       }
     }
