@@ -76,5 +76,18 @@
   "ed_show_guest_list": "Lijst met verbonden apparaten tonen",
   "excluded_guests_title": "Uitgesloten (geen gasten)",
   "restore_guest_btn": "Herstellen",
-  "guest_restored_ok": "Hersteld naar gasten-aanwezigheid:"
+  "guest_restored_ok": "Hersteld naar gasten-aanwezigheid:",
+  "clients_card_default": "Wi-Fi-clients",
+  "ed_group_by": "Clients groeperen op",
+  "ed_show_offline": "Offline (afwezige) clients tonen",
+  "ed_sort": "Clients sorteren op",
+  "group_ap": "AP",
+  "group_band": "Band",
+  "group_ssid": "SSID",
+  "no_clients_match": "Geen Wi-Fi-clients komen overeen met de filters.",
+  "search_clients_placeholder": "Filter op naam, MAC of IP...",
+  "sort_bandwidth": "Bandbreedte",
+  "sort_name": "Naam",
+  "sort_signal": "Signaal",
+  "sort_speed": "Snelheid"
 }

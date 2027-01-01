@@ -76,5 +76,18 @@
   "ed_show_guest_list": "Mostra elenco dispositivi connessi",
   "excluded_guests_title": "Esclusi (non ospiti)",
   "restore_guest_btn": "Ripristina",
-  "guest_restored_ok": "Ripristinato in presenza ospiti:"
+  "guest_restored_ok": "Ripristinato in presenza ospiti:",
+  "clients_card_default": "Client Wi-Fi",
+  "ed_group_by": "Raggruppa client per",
+  "ed_show_offline": "Mostra client offline",
+  "ed_sort": "Ordina client per",
+  "group_ap": "AP",
+  "group_band": "Banda",
+  "group_ssid": "SSID",
+  "no_clients_match": "Nessun client Wi-Fi corrisponde ai filtri.",
+  "search_clients_placeholder": "Filtra per nome, MAC o IP...",
+  "sort_bandwidth": "Banda",
+  "sort_name": "Nome",
+  "sort_signal": "Segnale",
+  "sort_speed": "Velocità"
 }

@@ -2042,6 +2042,7 @@ const expected = [
   "aruba-ap-card",
   "aruba-qr-code-card",
   "aruba-guest-control-card",
+  "aruba-clients-card",
 ];
 if (JSON.stringify(cardTypes) !== JSON.stringify(expected)) {
   throw new Error("Unexpected customCards: " + JSON.stringify(cardTypes));
@@ -2460,6 +2461,58 @@ const makeHass = (guestOn = true, showPw = false, lang = "ru", qrReady = guestOn
   glCard.setConfig({ show_guest_list: false });
   if (glCard.shadowRoot.getElementById("slot-guests").innerHTML !== "") {
     throw new Error("show_guest_list: false did not hide guest list");
+  }
+
+  // Aruba Wi-Fi Clients card (read-only: search, group, sort, area, Private MAC, traffic, no Kick/Block)
+  const clientsHass = {
+    ...baseGuestHass,
+    devices: {
+      ...baseGuestHass.devices,
+      cl1: { id: "cl1", name: "Phone One" },
+    },
+    entities: {
+      ...baseGuestHass.entities,
+      "device_tracker.aruba_phone_one": { platform: "aruba_instant", device_id: "cl1" },
+    },
+    states: {
+      ...baseGuestHass.states,
+      "device_tracker.aruba_phone_one": {
+        state: "home",
+        attributes: {
+          mac: "aa:bb:cc:11:22:33",
+          ip: "192.0.2.50",
+          essid: "Guest WiFi",
+          access_point: "AP-Lobby",
+          ap_area: "Lobby",
+          band: "5 GHz",
+          channel: "36",
+          signal: 36,
+          speed_mbps: 866,
+          randomized_mac: true,
+          rx_kbps: 1500,
+          tx_kbps: 400,
+        },
+      },
+    },
+  };
+  const clCard = document.createElement("aruba-clients-card");
+  clCard.setConfig({ group_by: "ap", sort: "bandwidth" });
+  clCard.hass = clientsHass;
+  const clHtml = clCard.shadowRoot.innerHTML;
+  if (
+    !clHtml.includes("Phone One") ||
+    !clHtml.includes("Lobby") ||
+    !clHtml.includes("Private MAC") ||
+    !clHtml.includes("1.50 Mbit/s") ||
+    !clHtml.includes("400 kbps")
+  ) {
+    throw new Error("Clients card missing expected telemetry or Private MAC badge");
+  }
+  if (/data-kick|data-blk|rf-only/i.test(clHtml)) {
+    throw new Error("Clients card in v1.2.1 must not include Kick, Block, or RF alert controls");
+  }
+  if (byType["aruba-clients-card"].getEntitySuggestion(clientsHass, "device_tracker.aruba_phone_one")?.config?.type !== "custom:aruba-clients-card") {
+    throw new Error("Clients card getEntitySuggestion failed");
   }
 
   console.log("ALL_CARDS_OK");

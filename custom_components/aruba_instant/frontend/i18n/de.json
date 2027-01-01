@@ -76,5 +76,18 @@
   "ed_show_guest_list": "Liste verbundener Geräte anzeigen",
   "excluded_guests_title": "Ausgeschlossen (keine Gäste)",
   "restore_guest_btn": "Wiederherstellen",
-  "guest_restored_ok": "Wieder als Gast gezählt:"
+  "guest_restored_ok": "Wieder als Gast gezählt:",
+  "clients_card_default": "WLAN-Clients",
+  "ed_group_by": "Clients gruppieren nach",
+  "ed_show_offline": "Offline-Clients (abwesend) anzeigen",
+  "ed_sort": "Clients sortieren nach",
+  "group_ap": "AP",
+  "group_band": "Band",
+  "group_ssid": "SSID",
+  "no_clients_match": "Keine WLAN-Clients entsprechen den aktuellen Filtern.",
+  "search_clients_placeholder": "Nach Name, MAC oder IP filtern...",
+  "sort_bandwidth": "Bandbreite",
+  "sort_name": "Name",
+  "sort_signal": "Signal",
+  "sort_speed": "Tempo"
 }

@@ -76,5 +76,18 @@
   "ed_show_guest_list": "Показывать список подключённых устройств",
   "excluded_guests_title": "Исключены (не гости)",
   "restore_guest_btn": "Вернуть",
-  "guest_restored_ok": "Возвращено в «Гости дома»:"
+  "guest_restored_ok": "Возвращено в «Гости дома»:",
+  "clients_card_default": "Wi-Fi клиенты",
+  "ed_group_by": "Группировать клиентов по",
+  "ed_show_offline": "Показывать отключённых (не дома) клиентов",
+  "ed_sort": "Сортировать клиентов по",
+  "group_ap": "AP",
+  "group_band": "Диапазон",
+  "group_ssid": "SSID",
+  "no_clients_match": "Нет Wi-Fi клиентов по текущим фильтрам.",
+  "search_clients_placeholder": "Поиск по имени, MAC или IP...",
+  "sort_bandwidth": "Трафик",
+  "sort_name": "Имя",
+  "sort_signal": "Сигнал",
+  "sort_speed": "Скорость"
 }

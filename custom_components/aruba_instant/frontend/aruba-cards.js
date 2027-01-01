@@ -84,6 +84,19 @@ const EN_FALLBACK = {
   excluded_guests_title: "Excluded from guest presence",
   restore_guest_btn: "Restore",
   guest_restored_ok: "Restored to guest presence:",
+  clients_card_default: "Wi-Fi Clients",
+  ed_group_by: "Group clients by",
+  ed_show_offline: "Show offline (away) clients",
+  ed_sort: "Sort clients by",
+  group_ap: "AP",
+  group_band: "Band",
+  group_ssid: "SSID",
+  no_clients_match: "No Wi-Fi clients match the current filters.",
+  search_clients_placeholder: "Filter by name, MAC, or IP...",
+  sort_bandwidth: "Bandwidth",
+  sort_name: "Name",
+  sort_signal: "Signal",
+  sort_speed: "Speed",
   ed_title: "Custom card title (optional)",
   ed_subtitle: "Custom subtitle (optional)",
   ed_show_ssids: "Show SSID client breakdown",
@@ -2608,6 +2621,412 @@ class ArubaGuestControlCardEditor extends _BaseArubaCardEditor {
   }
 }
 
+// 5. Aruba Wi-Fi Clients Card (<aruba-clients-card>)
+
+function fmtKbps(kbps) {
+  const v = Number(kbps);
+  if (!Number.isFinite(v) || v <= 0) return "0 kbps";
+  if (v >= 1000) return `${(v / 1000).toFixed(v >= 10000 ? 1 : 2)} Mbit/s`;
+  return `${Math.round(v)} kbps`;
+}
+
+function discoverArubaClients(hass) {
+  const states = hass?.states || {};
+  const entitiesReg = hass?.entities || {};
+  const clients = [];
+  const ssidTraffic = [];
+  const ssids = new Set();
+
+  for (const [eid, st] of Object.entries(states)) {
+    if (!st || !eid) continue;
+    const regMeta = entitiesReg[eid];
+    const isAruba =
+      (regMeta && regMeta.platform === DOMAIN) ||
+      eid.startsWith("device_tracker.aruba_") ||
+      (eid.startsWith("sensor.aruba_") && eid.includes("_ssid_") && eid.endsWith("_clients"));
+    if (!isAruba) continue;
+
+    if (eid.startsWith("sensor.") && eid.includes("_ssid_") && eid.endsWith("_clients")) {
+      const a = st.attributes || {};
+      const ssidName = a.ssid || a.friendly_name || eid;
+      const rx = Number(a.rx_kbps || 0);
+      const tx = Number(a.tx_kbps || 0);
+      const totalMbps =
+        typeof a.total_mbps === "number" ? a.total_mbps : Math.round(((rx + tx) / 1000) * 100) / 100;
+      ssidTraffic.push({
+        entity_id: eid,
+        ssid: String(ssidName),
+        clients: Number.isFinite(Number(st.state)) ? Number(st.state) : 0,
+        rx_kbps: Number.isFinite(rx) ? rx : 0,
+        tx_kbps: Number.isFinite(tx) ? tx : 0,
+        total_kbps: (Number.isFinite(rx) ? rx : 0) + (Number.isFinite(tx) ? tx : 0),
+        total_mbps: Number.isFinite(totalMbps) ? totalMbps : 0,
+      });
+      continue;
+    }
+
+    if (!eid.startsWith("device_tracker.")) continue;
+    const a = st.attributes || {};
+    const connected = st.state === "home";
+    if (a.essid) ssids.add(String(a.essid));
+    const rxKbps = typeof a.rx_kbps === "number" ? Math.round(a.rx_kbps) : null;
+    const txKbps = typeof a.tx_kbps === "number" ? Math.round(a.tx_kbps) : null;
+    const totalKbps = (rxKbps || 0) + (txKbps || 0);
+    const devObj = regMeta?.device_id ? hass?.devices?.[regMeta.device_id] : null;
+    const rawName =
+      devObj?.name_by_user ||
+      devObj?.name ||
+      a.host_name ||
+      a.friendly_name ||
+      eid.replace("device_tracker.aruba_", "");
+    const cleanName = String(rawName).replace(/\s+Aruba Wi-Fi$/i, "").trim() || String(rawName);
+    clients.push({
+      entity_id: eid,
+      name: cleanName,
+      connected,
+      mac: a.mac || null,
+      ip: a.ip || null,
+      essid: a.essid || null,
+      ap: a.access_point || null,
+      ap_area: a.ap_area || null,
+      band: a.band || null,
+      channel: a.channel || null,
+      phy_type: a.phy_type || null,
+      signal: typeof a.signal === "number" ? a.signal : null,
+      speed_mbps: typeof a.speed_mbps === "number" ? a.speed_mbps : null,
+      os: a.os || null,
+      randomized_mac: Boolean(a.randomized_mac),
+      rx_kbps: rxKbps,
+      tx_kbps: txKbps,
+      total_kbps: totalKbps,
+    });
+  }
+
+  ssidTraffic.sort((a, b) => b.total_kbps - a.total_kbps || a.ssid.localeCompare(b.ssid));
+  return { clients, ssidTraffic, ssids: [...ssids].sort() };
+}
+
+function groupAndSortClients(
+  clients,
+  { by = "ap", sort = "signal", ssid = "", band = "", showOffline = false, search = "" } = {}
+) {
+  const q = String(search || "").trim().toLowerCase();
+  const filtered = (clients || []).filter((c) => {
+    if (!showOffline && !c.connected) return false;
+    if (ssid && c.essid !== ssid) return false;
+    if (band && c.band !== band) return false;
+    if (q) {
+      const hay = `${c.name || ""} ${c.mac || ""} ${c.ip || ""} ${c.ap_area || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const cmp = {
+    signal: (a, b) =>
+      (a.signal ?? 999) - (b.signal ?? 999) ||
+      String(a.name || "").localeCompare(String(b.name || "")),
+    speed: (a, b) =>
+      (b.speed_mbps ?? -1) - (a.speed_mbps ?? -1) ||
+      String(a.name || "").localeCompare(String(b.name || "")),
+    bandwidth: (a, b) =>
+      (b.total_kbps ?? 0) - (a.total_kbps ?? 0) ||
+      String(a.name || "").localeCompare(String(b.name || "")),
+    name: (a, b) => String(a.name || "").localeCompare(String(b.name || "")),
+  }[sort] || ((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+
+  const groupKey = (c) => {
+    if (!c.connected) return "Offline";
+    if (by === "ssid") return c.essid || "-";
+    if (by === "band") return c.band || "-";
+    return c.ap || "-";
+  };
+
+  const groups = new Map();
+  for (const c of filtered) {
+    const k = groupKey(c);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(c);
+  }
+  return [...groups.entries()]
+    .sort((a, b) => {
+      if (a[0] === "Offline") return 1;
+      if (b[0] === "Offline") return -1;
+      return String(a[0]).localeCompare(String(b[0]), undefined, { numeric: true });
+    })
+    .map(([group, items]) => ({ group, items: items.sort(cmp) }));
+}
+
+class ArubaClientsCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = {
+      group_by: "ap",
+      sort: "signal",
+      show_offline: false,
+      compact: false,
+    };
+    this._hass = null;
+    this._groupBy = "ap";
+    this._sort = "signal";
+    this._filterSsid = "";
+    this._search = "";
+    this._unsubI18n = null;
+  }
+
+  static getStubConfig() {
+    return {
+      group_by: "ap",
+      sort: "signal",
+      show_offline: false,
+    };
+  }
+
+  static getConfigElement() {
+    return document.createElement("aruba-clients-card-editor");
+  }
+
+  setConfig(config) {
+    this._config = {
+      group_by: "ap",
+      sort: "signal",
+      show_offline: false,
+      compact: false,
+      ...(config || {}),
+    };
+    this._groupBy = this._config.group_by || "ap";
+    this._sort = this._config.sort || "signal";
+    this._filterSsid = this._config.filter_ssid || "";
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (hass) ensureLangLoaded(resolveLang(hass));
+    this._render();
+  }
+
+  connectedCallback() {
+    if (!this._unsubI18n) {
+      this._unsubI18n = onI18nLoaded(() => this._render());
+    }
+    if (this._hass) this._render();
+  }
+
+  disconnectedCallback() {
+    if (this._unsubI18n) {
+      this._unsubI18n();
+      this._unsubI18n = null;
+    }
+  }
+
+  getCardSize() {
+    return 5;
+  }
+
+  _render() {
+    if (!this.shadowRoot || !this._hass) return;
+    const { clients, ssids } = discoverArubaClients(this._hass);
+    const onlineCount = clients.filter((c) => c.connected).length;
+    const groups = groupAndSortClients(clients, {
+      by: this._groupBy,
+      sort: this._sort,
+      ssid: this._filterSsid,
+      band: this._config.filter_band || "",
+      showOffline: Boolean(this._config.show_offline),
+      search: this._search,
+    });
+
+    const activeEl = this.shadowRoot.activeElement;
+    const keepSearchFocus = activeEl && activeEl.id === "cl-search";
+    const selStart = keepSearchFocus ? activeEl.selectionStart : null;
+    const selEnd = keepSearchFocus ? activeEl.selectionEnd : null;
+    const title = this._config.title || tr(this._hass, "clients_card_default");
+
+    const sigColor = (sig) => {
+      if (sig === null || sig === undefined) return "var(--secondary-text-color)";
+      if (sig >= 30) return "var(--success-color, #43a047)";
+      if (sig >= 20) return "var(--warning-color, #ffa600)";
+      return "var(--error-color, #db4437)";
+    };
+
+    this.shadowRoot.innerHTML = `
+      <style>
+        ${SHARED_STYLES}
+        .toolbar { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; align-items:center; }
+        .cl-search { width:100%; box-sizing:border-box; padding:7px 10px; margin-bottom:8px; border-radius:8px; border:1px solid var(--divider-color, rgba(127,127,127,0.28)); background:var(--card-background-color, transparent); color:var(--primary-text-color); font-size:12px; }
+        .chip { border:1px solid var(--divider-color, rgba(127,127,127,0.28)); background:transparent; color:var(--primary-text-color); border-radius:999px; padding:4px 10px; font-size:11px; font-weight:600; cursor:pointer; }
+        .chip.active { background:var(--primary-color, #03a9f4); color:#fff; border-color:transparent; }
+        .grp-hdr { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--secondary-text-color); margin:10px 0 6px; display:flex; justify-content:space-between; }
+        .cl-list { display:flex; flex-direction:column; gap:6px; }
+        .cl-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:${this._config.compact ? "6px 8px" : "8px 10px"}; border-radius:10px; background:var(--secondary-background-color, rgba(127,127,127,0.08)); }
+        .cl-main { min-width:0; flex:1; cursor:pointer; }
+        .cl-name { font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .cl-meta { font-size:11px; color:var(--secondary-text-color); display:flex; flex-wrap:wrap; gap:6px; margin-top:2px; }
+        .cl-right { display:flex; align-items:center; gap:5px; flex-shrink:0; }
+        .mac-badge { font-size:10px; font-weight:700; padding:2px 6px; border-radius:999px; white-space:nowrap; background:rgba(3,169,244,0.16); color:var(--info-color, #0288d1); }
+      </style>
+      <ha-card>
+        <div class="hdr">
+          <div class="hdr-left">
+            <div class="icon-badge"><ha-icon icon="mdi:devices"></ha-icon></div>
+            <div>
+              <div class="title">${esc(title)}</div>
+              <div class="sub">${esc(tr(this._hass, "clients"))}: ${onlineCount}</div>
+            </div>
+          </div>
+          <span class="pill ok">${esc(tr(this._hass, "online"))}</span>
+        </div>
+        <input class="cl-search" id="cl-search" type="search" value="${esc(this._search)}" placeholder="${esc(tr(this._hass, "search_clients_placeholder"))}" />
+        <div class="toolbar">
+          ${[
+            ["ap", tr(this._hass, "group_ap")],
+            ["ssid", tr(this._hass, "group_ssid")],
+            ["band", tr(this._hass, "group_band")],
+          ]
+            .map(
+              ([k, lbl]) =>
+                `<button class="chip ${this._groupBy === k ? "active" : ""}" data-grp="${esc(k)}" type="button">${esc(lbl)}</button>`
+            )
+            .join("")}
+          ${[
+            ["signal", tr(this._hass, "sort_signal")],
+            ["speed", tr(this._hass, "sort_speed")],
+            ["bandwidth", tr(this._hass, "sort_bandwidth")],
+            ["name", tr(this._hass, "sort_name")],
+          ]
+            .map(
+              ([k, lbl]) =>
+                `<button class="chip ${this._sort === k ? "active" : ""}" data-srt="${esc(k)}" type="button">${esc(lbl)}</button>`
+            )
+            .join("")}
+          ${ssids
+            .map(
+              (s) =>
+                `<button class="chip ${this._filterSsid === s ? "active" : ""}" data-ssid="${esc(s)}" type="button">${esc(s)}</button>`
+            )
+            .join("")}
+        </div>
+        ${
+          groups.length === 0
+            ? `<div class="sub" style="padding:10px 0">${esc(tr(this._hass, "no_clients_match"))}</div>`
+            : groups
+                .map(
+                  (g) => `
+                  <div class="grp-hdr"><span>${esc(g.group)}</span><span>${g.items.length}</span></div>
+                  <div class="cl-list">
+                    ${g.items
+                      .map(
+                        (c) => `
+                          <div class="cl-row">
+                            <div class="cl-main" data-eid="${esc(c.entity_id)}">
+                              <div class="cl-name">${esc(c.name)}</div>
+                              <div class="cl-meta">
+                                ${c.essid ? `<span>${esc(c.essid)}</span>` : ""}
+                                ${c.ap_area ? `<span>${esc(c.ap_area)}</span>` : ""}
+                                ${c.band ? `<span>${esc(c.band)}</span>` : ""}
+                                ${c.channel ? `<span>ch ${esc(c.channel)}</span>` : ""}
+                                ${c.signal !== null ? `<span style="color:${sigColor(c.signal)};font-weight:700">${c.signal} dB</span>` : ""}
+                                ${c.speed_mbps !== null ? `<span>${c.speed_mbps} Mbps</span>` : ""}
+                                ${c.total_kbps > 0 ? `<span>↓${fmtKbps(c.rx_kbps)} ↑${fmtKbps(c.tx_kbps)}</span>` : ""}
+                              </div>
+                            </div>
+                            ${
+                              c.randomized_mac
+                                ? `<div class="cl-right"><span class="mac-badge">${esc(tr(this._hass, "badge_private_mac"))}</span></div>`
+                                : ""
+                            }
+                          </div>
+                        `
+                      )
+                      .join("")}
+                  </div>
+                `
+                )
+                .join("")
+        }
+      </ha-card>
+    `;
+
+    const searchInput = this.shadowRoot.getElementById("cl-search");
+    if (searchInput) {
+      searchInput.addEventListener("input", (e) => {
+        this._search = e.target.value || "";
+        this._render();
+      });
+      if (keepSearchFocus) {
+        searchInput.focus();
+        if (selStart !== null && selEnd !== null && typeof searchInput.setSelectionRange === "function") {
+          searchInput.setSelectionRange(selStart, selEnd);
+        }
+      }
+    }
+    this.shadowRoot.querySelectorAll("button[data-grp]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this._groupBy = btn.getAttribute("data-grp") || "ap";
+        this._render();
+      });
+    });
+    this.shadowRoot.querySelectorAll("button[data-srt]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this._sort = btn.getAttribute("data-srt") || "signal";
+        this._render();
+      });
+    });
+    this.shadowRoot.querySelectorAll("button[data-ssid]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const s = btn.getAttribute("data-ssid") || "";
+        this._filterSsid = this._filterSsid === s ? "" : s;
+        this._render();
+      });
+    });
+    this.shadowRoot.querySelectorAll(".cl-main[data-eid]").forEach((el) => {
+      el.addEventListener("click", () => fireMoreInfo(this, el.getAttribute("data-eid")));
+    });
+  }
+}
+
+class ArubaClientsCardEditor extends _BaseArubaCardEditor {
+  _render() {
+    if (!this._hass || !this.shadowRoot) return;
+    this.shadowRoot.innerHTML = `
+      <style>${EDITOR_STYLES}</style>
+      <div class="ed-wrap">
+        <label class="field">
+          <span>${esc(tr(this._hass, "ed_title"))}</span>
+          <input id="f-title" type="text" value="${esc(this._config.title || "")}" />
+        </label>
+        <label class="field">
+          <span>${esc(tr(this._hass, "ed_group_by"))}</span>
+          <select id="f-grp">
+            <option value="ap" ${(this._config.group_by || "ap") === "ap" ? "selected" : ""}>${esc(tr(this._hass, "group_ap"))}</option>
+            <option value="ssid" ${this._config.group_by === "ssid" ? "selected" : ""}>${esc(tr(this._hass, "group_ssid"))}</option>
+            <option value="band" ${this._config.group_by === "band" ? "selected" : ""}>${esc(tr(this._hass, "group_band"))}</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>${esc(tr(this._hass, "ed_sort"))}</span>
+          <select id="f-sort">
+            <option value="signal" ${(this._config.sort || "signal") === "signal" ? "selected" : ""}>${esc(tr(this._hass, "sort_signal"))}</option>
+            <option value="speed" ${this._config.sort === "speed" ? "selected" : ""}>${esc(tr(this._hass, "sort_speed"))}</option>
+            <option value="bandwidth" ${this._config.sort === "bandwidth" ? "selected" : ""}>${esc(tr(this._hass, "sort_bandwidth"))}</option>
+            <option value="name" ${this._config.sort === "name" ? "selected" : ""}>${esc(tr(this._hass, "sort_name"))}</option>
+          </select>
+        </label>
+        <label class="chk">
+          <input id="f-off" type="checkbox" ${this._config.show_offline ? "checked" : ""} />
+          <span>${esc(tr(this._hass, "ed_show_offline"))}</span>
+        </label>
+      </div>
+    `;
+    this.shadowRoot.getElementById("f-title")?.addEventListener("input", (e) => this._update("title", e.target.value));
+    this.shadowRoot.getElementById("f-grp")?.addEventListener("change", (e) => this._update("group_by", e.target.value));
+    this.shadowRoot.getElementById("f-sort")?.addEventListener("change", (e) => this._update("sort", e.target.value));
+    this.shadowRoot.getElementById("f-off")?.addEventListener("change", (e) => this._update("show_offline", e.target.checked));
+  }
+}
+
 class ArubaQrCodeCard extends ArubaGuestQrCard {
   static getConfigElement() {
     return document.createElement("aruba-qr-code-card-editor");
@@ -2649,6 +3068,8 @@ defineOnce("aruba-guest-qr-card", ArubaGuestQrCard);
 defineOnce("aruba-guest-qr-card-editor", ArubaLegacyGuestQrCardEditor);
 defineOnce("aruba-guest-control-card", ArubaGuestControlCard);
 defineOnce("aruba-guest-control-card-editor", ArubaGuestControlCardEditor);
+defineOnce("aruba-clients-card", ArubaClientsCard);
+defineOnce("aruba-clients-card-editor", ArubaClientsCardEditor);
 
 function _isArubaEntity(hass, entityId) {
   if (!entityId || typeof entityId !== "string") return false;
@@ -2724,6 +3145,20 @@ const CARD_CATALOG = [
       }
       if (entityId.startsWith("switch.") && entityId.includes("_ssid_") && entityId.endsWith("_enabled")) {
         return { config: { type: "custom:aruba-guest-control-card", switch_entity: entityId } };
+      }
+      return null;
+    },
+  },
+  {
+    type: "aruba-clients-card",
+    name: "Aruba Wi-Fi Clients Card",
+    description: "Connected Wi-Fi clients grouped by AP, SSID, or band with room area, signal, Private MAC badge, and live traffic.",
+    preview: true,
+    documentationURL: "https://github.com/MixasikM/ha-aruba-instant",
+    getEntitySuggestion: (hass, entityId) => {
+      if (!_isArubaEntity(hass, entityId)) return null;
+      if (entityId.startsWith("device_tracker.")) {
+        return { config: { type: "custom:aruba-clients-card" } };
       }
       return null;
     },
