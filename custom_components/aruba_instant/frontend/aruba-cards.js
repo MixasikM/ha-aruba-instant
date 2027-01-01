@@ -97,6 +97,11 @@ const EN_FALLBACK = {
   sort_name: "Name",
   sort_signal: "Signal",
   sort_speed: "Speed",
+  bandwidth_card_default: "Aruba Wi-Fi Bandwidth",
+  bw_by_ssid: "Traffic by SSID",
+  bw_top_clients: "Top Bandwidth Consumers",
+  ed_hide_empty_ssids: "Hide empty SSIDs (0 clients)",
+  ed_top_n: "Top clients to show",
   ed_title: "Custom card title (optional)",
   ed_subtitle: "Custom subtitle (optional)",
   ed_show_ssids: "Show SSID client breakdown",
@@ -3027,6 +3032,198 @@ class ArubaClientsCardEditor extends _BaseArubaCardEditor {
   }
 }
 
+// 6. Aruba Wi-Fi Bandwidth Card (<aruba-bandwidth-card>)
+
+class ArubaBandwidthCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = { title: "", top_n: 10, show_ssids: true, hide_empty_ssids: true };
+    this._hass = null;
+    this._unsubI18n = null;
+  }
+
+  connectedCallback() {
+    if (!this._unsubI18n) {
+      this._unsubI18n = onI18nLoaded(() => this._render());
+    }
+    if (this._hass) {
+      ensureLangLoaded(resolveLang(this._hass));
+      this._render();
+    }
+  }
+
+  disconnectedCallback() {
+    if (this._unsubI18n) {
+      this._unsubI18n();
+      this._unsubI18n = null;
+    }
+  }
+
+  static getConfigElement() {
+    return document.createElement("aruba-bandwidth-card-editor");
+  }
+
+  static getStubConfig() {
+    return { title: "", top_n: 10, show_ssids: true, hide_empty_ssids: true };
+  }
+
+  setConfig(config) {
+    this._config = {
+      title: "",
+      top_n: 10,
+      show_ssids: true,
+      hide_empty_ssids: true,
+      ...(config || {}),
+    };
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    ensureLangLoaded(resolveLang(hass));
+    this._render();
+  }
+
+  getCardSize() {
+    return 5;
+  }
+
+  _render() {
+    if (!this.shadowRoot || !this._hass) return;
+    const { clients, ssidTraffic } = discoverArubaClients(this._hass);
+    const visibleSsids =
+      this._config.hide_empty_ssids !== false
+        ? ssidTraffic.filter((s) => s.clients > 0 || s.total_kbps > 0)
+        : ssidTraffic;
+    const topN = Math.max(1, Math.min(50, Number(this._config.top_n || 10)));
+    const topClients = clients
+      .filter((c) => c.connected)
+      .sort((a, b) => (b.total_kbps || 0) - (a.total_kbps || 0) || String(a.name).localeCompare(String(b.name)))
+      .slice(0, topN);
+    const maxSsidKbps = Math.max(1, ...visibleSsids.map((s) => s.total_kbps || 0));
+    const maxClientKbps = Math.max(1, ...topClients.map((c) => c.total_kbps || 0));
+    const totalClusterKbps = ssidTraffic.reduce((acc, s) => acc + (s.total_kbps || 0), 0);
+    const title = this._config.title || tr(this._hass, "bandwidth_card_default");
+
+    this.shadowRoot.innerHTML = `
+      <style>
+        ${SHARED_STYLES}
+        .sec-title { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--secondary-text-color); margin:12px 0 6px; }
+        .bw-list { display:flex; flex-direction:column; gap:7px; }
+        .bw-row { padding:8px 10px; border-radius:10px; background:var(--secondary-background-color, rgba(127,127,127,0.08)); }
+        .bw-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+        .bw-name { font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1; cursor:pointer; }
+        .bw-val { font-size:12px; font-weight:700; color:var(--primary-color, #03a9f4); white-space:nowrap; }
+        .bw-meta { font-size:11px; color:var(--secondary-text-color); display:flex; justify-content:space-between; gap:8px; margin-top:2px; }
+        .bar-track { height:5px; border-radius:999px; background:rgba(127,127,127,0.2); overflow:hidden; margin-top:5px; }
+        .bar-fill { height:100%; border-radius:999px; background:var(--primary-color, #03a9f4); transition:width 0.3s ease; }
+      </style>
+      <ha-card>
+        <div class="hdr">
+          <div class="hdr-left">
+            <div class="icon-badge"><ha-icon icon="mdi:chart-bar"></ha-icon></div>
+            <div>
+              <div class="title">${esc(title)}</div>
+              <div class="sub">${esc(fmtKbps(totalClusterKbps))}</div>
+            </div>
+          </div>
+          <span class="pill ok">${esc(tr(this._hass, "clients"))}: ${topClients.length}</span>
+        </div>
+        ${
+          this._config.show_ssids !== false && visibleSsids.length > 0
+            ? `
+            <div class="sec-title">${esc(tr(this._hass, "bw_by_ssid"))}</div>
+            <div class="bw-list">
+              ${visibleSsids
+                .map((s) => {
+                  const pct = Math.min(100, Math.round(((s.total_kbps || 0) / maxSsidKbps) * 100));
+                  return `
+                    <div class="bw-row">
+                      <div class="bw-top">
+                        <div class="bw-name" data-eid="${esc(s.entity_id)}">${esc(s.ssid)}</div>
+                        <div class="bw-val">${esc(fmtKbps(s.total_kbps))}</div>
+                      </div>
+                      <div class="bw-meta">
+                        <span>${esc(tr(this._hass, "clients"))}: ${s.clients}</span>
+                        <span>↓ ${esc(fmtKbps(s.rx_kbps))} · ↑ ${esc(fmtKbps(s.tx_kbps))}</span>
+                      </div>
+                      <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+                    </div>
+                  `;
+                })
+                .join("")}
+            </div>
+          `
+            : ""
+        }
+        <div class="sec-title">${esc(tr(this._hass, "bw_top_clients"))}</div>
+        ${
+          topClients.length === 0
+            ? `<div class="sub" style="padding:8px 0">${esc(tr(this._hass, "no_clients_match"))}</div>`
+            : `
+            <div class="bw-list">
+              ${topClients
+                .map((c) => {
+                  const pct = Math.min(100, Math.round(((c.total_kbps || 0) / maxClientKbps) * 100));
+                  return `
+                    <div class="bw-row">
+                      <div class="bw-top">
+                        <div class="bw-name" data-eid="${esc(c.entity_id)}">${esc(c.name)}</div>
+                        <div class="bw-val">${esc(fmtKbps(c.total_kbps))}</div>
+                      </div>
+                      <div class="bw-meta">
+                        <span>${esc(c.essid || "-")} · ${esc(c.ap || "-")}${c.randomized_mac ? ` · ${esc(tr(this._hass, "badge_private_mac"))}` : ""}</span>
+                        <span>↓ ${esc(fmtKbps(c.rx_kbps))} · ↑ ${esc(fmtKbps(c.tx_kbps))}</span>
+                      </div>
+                      <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+                    </div>
+                  `;
+                })
+                .join("")}
+            </div>
+          `
+        }
+      </ha-card>
+    `;
+
+    this.shadowRoot.querySelectorAll(".bw-name[data-eid]").forEach((el) => {
+      el.addEventListener("click", () => fireMoreInfo(this, el.getAttribute("data-eid")));
+    });
+  }
+}
+
+class ArubaBandwidthCardEditor extends _BaseArubaCardEditor {
+  _render() {
+    if (!this._hass || !this.shadowRoot) return;
+    this.shadowRoot.innerHTML = `
+      <style>${EDITOR_STYLES}</style>
+      <div class="ed-wrap">
+        <label class="field">
+          <span>${esc(tr(this._hass, "ed_title"))}</span>
+          <input id="f-title" type="text" value="${esc(this._config.title || "")}" />
+        </label>
+        <label class="field">
+          <span>${esc(tr(this._hass, "ed_top_n"))}</span>
+          <input id="f-top" type="number" min="1" max="50" value="${Number(this._config.top_n || 10)}" />
+        </label>
+        <label class="chk">
+          <input id="f-ssids" type="checkbox" ${this._config.show_ssids !== false ? "checked" : ""} />
+          <span>${esc(tr(this._hass, "ed_show_ssids"))}</span>
+        </label>
+        <label class="chk">
+          <input id="f-hide-empty" type="checkbox" ${this._config.hide_empty_ssids !== false ? "checked" : ""} />
+          <span>${esc(tr(this._hass, "ed_hide_empty_ssids"))}</span>
+        </label>
+      </div>
+    `;
+    this.shadowRoot.getElementById("f-title")?.addEventListener("input", (e) => this._update("title", e.target.value));
+    this.shadowRoot.getElementById("f-top")?.addEventListener("change", (e) => this._update("top_n", Number(e.target.value || 10)));
+    this.shadowRoot.getElementById("f-ssids")?.addEventListener("change", (e) => this._update("show_ssids", e.target.checked));
+    this.shadowRoot.getElementById("f-hide-empty")?.addEventListener("change", (e) => this._update("hide_empty_ssids", e.target.checked));
+  }
+}
+
 class ArubaQrCodeCard extends ArubaGuestQrCard {
   static getConfigElement() {
     return document.createElement("aruba-qr-code-card-editor");
@@ -3070,6 +3267,8 @@ defineOnce("aruba-guest-control-card", ArubaGuestControlCard);
 defineOnce("aruba-guest-control-card-editor", ArubaGuestControlCardEditor);
 defineOnce("aruba-clients-card", ArubaClientsCard);
 defineOnce("aruba-clients-card-editor", ArubaClientsCardEditor);
+defineOnce("aruba-bandwidth-card", ArubaBandwidthCard);
+defineOnce("aruba-bandwidth-card-editor", ArubaBandwidthCardEditor);
 
 function _isArubaEntity(hass, entityId) {
   if (!entityId || typeof entityId !== "string") return false;
@@ -3159,6 +3358,25 @@ const CARD_CATALOG = [
       if (!_isArubaEntity(hass, entityId)) return null;
       if (entityId.startsWith("device_tracker.")) {
         return { config: { type: "custom:aruba-clients-card" } };
+      }
+      return null;
+    },
+  },
+  {
+    type: "aruba-bandwidth-card",
+    name: "Aruba Bandwidth Card",
+    description: "Per-SSID throughput bars and Top Bandwidth Consumers list built on live client traffic telemetry.",
+    preview: true,
+    documentationURL: "https://github.com/MixasikM/ha-aruba-instant",
+    getEntitySuggestion: (hass, entityId) => {
+      if (!_isArubaEntity(hass, entityId)) return null;
+      if (
+        entityId.startsWith("sensor.") &&
+        ((entityId.includes("_ssid_") && entityId.endsWith("_clients")) ||
+          entityId.endsWith("_throughput_in") ||
+          entityId.endsWith("_throughput_out"))
+      ) {
+        return { config: { type: "custom:aruba-bandwidth-card" } };
       }
       return null;
     },

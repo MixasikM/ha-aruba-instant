@@ -89,5 +89,10 @@
   "sort_bandwidth": "Bandbreite",
   "sort_name": "Name",
   "sort_signal": "Signal",
-  "sort_speed": "Tempo"
+  "sort_speed": "Tempo",
+  "bandwidth_card_default": "Aruba WLAN-Bandbreite",
+  "bw_by_ssid": "Datenverkehr pro SSID",
+  "bw_top_clients": "Top-Verbraucher",
+  "ed_hide_empty_ssids": "Leere SSIDs (0 Clients) ausblenden",
+  "ed_top_n": "Anzahl Top-Clients"
 }

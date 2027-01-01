@@ -89,5 +89,10 @@
   "sort_bandwidth": "Bandbreedte",
   "sort_name": "Naam",
   "sort_signal": "Signaal",
-  "sort_speed": "Snelheid"
+  "sort_speed": "Snelheid",
+  "bandwidth_card_default": "Aruba Wi-Fi Bandbreedte",
+  "bw_by_ssid": "Verkeer per SSID",
+  "bw_top_clients": "Grootste verbruikers",
+  "ed_hide_empty_ssids": "Lege SSID’s (0 clients) verbergen",
+  "ed_top_n": "Aantal topclients"
 }

@@ -89,5 +89,10 @@
   "sort_bandwidth": "Bandwidth",
   "sort_name": "Name",
   "sort_signal": "Signal",
-  "sort_speed": "Speed"
+  "sort_speed": "Speed",
+  "bandwidth_card_default": "Aruba Wi-Fi Bandwidth",
+  "bw_by_ssid": "Traffic by SSID",
+  "bw_top_clients": "Top Bandwidth Consumers",
+  "ed_hide_empty_ssids": "Hide empty SSIDs (0 clients)",
+  "ed_top_n": "Top clients to show"
 }

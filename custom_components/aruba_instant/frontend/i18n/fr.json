@@ -89,5 +89,10 @@
   "sort_bandwidth": "Débit",
   "sort_name": "Nom",
   "sort_signal": "Signal",
-  "sort_speed": "Débit"
+  "sort_speed": "Débit",
+  "bandwidth_card_default": "Débit Wi-Fi Aruba",
+  "bw_by_ssid": "Trafic par SSID",
+  "bw_top_clients": "Plus gros consommateurs",
+  "ed_hide_empty_ssids": "Masquer les SSID vides (0 client)",
+  "ed_top_n": "Nombre de clients à afficher"
 }

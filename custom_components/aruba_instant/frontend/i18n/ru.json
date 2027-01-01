@@ -89,5 +89,10 @@
   "sort_bandwidth": "Трафик",
   "sort_name": "Имя",
   "sort_signal": "Сигнал",
-  "sort_speed": "Скорость"
+  "sort_speed": "Скорость",
+  "bandwidth_card_default": "Трафик Wi-Fi Aruba",
+  "bw_by_ssid": "Трафик по SSID",
+  "bw_top_clients": "Топ потребителей трафика",
+  "ed_hide_empty_ssids": "Скрывать пустые SSID (0 клиентов)",
+  "ed_top_n": "Сколько клиентов показать"
 }

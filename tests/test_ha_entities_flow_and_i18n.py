@@ -2043,6 +2043,7 @@ const expected = [
   "aruba-qr-code-card",
   "aruba-guest-control-card",
   "aruba-clients-card",
+  "aruba-bandwidth-card",
 ];
 if (JSON.stringify(cardTypes) !== JSON.stringify(expected)) {
   throw new Error("Unexpected customCards: " + JSON.stringify(cardTypes));
@@ -2513,6 +2514,36 @@ const makeHass = (guestOn = true, showPw = false, lang = "ru", qrReady = guestOn
   }
   if (byType["aruba-clients-card"].getEntitySuggestion(clientsHass, "device_tracker.aruba_phone_one")?.config?.type !== "custom:aruba-clients-card") {
     throw new Error("Clients card getEntitySuggestion failed");
+  }
+
+  // Aruba Wi-Fi Bandwidth card (read-only: per-SSID bars + top talkers, no Kick/Pause buttons)
+  const bwHass = {
+    ...clientsHass,
+    states: {
+      ...clientsHass.states,
+      "sensor.aruba_maincluster_ssid_guest_wifi_clients": {
+        state: "2",
+        attributes: { ssid: "Guest WiFi", rx_kbps: 2400, tx_kbps: 800, total_mbps: 3.2 },
+      },
+    },
+  };
+  const bwCard = document.createElement("aruba-bandwidth-card");
+  bwCard.setConfig({ top_n: 5, show_ssids: true, hide_empty_ssids: true });
+  bwCard.hass = bwHass;
+  const bwHtml = bwCard.shadowRoot.innerHTML;
+  if (
+    !bwHtml.includes("Guest WiFi") ||
+    !bwHtml.includes("3.20 Mbit/s") ||
+    !bwHtml.includes("Phone One") ||
+    !bwHtml.includes("1.90 Mbit/s")
+  ) {
+    throw new Error("Bandwidth card missing SSID or top client throughput bars");
+  }
+  if (/data-kick|data-pause/i.test(bwHtml)) {
+    throw new Error("Bandwidth card in v1.2.1 must not include Kick or Pause buttons");
+  }
+  if (byType["aruba-bandwidth-card"].getEntitySuggestion(bwHass, "sensor.aruba_maincluster_ssid_guest_wifi_clients")?.config?.type !== "custom:aruba-bandwidth-card") {
+    throw new Error("Bandwidth card getEntitySuggestion failed");
   }
 
   console.log("ALL_CARDS_OK");

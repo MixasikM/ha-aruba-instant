@@ -89,5 +89,10 @@
   "sort_bandwidth": "Banda",
   "sort_name": "Nome",
   "sort_signal": "Segnale",
-  "sort_speed": "Velocità"
+  "sort_speed": "Velocità",
+  "bandwidth_card_default": "Banda Wi-Fi Aruba",
+  "bw_by_ssid": "Traffico per SSID",
+  "bw_top_clients": "Maggiori consumatori",
+  "ed_hide_empty_ssids": "Nascondi SSID vuoti (0 client)",
+  "ed_top_n": "Client da mostrare"
 }
