@@ -92,7 +92,7 @@
   "sort_speed": "Prędkość",
   "bandwidth_card_default": "Transfer Wi-Fi Aruba",
   "bw_by_ssid": "Ruch według SSID",
-  "bw_top_clients": "Najwięksi odbiorcy ruchu",
+  "bw_top_clients": "Najwięksi konsumenci ruchu",
   "ed_hide_empty_ssids": "Ukryj puste SSID (0 klientów)",
   "ed_top_n": "Liczba klientów"
 }

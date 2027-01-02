@@ -2050,10 +2050,17 @@ if (JSON.stringify(cardTypes) !== JSON.stringify(expected)) {
 }
 
 // 2. Verify EN_FALLBACK matches frontend/i18n/en.json and all keys are used in aruba-cards.js
-const enKeys = Object.keys(global.__TEST_EN_FALLBACK).sort();
-const enJsonKeys = Object.keys(JSON.parse(fs.readFileSync(path.join(i18nDir, "en.json"), "utf8"))).sort();
+const enFallback = global.__TEST_EN_FALLBACK;
+const enJson = JSON.parse(fs.readFileSync(path.join(i18nDir, "en.json"), "utf8"));
+const enKeys = Object.keys(enFallback).sort();
+const enJsonKeys = Object.keys(enJson).sort();
 if (JSON.stringify(enKeys) !== JSON.stringify(enJsonKeys)) {
   throw new Error("EN_FALLBACK key mismatch vs frontend/i18n/en.json");
+}
+for (const key of enKeys) {
+  if (enFallback[key] !== enJson[key]) {
+    throw new Error(`EN_FALLBACK value drift vs en.json for ${key}: ${enFallback[key]} !== ${enJson[key]}`);
+  }
 }
 for (const key of enKeys) {
   if (!code.includes(`"${key}"`)) {
@@ -2499,7 +2506,9 @@ const makeHass = (guestOn = true, showPw = false, lang = "ru", qrReady = guestOn
   const clCard = document.createElement("aruba-clients-card");
   clCard.setConfig({ group_by: "ap", sort: "bandwidth" });
   clCard.hass = clientsHass;
-  const clHtml = clCard.shadowRoot.innerHTML;
+  const clSearchBefore = clCard.shadowRoot.getElementById("cl-search");
+  const clBody = clCard.shadowRoot.getElementById("cl-body");
+  const clHtml = clBody.innerHTML;
   if (
     !clHtml.includes("Phone One") ||
     !clHtml.includes("Lobby") ||
@@ -2512,38 +2521,172 @@ const makeHass = (guestOn = true, showPw = false, lang = "ru", qrReady = guestOn
   if (/data-kick|data-blk|rf-only/i.test(clHtml)) {
     throw new Error("Clients card in v1.2.1 must not include Kick, Block, or RF alert controls");
   }
+  // Polling update must preserve persistent #cl-search element
+  clCard.hass = { ...clientsHass };
+  if (clCard.shadowRoot.getElementById("cl-search") !== clSearchBefore) {
+    throw new Error("Clients card destroyed #cl-search input on hass poll");
+  }
+  // Offline group header must be localized (e.g. Russian "Не в сети")
+  const offlineHass = {
+    ...clientsHass,
+    language: "ru",
+    locale: { language: "ru" },
+    states: {
+      ...clientsHass.states,
+      "device_tracker.aruba_phone_one": {
+        ...clientsHass.states["device_tracker.aruba_phone_one"],
+        state: "not_home",
+      },
+    },
+  };
+  clCard.setConfig({ group_by: "ap", sort: "signal", show_offline: true });
+  clCard.hass = offlineHass;
+  if (!clCard.shadowRoot.getElementById("cl-body").innerHTML.includes("Не в сети")) {
+    throw new Error("Clients card did not localize Offline group header for ru");
+  }
   if (byType["aruba-clients-card"].getEntitySuggestion(clientsHass, "device_tracker.aruba_phone_one")?.config?.type !== "custom:aruba-clients-card") {
     throw new Error("Clients card getEntitySuggestion failed");
   }
+  if (byType["aruba-clients-card"].getEntitySuggestion(clientsHass, "device_tracker.other_phone") !== null) {
+    throw new Error("Clients card suggested for non-Aruba tracker");
+  }
 
-  // Aruba Wi-Fi Bandwidth card (read-only: per-SSID bars + top talkers, no Kick/Pause buttons)
+  // Aruba Wi-Fi Bandwidth card (read-only: per-SSID bars + top talkers, pill shows total online clients, invalid top_n safe)
   const bwHass = {
     ...clientsHass,
+    devices: {
+      ...clientsHass.devices,
+      cl2: { id: "cl2", name: "Laptop Two" },
+    },
+    entities: {
+      ...clientsHass.entities,
+      "device_tracker.aruba_laptop_two": { platform: "aruba_instant", device_id: "cl2" },
+    },
     states: {
       ...clientsHass.states,
       "sensor.aruba_maincluster_ssid_guest_wifi_clients": {
         state: "2",
         attributes: { ssid: "Guest WiFi", rx_kbps: 2400, tx_kbps: 800, total_mbps: 3.2 },
       },
+      "device_tracker.aruba_laptop_two": {
+        state: "home",
+        attributes: {
+          mac: "aa:bb:cc:11:22:44",
+          essid: "Guest WiFi",
+          access_point: "AP-Office",
+          rx_kbps: 100,
+          tx_kbps: 50,
+        },
+      },
     },
   };
   const bwCard = document.createElement("aruba-bandwidth-card");
-  bwCard.setConfig({ top_n: 5, show_ssids: true, hide_empty_ssids: true });
+  bwCard.setConfig({ top_n: 1, show_ssids: true, hide_empty_ssids: true });
   bwCard.hass = bwHass;
   const bwHtml = bwCard.shadowRoot.innerHTML;
   if (
     !bwHtml.includes("Guest WiFi") ||
     !bwHtml.includes("3.20 Mbit/s") ||
     !bwHtml.includes("Phone One") ||
-    !bwHtml.includes("1.90 Mbit/s")
+    !bwHtml.includes("1.90 Mbit/s") ||
+    bwHtml.includes("Laptop Two")
   ) {
-    throw new Error("Bandwidth card missing SSID or top client throughput bars");
+    throw new Error("Bandwidth card missing SSID/top client or failed to cap by top_n=1");
+  }
+  if (!bwHtml.includes("Clients: 2")) {
+    throw new Error("Bandwidth card header pill must show total online clients (2), not capped top_n (1)");
+  }
+  bwCard.setConfig({ top_n: "invalid", show_ssids: true, hide_empty_ssids: true });
+  if (!bwCard.shadowRoot.innerHTML.includes("Phone One")) {
+    throw new Error("Bandwidth card failed to default invalid top_n to 10");
   }
   if (/data-kick|data-pause/i.test(bwHtml)) {
     throw new Error("Bandwidth card in v1.2.1 must not include Kick or Pause buttons");
   }
   if (byType["aruba-bandwidth-card"].getEntitySuggestion(bwHass, "sensor.aruba_maincluster_ssid_guest_wifi_clients")?.config?.type !== "custom:aruba-bandwidth-card") {
     throw new Error("Bandwidth card getEntitySuggestion failed");
+  }
+  if (byType["aruba-bandwidth-card"].getEntitySuggestion(bwHass, "sensor.other_ssid_x_clients") !== null) {
+    throw new Error("Bandwidth card suggested for non-Aruba sensor");
+  }
+
+  // _listAllQrOptions includes disabled collision-suffixed _qr_code_2 entities & skips callWS for enabled entities
+  const wsCalls2 = [];
+  const suffixedHass = {
+    ...hassWs,
+    entities: {
+      ...hassWs.entities,
+      "image.aruba_maincluster_ssid_extra_qr_code_2": {
+        platform: "aruba_instant",
+        device_id: "hub1",
+        translation_key: "guest_wifi_qr",
+        disabled_by: "integration",
+      },
+      "sensor.aruba_maincluster_ssid_extra_clients_2": {
+        platform: "aruba_instant",
+        device_id: "hub1",
+        translation_key: "ssid_clients",
+      },
+    },
+    states: {
+      ...hassWs.states,
+      "sensor.aruba_maincluster_ssid_extra_clients_2": {
+        state: "0",
+        attributes: { ssid: "ExtraSSID" },
+      },
+    },
+    callWS: async (msg) => { wsCalls2.push(msg); return {}; },
+  };
+  const qrEd2 = registry.get("aruba-qr-code-card").getConfigElement();
+  qrEd2.setConfig({});
+  qrEd2.hass = suffixedHass;
+  if (!qrEd2.shadowRoot.innerHTML.includes("ExtraSSID (activates QR)")) {
+    throw new Error("Disabled collision-suffixed _qr_code_2 entity missing from QR picker");
+  }
+  const fEnt2 = qrEd2.shadowRoot.getElementById("f-ent");
+  fEnt2.value = "image.aruba_maincluster_ssid_guest_wifi_qr_code";
+  fEnt2.dispatchEvent({ type: "change", target: fEnt2 });
+  await new Promise((r) => setTimeout(r, 10));
+  if (wsCalls2.length !== 0) {
+    throw new Error("Selecting already-enabled QR entity must not call config/entity_registry/update");
+  }
+
+  // Guest control card editor preserves configured non-guest qr_entity even when allow_non_guest is false
+  const gcEd = registry.get("aruba-guest-control-card").getConfigElement();
+  gcEd.setConfig({ qr_entity: "image.aruba_maincluster_ssid_corp_qr_code", allow_non_guest: false });
+  gcEd.hass = hass1;
+  if (!gcEd.shadowRoot.innerHTML.includes('value="image.aruba_maincluster_ssid_corp_qr_code" selected')) {
+    throw new Error("Guest control editor dropped configured non-guest QR entity when allow_non_guest=false");
+  }
+
+  // Multi-hub guest list resolution matches bundle hub_device_id instead of first guests_present sensor
+  const multiHubHass = {
+    ...baseGuestHass,
+    devices: {
+      hub1: { id: "hub1", identifiers: [["aruba_instant", "hub_e1"]], name: "Aruba HubA" },
+      hub2: { id: "hub2", identifiers: [["aruba_instant", "hub_e2"]], name: "Aruba HubB" },
+    },
+    entities: {
+      ...baseGuestHass.entities,
+      "image.aruba_huba_ssid_guest_qr_code": { platform: "aruba_instant", device_id: "hub1", translation_key: "guest_wifi_qr" },
+      "image.aruba_hubb_ssid_guest_qr_code": { platform: "aruba_instant", device_id: "hub2", translation_key: "guest_wifi_qr" },
+      "binary_sensor.aruba_huba_guests_present": { platform: "aruba_instant", device_id: "hub1", translation_key: "cluster_guests_present" },
+      "binary_sensor.aruba_hubb_guests_present": { platform: "aruba_instant", device_id: "hub2", translation_key: "cluster_guests_present" },
+    },
+    states: {
+      ...baseGuestHass.states,
+      "image.aruba_huba_ssid_guest_qr_code": { state: "2026-12-12T12:00:00+00:00", attributes: { essid: "Guest WiFi", network_type: "guest" } },
+      "image.aruba_hubb_ssid_guest_qr_code": { state: "2026-12-12T12:00:00+00:00", attributes: { essid: "Guest WiFi", network_type: "guest" } },
+      "binary_sensor.aruba_huba_guests_present": { state: "on", attributes: { guest_details: [{ mac: "aa:bb:cc:00:00:01", name: "Guest-HubA", essid: "Guest WiFi" }] } },
+      "binary_sensor.aruba_hubb_guests_present": { state: "on", attributes: { guest_details: [{ mac: "aa:bb:cc:00:00:02", name: "Guest-HubB", essid: "Guest WiFi" }] } },
+    },
+  };
+  const mhCard = document.createElement("aruba-guest-control-card");
+  mhCard.setConfig({ qr_entity: "image.aruba_hubb_ssid_guest_qr_code" });
+  mhCard.hass = multiHubHass;
+  const mhHtml = mhCard.shadowRoot.getElementById("slot-guests").innerHTML;
+  if (!mhHtml.includes("Guest-HubB") || mhHtml.includes("Guest-HubA")) {
+    throw new Error("Multi-hub guest list picked wrong cluster guests_present sensor");
   }
 
   console.log("ALL_CARDS_OK");

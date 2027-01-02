@@ -4,10 +4,12 @@
  * Built-in Lovelace Cards for Aruba Instant / AOS Wi-Fi (Home Assistant 2026.11+)
  *
  * Cards registered:
- *  1. aruba-cluster-card       — Cluster / Site overview, throughput, SSIDs & AP health
- *  2. aruba-ap-card            — Read-only Access Point RF, CPU/RAM & Ethernet uplink card
- *  3. aruba-guest-qr-card      — 100% inert hallway-tablet Guest Wi-Fi QR kiosk card
- *  4. aruba-guest-control-card — Admin Guest Wi-Fi switch, random rotation & custom password
+ *  1. aruba-cluster-card       - Cluster / Site overview, throughput, SSIDs & AP health
+ *  2. aruba-ap-card            - Read-only Access Point RF, CPU/RAM & Ethernet uplink card
+ *  3. aruba-qr-code-card       - Read-only Wi-Fi QR kiosk card (legacy alias: aruba-guest-qr-card)
+ *  4. aruba-guest-control-card - Admin Guest Wi-Fi switch, password rotation & guest list
+ *  5. aruba-clients-card       - Read-only connected Wi-Fi clients card
+ *  6. aruba-bandwidth-card     - Read-only per-SSID and top client bandwidth card
  */
 
 const DOMAIN = "aruba_instant";
@@ -77,11 +79,11 @@ const EN_FALLBACK = {
   ed_qr_enable_hint: "activates QR",
   badge_private_mac: "Private MAC",
   connected_guests_title: "Connected guests",
-  no_guests_connected: "No guests currently connected",
-  exclude_guest_btn: "Exclude",
+  no_guests_connected: "No guests currently connected.",
+  exclude_guest_btn: "Not a guest",
   guest_excluded_ok: "Excluded from guest presence:",
   ed_show_guest_list: "Show connected devices list",
-  excluded_guests_title: "Excluded from guest presence",
+  excluded_guests_title: "Excluded (not guests)",
   restore_guest_btn: "Restore",
   guest_restored_ok: "Restored to guest presence:",
   clients_card_default: "Wi-Fi Clients",
@@ -562,6 +564,7 @@ function discoverArubaTopology(hass) {
       profile_name: profileName,
       network_type: netType,
       is_guest: isGuest,
+      hub_device_id: matchHub?.device_id || devId || null,
       config_entry_id: matchHub?.entry_id || null,
     });
   }
@@ -1869,9 +1872,31 @@ class ArubaGuestControlCard extends HTMLElement {
       return;
     }
     const states = this._hass.states || {};
-    const guestSensor = Object.entries(states).find(
-      ([eid]) => eid.startsWith("binary_sensor.aruba_") && eid.endsWith("_guests_present")
-    )?.[1];
+    const entitiesReg = this._hass.entities || {};
+    let guestSensor = null;
+    if (bundle?.hub_device_id) {
+      const regMatch = Object.entries(entitiesReg).find(
+        ([eid, reg]) =>
+          reg &&
+          reg.platform === DOMAIN &&
+          reg.translation_key === "cluster_guests_present" &&
+          reg.device_id === bundle.hub_device_id &&
+          states[eid]
+      );
+      if (regMatch) {
+        guestSensor = states[regMatch[0]];
+      }
+    }
+    if (!guestSensor) {
+      const hasHubRegistry = Object.values(entitiesReg).some(
+        (reg) => reg && reg.platform === DOMAIN && reg.translation_key === "cluster_guests_present"
+      );
+      if (!bundle?.hub_device_id || !hasHubRegistry) {
+        guestSensor = Object.entries(states).find(
+          ([eid]) => eid.startsWith("binary_sensor.aruba_") && eid.endsWith("_guests_present")
+        )?.[1];
+      }
+    }
     const targetEssid = String(bundle?.essid || "").trim().toLowerCase();
     const matchBundle = (g) =>
       !targetEssid || !g?.essid || String(g.essid).trim().toLowerCase() === targetEssid;
@@ -1885,7 +1910,14 @@ class ArubaGuestControlCard extends HTMLElement {
         ? guestSensor.attributes.excluded_guest_details
         : []
     ).filter(matchBundle);
-    const guestSig = JSON.stringify([i18nSig(this._hass), this._busy, details, excludedDetails]);
+    const guestSig = JSON.stringify([
+      i18nSig(this._hass),
+      this._busy,
+      bundle?.config_entry_id || "",
+      bundle?.essid || "",
+      details,
+      excludedDetails,
+    ]);
     if (guestSig === this._lastGuestSig) return;
     this._lastGuestSig = guestSig;
 
@@ -2479,16 +2511,22 @@ function _listAllQrOptions(hass, { includeNonGuest = true } = {}) {
     const states = hass?.states || {};
     for (const [eid, reg] of Object.entries(entitiesReg)) {
       if (!reg || byEid.has(eid)) continue;
-      const isArubaQr =
+      const isRegQr =
+        eid.startsWith("image.") &&
+        reg.platform === DOMAIN &&
+        reg.translation_key === "guest_wifi_qr";
+      const isSlugQr =
         (reg.platform === DOMAIN || eid.startsWith("image.aruba_")) &&
         eid.startsWith("image.") &&
-        eid.endsWith("_qr_code");
-      if (!isArubaQr) continue;
-      const ssidSensorEid = eid.replace(/^image\./, "sensor.").replace(/_qr_code$/, "_clients");
+        /_qr_code(?:_\d+)?$/.test(eid);
+      if (!isRegQr && !isSlugQr) continue;
+      const ssidSensorEid = eid
+        .replace(/^image\./, "sensor.")
+        .replace(/_qr_code(_\d+)?$/, "_clients$1");
       const ssidLabel =
         states[ssidSensorEid]?.attributes?.ssid ||
         reg.name ||
-        eid.replace(/^image\.aruba_/, "").replace(/_qr_code$/, "");
+        eid.replace(/^image\.aruba_/, "").replace(/_qr_code(?:_\d+)?$/, "");
       const isDisabled = Boolean(reg.disabled_by);
       byEid.set(eid, {
         entity_id: eid,
@@ -2576,6 +2614,11 @@ class ArubaGuestControlCardEditor extends _BaseArubaCardEditor {
       includeNonGuest: Boolean(this._config.allow_non_guest),
     });
     const curTarget = this._config.qr_entity || this._config.entity || "";
+    if (curTarget && !qrOptions.some((opt) => opt.entity_id === curTarget)) {
+      const allOpts = _listAllQrOptions(this._hass, { includeNonGuest: true });
+      const found = allOpts.find((opt) => opt.entity_id === curTarget);
+      qrOptions.push(found || { entity_id: curTarget, label: curTarget, disabled: false });
+    }
     this.shadowRoot.innerHTML = `
       <style>${EDITOR_STYLES}</style>
       <div class="ed-wrap">
@@ -2740,8 +2783,9 @@ function groupAndSortClients(
     name: (a, b) => String(a.name || "").localeCompare(String(b.name || "")),
   }[sort] || ((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
 
+  const OFFLINE_KEY = "__aruba_offline__";
   const groupKey = (c) => {
-    if (!c.connected) return "Offline";
+    if (!c.connected) return OFFLINE_KEY;
     if (by === "ssid") return c.essid || "-";
     if (by === "band") return c.band || "-";
     return c.ap || "-";
@@ -2755,11 +2799,15 @@ function groupAndSortClients(
   }
   return [...groups.entries()]
     .sort((a, b) => {
-      if (a[0] === "Offline") return 1;
-      if (b[0] === "Offline") return -1;
+      if (a[0] === OFFLINE_KEY) return 1;
+      if (b[0] === OFFLINE_KEY) return -1;
       return String(a[0]).localeCompare(String(b[0]), undefined, { numeric: true });
     })
-    .map(([group, items]) => ({ group, items: items.sort(cmp) }));
+    .map(([group, items]) => ({
+      group: group === OFFLINE_KEY ? "Offline" : group,
+      offline: group === OFFLINE_KEY,
+      items: items.sort(cmp),
+    }));
 }
 
 class ArubaClientsCard extends HTMLElement {
@@ -2777,6 +2825,8 @@ class ArubaClientsCard extends HTMLElement {
     this._sort = "signal";
     this._filterSsid = "";
     this._search = "";
+    this._skeletonBuilt = false;
+    this._lastSig = null;
     this._unsubI18n = null;
   }
 
@@ -2803,6 +2853,7 @@ class ArubaClientsCard extends HTMLElement {
     this._groupBy = this._config.group_by || "ap";
     this._sort = this._config.sort || "signal";
     this._filterSsid = this._config.filter_ssid || "";
+    this._lastSig = null;
     this._render();
   }
 
@@ -2814,7 +2865,10 @@ class ArubaClientsCard extends HTMLElement {
 
   connectedCallback() {
     if (!this._unsubI18n) {
-      this._unsubI18n = onI18nLoaded(() => this._render());
+      this._unsubI18n = onI18nLoaded(() => {
+        this._lastSig = null;
+        this._render();
+      });
     }
     if (this._hass) this._render();
   }
@@ -2830,8 +2884,44 @@ class ArubaClientsCard extends HTMLElement {
     return 5;
   }
 
+  _ensureSkeleton() {
+    if (this._skeletonBuilt || !this.shadowRoot) return;
+    this._skeletonBuilt = true;
+    this.shadowRoot.innerHTML = `
+      <style>
+        ${SHARED_STYLES}
+        .toolbar { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; align-items:center; }
+        .cl-search { width:100%; box-sizing:border-box; padding:7px 10px; margin-bottom:8px; border-radius:8px; border:1px solid var(--divider-color, rgba(127,127,127,0.28)); background:var(--card-background-color, transparent); color:var(--primary-text-color); font-size:12px; }
+        .chip { border:1px solid var(--divider-color, rgba(127,127,127,0.28)); background:transparent; color:var(--primary-text-color); border-radius:999px; padding:4px 10px; font-size:11px; font-weight:600; cursor:pointer; }
+        .chip.active { background:var(--primary-color, #03a9f4); color:#fff; border-color:transparent; }
+        .grp-hdr { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--secondary-text-color); margin:10px 0 6px; display:flex; justify-content:space-between; }
+        .cl-list { display:flex; flex-direction:column; gap:6px; }
+        .cl-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; background:var(--secondary-background-color, rgba(127,127,127,0.08)); }
+        .cl-row.compact { padding:6px 8px; }
+        .cl-main { min-width:0; flex:1; cursor:pointer; }
+        .cl-name { font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .cl-meta { font-size:11px; color:var(--secondary-text-color); display:flex; flex-wrap:wrap; gap:6px; margin-top:2px; }
+        .cl-right { display:flex; align-items:center; gap:5px; flex-shrink:0; }
+        .mac-badge { font-size:10px; font-weight:700; padding:2px 6px; border-radius:999px; white-space:nowrap; background:rgba(3,169,244,0.16); color:var(--info-color, #0288d1); }
+      </style>
+      <ha-card>
+        <div id="cl-hdr"></div>
+        <input class="cl-search" id="cl-search" type="search" />
+        <div id="cl-body"></div>
+      </ha-card>
+    `;
+    const searchInput = this.shadowRoot.getElementById("cl-search");
+    if (searchInput) {
+      searchInput.addEventListener("input", (e) => {
+        this._search = e.target.value || "";
+        this._render();
+      });
+    }
+  }
+
   _render() {
     if (!this.shadowRoot || !this._hass) return;
+    this._ensureSkeleton();
     const { clients, ssids } = discoverArubaClients(this._hass);
     const onlineCount = clients.filter((c) => c.connected).length;
     const groups = groupAndSortClients(clients, {
@@ -2843,36 +2933,39 @@ class ArubaClientsCard extends HTMLElement {
       search: this._search,
     });
 
-    const activeEl = this.shadowRoot.activeElement;
-    const keepSearchFocus = activeEl && activeEl.id === "cl-search";
-    const selStart = keepSearchFocus ? activeEl.selectionStart : null;
-    const selEnd = keepSearchFocus ? activeEl.selectionEnd : null;
     const title = this._config.title || tr(this._hass, "clients_card_default");
+    const sig = JSON.stringify([
+      i18nSig(this._hass),
+      title,
+      Boolean(this._config.compact),
+      Boolean(this._config.show_offline),
+      this._groupBy,
+      this._sort,
+      this._filterSsid,
+      this._search,
+      onlineCount,
+      ssids,
+      groups,
+    ]);
+    if (sig === this._lastSig) return;
+    this._lastSig = sig;
 
-    const sigColor = (sig) => {
-      if (sig === null || sig === undefined) return "var(--secondary-text-color)";
-      if (sig >= 30) return "var(--success-color, #43a047)";
-      if (sig >= 20) return "var(--warning-color, #ffa600)";
+    const searchInput = this.shadowRoot.getElementById("cl-search");
+    if (searchInput) {
+      searchInput.placeholder = tr(this._hass, "search_clients_placeholder");
+      if (searchInput.value !== this._search) searchInput.value = this._search;
+    }
+
+    const sigColor = (s) => {
+      if (s === null || s === undefined) return "var(--secondary-text-color)";
+      if (s >= 30) return "var(--success-color, #43a047)";
+      if (s >= 20) return "var(--warning-color, #ffa600)";
       return "var(--error-color, #db4437)";
     };
 
-    this.shadowRoot.innerHTML = `
-      <style>
-        ${SHARED_STYLES}
-        .toolbar { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; align-items:center; }
-        .cl-search { width:100%; box-sizing:border-box; padding:7px 10px; margin-bottom:8px; border-radius:8px; border:1px solid var(--divider-color, rgba(127,127,127,0.28)); background:var(--card-background-color, transparent); color:var(--primary-text-color); font-size:12px; }
-        .chip { border:1px solid var(--divider-color, rgba(127,127,127,0.28)); background:transparent; color:var(--primary-text-color); border-radius:999px; padding:4px 10px; font-size:11px; font-weight:600; cursor:pointer; }
-        .chip.active { background:var(--primary-color, #03a9f4); color:#fff; border-color:transparent; }
-        .grp-hdr { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--secondary-text-color); margin:10px 0 6px; display:flex; justify-content:space-between; }
-        .cl-list { display:flex; flex-direction:column; gap:6px; }
-        .cl-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:${this._config.compact ? "6px 8px" : "8px 10px"}; border-radius:10px; background:var(--secondary-background-color, rgba(127,127,127,0.08)); }
-        .cl-main { min-width:0; flex:1; cursor:pointer; }
-        .cl-name { font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-        .cl-meta { font-size:11px; color:var(--secondary-text-color); display:flex; flex-wrap:wrap; gap:6px; margin-top:2px; }
-        .cl-right { display:flex; align-items:center; gap:5px; flex-shrink:0; }
-        .mac-badge { font-size:10px; font-weight:700; padding:2px 6px; border-radius:999px; white-space:nowrap; background:rgba(3,169,244,0.16); color:var(--info-color, #0288d1); }
-      </style>
-      <ha-card>
+    const hdrEl = this.shadowRoot.getElementById("cl-hdr");
+    if (hdrEl) {
+      hdrEl.innerHTML = `
         <div class="hdr">
           <div class="hdr-left">
             <div class="icon-badge"><ha-icon icon="mdi:devices"></ha-icon></div>
@@ -2883,110 +2976,102 @@ class ArubaClientsCard extends HTMLElement {
           </div>
           <span class="pill ok">${esc(tr(this._hass, "online"))}</span>
         </div>
-        <input class="cl-search" id="cl-search" type="search" value="${esc(this._search)}" placeholder="${esc(tr(this._hass, "search_clients_placeholder"))}" />
-        <div class="toolbar">
-          ${[
-            ["ap", tr(this._hass, "group_ap")],
-            ["ssid", tr(this._hass, "group_ssid")],
-            ["band", tr(this._hass, "group_band")],
-          ]
-            .map(
-              ([k, lbl]) =>
-                `<button class="chip ${this._groupBy === k ? "active" : ""}" data-grp="${esc(k)}" type="button">${esc(lbl)}</button>`
-            )
-            .join("")}
-          ${[
-            ["signal", tr(this._hass, "sort_signal")],
-            ["speed", tr(this._hass, "sort_speed")],
-            ["bandwidth", tr(this._hass, "sort_bandwidth")],
-            ["name", tr(this._hass, "sort_name")],
-          ]
-            .map(
-              ([k, lbl]) =>
-                `<button class="chip ${this._sort === k ? "active" : ""}" data-srt="${esc(k)}" type="button">${esc(lbl)}</button>`
-            )
-            .join("")}
-          ${ssids
-            .map(
-              (s) =>
-                `<button class="chip ${this._filterSsid === s ? "active" : ""}" data-ssid="${esc(s)}" type="button">${esc(s)}</button>`
-            )
-            .join("")}
-        </div>
-        ${
-          groups.length === 0
-            ? `<div class="sub" style="padding:10px 0">${esc(tr(this._hass, "no_clients_match"))}</div>`
-            : groups
-                .map(
-                  (g) => `
-                  <div class="grp-hdr"><span>${esc(g.group)}</span><span>${g.items.length}</span></div>
-                  <div class="cl-list">
-                    ${g.items
-                      .map(
-                        (c) => `
-                          <div class="cl-row">
-                            <div class="cl-main" data-eid="${esc(c.entity_id)}">
-                              <div class="cl-name">${esc(c.name)}</div>
-                              <div class="cl-meta">
-                                ${c.essid ? `<span>${esc(c.essid)}</span>` : ""}
-                                ${c.ap_area ? `<span>${esc(c.ap_area)}</span>` : ""}
-                                ${c.band ? `<span>${esc(c.band)}</span>` : ""}
-                                ${c.channel ? `<span>ch ${esc(c.channel)}</span>` : ""}
-                                ${c.signal !== null ? `<span style="color:${sigColor(c.signal)};font-weight:700">${c.signal} dB</span>` : ""}
-                                ${c.speed_mbps !== null ? `<span>${c.speed_mbps} Mbps</span>` : ""}
-                                ${c.total_kbps > 0 ? `<span>↓${fmtKbps(c.rx_kbps)} ↑${fmtKbps(c.tx_kbps)}</span>` : ""}
-                              </div>
+      `;
+    }
+
+    const bodyEl = this.shadowRoot.getElementById("cl-body");
+    if (!bodyEl) return;
+    const rowCls = this._config.compact ? "cl-row compact" : "cl-row";
+    bodyEl.innerHTML = `
+      <div class="toolbar">
+        ${[
+          ["ap", tr(this._hass, "group_ap")],
+          ["ssid", tr(this._hass, "group_ssid")],
+          ["band", tr(this._hass, "group_band")],
+        ]
+          .map(
+            ([k, lbl]) =>
+              `<button class="chip ${this._groupBy === k ? "active" : ""}" data-grp="${esc(k)}" type="button">${esc(lbl)}</button>`
+          )
+          .join("")}
+        ${[
+          ["signal", tr(this._hass, "sort_signal")],
+          ["speed", tr(this._hass, "sort_speed")],
+          ["bandwidth", tr(this._hass, "sort_bandwidth")],
+          ["name", tr(this._hass, "sort_name")],
+        ]
+          .map(
+            ([k, lbl]) =>
+              `<button class="chip ${this._sort === k ? "active" : ""}" data-srt="${esc(k)}" type="button">${esc(lbl)}</button>`
+          )
+          .join("")}
+        ${ssids
+          .map(
+            (s) =>
+              `<button class="chip ${this._filterSsid === s ? "active" : ""}" data-ssid="${esc(s)}" type="button">${esc(s)}</button>`
+          )
+          .join("")}
+      </div>
+      ${
+        groups.length === 0
+          ? `<div class="sub" style="padding:10px 0">${esc(tr(this._hass, "no_clients_match"))}</div>`
+          : groups
+              .map(
+                (g) => `
+                <div class="grp-hdr"><span>${esc(g.offline ? tr(this._hass, "offline") : g.group)}</span><span>${g.items.length}</span></div>
+                <div class="cl-list">
+                  ${g.items
+                    .map(
+                      (c) => `
+                        <div class="${rowCls}">
+                          <div class="cl-main" data-eid="${esc(c.entity_id)}">
+                            <div class="cl-name">${esc(c.name)}</div>
+                            <div class="cl-meta">
+                              ${c.essid ? `<span>${esc(c.essid)}</span>` : ""}
+                              ${c.ap_area ? `<span>${esc(c.ap_area)}</span>` : ""}
+                              ${c.band ? `<span>${esc(c.band)}</span>` : ""}
+                              ${c.channel ? `<span>ch ${esc(c.channel)}</span>` : ""}
+                              ${c.signal !== null ? `<span style="color:${sigColor(c.signal)};font-weight:700">${c.signal} dB</span>` : ""}
+                              ${c.speed_mbps !== null ? `<span>${c.speed_mbps} Mbps</span>` : ""}
+                              ${c.total_kbps > 0 ? `<span>↓${fmtKbps(c.rx_kbps)} ↑${fmtKbps(c.tx_kbps)}</span>` : ""}
                             </div>
-                            ${
-                              c.randomized_mac
-                                ? `<div class="cl-right"><span class="mac-badge">${esc(tr(this._hass, "badge_private_mac"))}</span></div>`
-                                : ""
-                            }
                           </div>
-                        `
-                      )
-                      .join("")}
-                  </div>
-                `
-                )
-                .join("")
-        }
-      </ha-card>
+                          ${
+                            c.randomized_mac
+                              ? `<div class="cl-right"><span class="mac-badge">${esc(tr(this._hass, "badge_private_mac"))}</span></div>`
+                              : ""
+                          }
+                        </div>
+                      `
+                    )
+                    .join("")}
+                </div>
+              `
+              )
+              .join("")
+      }
     `;
 
-    const searchInput = this.shadowRoot.getElementById("cl-search");
-    if (searchInput) {
-      searchInput.addEventListener("input", (e) => {
-        this._search = e.target.value || "";
-        this._render();
-      });
-      if (keepSearchFocus) {
-        searchInput.focus();
-        if (selStart !== null && selEnd !== null && typeof searchInput.setSelectionRange === "function") {
-          searchInput.setSelectionRange(selStart, selEnd);
-        }
-      }
-    }
-    this.shadowRoot.querySelectorAll("button[data-grp]").forEach((btn) => {
+    bodyEl.querySelectorAll("button[data-grp]").forEach((btn) => {
       btn.addEventListener("click", () => {
         this._groupBy = btn.getAttribute("data-grp") || "ap";
         this._render();
       });
     });
-    this.shadowRoot.querySelectorAll("button[data-srt]").forEach((btn) => {
+    bodyEl.querySelectorAll("button[data-srt]").forEach((btn) => {
       btn.addEventListener("click", () => {
         this._sort = btn.getAttribute("data-srt") || "signal";
         this._render();
       });
     });
-    this.shadowRoot.querySelectorAll("button[data-ssid]").forEach((btn) => {
+    bodyEl.querySelectorAll("button[data-ssid]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const s = btn.getAttribute("data-ssid") || "";
         this._filterSsid = this._filterSsid === s ? "" : s;
         this._render();
       });
     });
-    this.shadowRoot.querySelectorAll(".cl-main[data-eid]").forEach((el) => {
+    bodyEl.querySelectorAll(".cl-main[data-eid]").forEach((el) => {
       el.addEventListener("click", () => fireMoreInfo(this, el.getAttribute("data-eid")));
     });
   }
@@ -3040,12 +3125,16 @@ class ArubaBandwidthCard extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this._config = { title: "", top_n: 10, show_ssids: true, hide_empty_ssids: true };
     this._hass = null;
+    this._lastSig = null;
     this._unsubI18n = null;
   }
 
   connectedCallback() {
     if (!this._unsubI18n) {
-      this._unsubI18n = onI18nLoaded(() => this._render());
+      this._unsubI18n = onI18nLoaded(() => {
+        this._lastSig = null;
+        this._render();
+      });
     }
     if (this._hass) {
       ensureLangLoaded(resolveLang(this._hass));
@@ -3076,6 +3165,7 @@ class ArubaBandwidthCard extends HTMLElement {
       hide_empty_ssids: true,
       ...(config || {}),
     };
+    this._lastSig = null;
     this._render();
   }
 
@@ -3096,15 +3186,29 @@ class ArubaBandwidthCard extends HTMLElement {
       this._config.hide_empty_ssids !== false
         ? ssidTraffic.filter((s) => s.clients > 0 || s.total_kbps > 0)
         : ssidTraffic;
-    const topN = Math.max(1, Math.min(50, Number(this._config.top_n || 10)));
-    const topClients = clients
-      .filter((c) => c.connected)
+    const parsedTopN = Number(this._config.top_n);
+    const topN = Number.isFinite(parsedTopN)
+      ? Math.max(1, Math.min(50, Math.floor(parsedTopN)))
+      : 10;
+    const onlineClients = clients.filter((c) => c.connected);
+    const topClients = [...onlineClients]
       .sort((a, b) => (b.total_kbps || 0) - (a.total_kbps || 0) || String(a.name).localeCompare(String(b.name)))
       .slice(0, topN);
     const maxSsidKbps = Math.max(1, ...visibleSsids.map((s) => s.total_kbps || 0));
     const maxClientKbps = Math.max(1, ...topClients.map((c) => c.total_kbps || 0));
     const totalClusterKbps = ssidTraffic.reduce((acc, s) => acc + (s.total_kbps || 0), 0);
     const title = this._config.title || tr(this._hass, "bandwidth_card_default");
+    const sig = JSON.stringify([
+      i18nSig(this._hass),
+      title,
+      this._config.show_ssids !== false,
+      onlineClients.length,
+      totalClusterKbps,
+      visibleSsids,
+      topClients,
+    ]);
+    if (sig === this._lastSig) return;
+    this._lastSig = sig;
 
     this.shadowRoot.innerHTML = `
       <style>
@@ -3128,7 +3232,7 @@ class ArubaBandwidthCard extends HTMLElement {
               <div class="sub">${esc(fmtKbps(totalClusterKbps))}</div>
             </div>
           </div>
-          <span class="pill ok">${esc(tr(this._hass, "clients"))}: ${topClients.length}</span>
+          <span class="pill ok">${esc(tr(this._hass, "clients"))}: ${onlineClients.length}</span>
         </div>
         ${
           this._config.show_ssids !== false && visibleSsids.length > 0
