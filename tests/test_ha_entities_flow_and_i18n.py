@@ -2597,8 +2597,14 @@ const makeHass = (guestOn = true, showPw = false, lang = "ru", qrReady = guestOn
     throw new Error("Bandwidth card header pill must show total online clients (2), not capped top_n (1)");
   }
   bwCard.setConfig({ top_n: "invalid", show_ssids: true, hide_empty_ssids: true });
-  if (!bwCard.shadowRoot.innerHTML.includes("Phone One")) {
+  if (!bwCard.shadowRoot.innerHTML.includes("Phone One") || !bwCard.shadowRoot.innerHTML.includes("Laptop Two")) {
     throw new Error("Bandwidth card failed to default invalid top_n to 10");
+  }
+  for (const blankTop of [null, "", "   "]) {
+    bwCard.setConfig({ top_n: blankTop, show_ssids: true, hide_empty_ssids: true });
+    if (!bwCard.shadowRoot.innerHTML.includes("Laptop Two")) {
+      throw new Error("Bandwidth card clamped blank/null top_n instead of defaulting to 10: " + String(blankTop));
+    }
   }
   if (/data-kick|data-pause/i.test(bwHtml)) {
     throw new Error("Bandwidth card in v1.2.1 must not include Kick or Pause buttons");

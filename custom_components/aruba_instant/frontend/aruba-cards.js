@@ -3186,7 +3186,10 @@ class ArubaBandwidthCard extends HTMLElement {
       this._config.hide_empty_ssids !== false
         ? ssidTraffic.filter((s) => s.clients > 0 || s.total_kbps > 0)
         : ssidTraffic;
-    const parsedTopN = Number(this._config.top_n);
+    const rawTopN = this._config.top_n;
+    const isBlankTopN =
+      rawTopN === null || rawTopN === undefined || String(rawTopN).trim() === "";
+    const parsedTopN = isBlankTopN ? NaN : Number(rawTopN);
     const topN = Number.isFinite(parsedTopN)
       ? Math.max(1, Math.min(50, Math.floor(parsedTopN)))
       : 10;
